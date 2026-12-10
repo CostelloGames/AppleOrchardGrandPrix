@@ -9,7 +9,8 @@ const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
   for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]);
   /* the Graphics switches in Settings */
-  const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false; }; gfx(); UI.onChange.push(k => { if (k.startsWith('race')) gfx(); });
+  const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false;
+    if (S.raceTracks === false && (TRACKS.seg.length || MESH.tracks)) { TRACKS.seg.length = 0; TRACKS.head = 0; TRACKS.dirty = false; if (MESH.tracks) { R.gl.deleteVertexArray(MESH.tracks.vao); MESH.tracks = null; } } }; gfx(); UI.onChange.push(k => { if (k.startsWith('race')) gfx(); });
   /* the sun is yours to move: Settings, Sun (time of day and direction). It stays where you leave it */
   const sunSet = () => { const t = clamp(+(S.raceTime ?? 15.5), 6.5, 17.5); S.timeOfDay = t; CLOCK.t = t; S.sunAz = +(S.raceSunAz ?? 200); }; sunSet(); UI.onChange.push(k => { if (k === 'raceTime' || k === 'raceSunAz') sunSet(); }); WX.rain = 0; TRUCK.wet = 0;
   for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
@@ -95,3 +96,5 @@ function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
     return f0(now); }; }
 /* no ghost truck: your best lap is not recorded as a see-through truck and none is drawn (lap times and bests are still kept) */
 ghostTick = function () {}; ghostDraw = function () {};
+/* tyre tracks can be switched off (Settings, Graphics): then none are laid down and the ones on the ground are cleared */
+{ const a = addTrack; addTrack = function () { if (S.raceTracks === false) return; return a.apply(this, arguments); }; }
