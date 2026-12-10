@@ -164,7 +164,7 @@ function rallyDeckAt(x, z, y) { if (y === undefined || !RALLY.decks.length) retu
 
 /* --- what you see: the bridge, walls, start gate, tape, chevron boards, hay bales and the crowd --- */
 /* one model per course; only the course you are racing is drawn */
-function rallyMesh() { const by = {}; MB_FLAT = typeof RACE !== 'undefined'; try { for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } } finally { MB_FLAT = false; } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
+function rallyMesh() { const by = {}; for (const k in RALLY_BOARDS) delete RALLY_BOARDS[k]; MB_FLAT = typeof RACE !== 'undefined'; try { for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } } finally { MB_FLAT = false; } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
 function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(5150), D = RALLY.bridge ? RALLY.decks[0] : null;
   const yawOf = t => -Math.atan2(t[1], t[0]), rotY = yaw => { const q = Q.axis([0, 1, 0], yaw); return p => Q.rot(q, p); };
   const box = (c, h, col, mat, yaw, pitch) => { const q = pitch ? Q.mul(Q.axis([0, 1, 0], yaw), Q.axis([0, 0, 1], pitch)) : Q.axis([0, 1, 0], yaw || 0); mbBox(b, c, h, col, mat, null, p => Q.rot(q, p)); };
@@ -314,6 +314,7 @@ function rallyResetTruck() { const R = RALLY.race; if (!R || R.st !== 'run' || R
 /* ---------- the event: Bowtie Catering sponsors the rallies. Trackside boards down the straights, a sign by the start, a podium ---------- */
 function rallyStatic(c, h, yaw) { if (typeof RACE !== 'undefined') return;   /* the racing game: signs, boards and the podium are for show, nothing to hit */
   if (!STATIC_BOXES.some(q => q.rally && Math.abs(q.c[0] - c[0]) < .01 && Math.abs(q.c[2] - c[2]) < .01 && Math.abs(q.c[1] - c[1]) < .01)) STATIC_BOXES.push({ c, h, yaw, rally: 1 }); }
+const RALLY_BOARDS = {};   /* where each course's trackside boards stand (for checking them) */
 function rallyEventDress(b, box, yawOf) { const P = RALLY.path, M = P.length, hw = RALLY.hw, i0 = RALLY.startIdx, D = RALLY.bridge ? RALLY.decks[0] : null, up = [0, 1, 0];
   const at = (sOff) => { let i = i0, s = 0; const st = Math.sign(sOff); while (Math.abs(s) < Math.abs(sOff)) { const j = (i + st + M) % M; s += Math.hypot(P[j].x - P[i].x, P[j].z - P[i].z) * st; i = j; } return i; };
   const clear = (x, z, y, r) => rallyDist(x, z) > hw + r && Math.abs(groundH(x, z) - y) < .9 && !TREES.some(T => Math.abs(T.x - x) < 2.5 && Math.abs(T.z - z) < 2.5) && (!D || Math.hypot(x - D.c[0], z - D.c[1]) > D.hl + 14);
@@ -329,8 +330,9 @@ function rallyEventDress(b, box, yawOf) { const P = RALLY.path, M = P.length, hw
   for (let i = 0; i < M; i++) { const p = P[i], a = P[(i - 8 + M) % M], c = P[(i + 8) % M]; if (p.s - last < 48) continue; if (a.t[0] * c.t[0] + a.t[1] * c.t[1] < .985) continue;
     if (Math.abs(P[i].s - P[i0].s) < 30 || Math.abs(Math.abs(P[i].s - P[i0].s) - RALLY.L) < 30) continue;
     let ok = false; for (const s2 of [sd, -sd]) { const off = hw + 4.6, x = p.x + p.n[0] * s2 * off, z = p.z + p.n[1] * s2 * off; if (clear(x, z, p.y, 3.2)) { sd = s2; ok = true; break; } } if (!ok) continue;
-    const B = board(p, sd, hw + 4.6, 1.8, 1.3, .4); if (n % 2 === 0) lkBowtieLogo(b, B.o, B.R, up, B.F, 1.22, false); else lkPlate(b, others[(n >> 1) % others.length], B.o, B.R, up, B.F, 3.3, true);
-    last = p.s; n++; sd = -sd; }
+    const bk = typeof RACE !== 'undefined' ? RACE.boardScale : 1;   /* the racing game's boards are bigger: twice as wide and twice as tall, so four times the area, for the same triangles */
+    const B = board(p, sd, hw + 4.6 + (bk - 1) * 1.2, 1.8 * bk, 1.3 * bk, .4); if (n % 2 === 0) lkBowtieLogo(b, B.o, B.R, up, B.F, 1.22 * bk, false); else lkPlate(b, others[(n >> 1) % others.length], B.o, B.R, up, B.F, 3.3 * bk, true);
+    (RALLY_BOARDS[RALLY.course.name] = RALLY_BOARDS[RALLY.course.name] || []).push({ at: B.c, face: B.F, y: B.gy }); last = p.s; n++; sd = -sd; }
   /* by the start: the event sign on one side, the podium on the other */
   const pS = P[at(16)], pP = P[at(-22)]; let sS = 0, sP = 0;
   for (const s2 of [1, -1]) if (!sS && clear(pS.x + pS.n[0] * s2 * (hw + 5.5), pS.z + pS.n[1] * s2 * (hw + 5.5), pS.y, 4)) sS = s2;

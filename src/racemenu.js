@@ -4,7 +4,7 @@ const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', ski
 const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
 /* this game is always dry and clear, with no extra effects: these settings are fixed every time it starts (the sun's place is not: see below) */
 const RACE_FIXED = { timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
-  shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, mudSpray: 0, windshieldMud: false, glassDrops: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
+  shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, ghostOn: false, beads: 0, mudSpray: 0, windshieldMud: false, glassDrops: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
 const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
   for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]);
@@ -93,3 +93,5 @@ function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
     if (now - t0 >= 1000) { while (late.length && now - late[0] > 10000) late.shift(); if (!el) { el = document.createElement('div'); el.id = 'racefps'; el.style.cssText = 'position:fixed;right:118px;top:50px;z-index:7;font:12px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.6);border-radius:6px;padding:4px 8px;pointer-events:none'; document.body.append(el); }
       el.style.display = S.raceCounter === false ? 'none' : ''; el.textContent = Math.round(n * 1000 / (now - t0)) + ' frames a second · ' + late.length + ' late in the last 10 s'; el.style.color = late.length > 30 ? '#ff8a6a' : late.length ? '#ffd070' : '#9be89b'; n = 0; t0 = now; }
     return f0(now); }; }
+/* no ghost truck: your best lap is not recorded as a see-through truck and none is drawn (lap times and bests are still kept) */
+ghostTick = function () {}; ghostDraw = function () {};
