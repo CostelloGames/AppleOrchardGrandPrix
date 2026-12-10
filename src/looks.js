@@ -146,7 +146,8 @@ const lkRz = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin
 /* a box with its own axes: c centre, u v n unit axes, hu hv hn half sizes */
 function lkOBox(b, c, u, v, n, hu, hv, hn, col, mat) { const P = (a, bb, cc) => V.add(V.add(V.add(c, V.mul(u, a * hu)), V.mul(v, bb * hv)), V.mul(n, cc * hn));
   const quad = (a, bb, cc, d) => { const i = [a, bb, cc, d].map(p => mbVert(b, p, col, mat)); b.i.push(i[0], i[1], i[2], i[0], i[2], i[3]); };
-  quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)); quad(P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)); quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1));
+  quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)); if (typeof MB_FLAT !== 'undefined' && MB_FLAT) return;   /* flat paint: the front face only */
+  quad(P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)); quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1));
   quad(P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)); quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)); quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)); }
 /* a flat disc facing n */
 function lkDisc(b, c, n, r, col, mat, seg = 10) { const ref = Math.abs(n[1]) < .9 ? [0, 1, 0] : [1, 0, 0], u = V.norm(V.cross(n, ref)), v = V.cross(n, u), i0 = mbVert(b, c, col, mat);

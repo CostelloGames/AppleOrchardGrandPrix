@@ -164,7 +164,7 @@ function rallyDeckAt(x, z, y) { if (y === undefined || !RALLY.decks.length) retu
 
 /* --- what you see: the bridge, walls, start gate, tape, chevron boards, hay bales and the crowd --- */
 /* one model per course; only the course you are racing is drawn */
-function rallyMesh() { const by = {}; for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
+function rallyMesh() { const by = {}; MB_FLAT = typeof RACE !== 'undefined'; try { for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } } finally { MB_FLAT = false; } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
 function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(5150), D = RALLY.bridge ? RALLY.decks[0] : null;
   const yawOf = t => -Math.atan2(t[1], t[0]), rotY = yaw => { const q = Q.axis([0, 1, 0], yaw); return p => Q.rot(q, p); };
   const box = (c, h, col, mat, yaw, pitch) => { const q = pitch ? Q.mul(Q.axis([0, 1, 0], yaw), Q.axis([0, 0, 1], pitch)) : Q.axis([0, 1, 0], yaw || 0); mbBox(b, c, h, col, mat, null, p => Q.rot(q, p)); };

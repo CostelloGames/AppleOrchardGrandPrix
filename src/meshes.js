@@ -341,7 +341,13 @@ const FONT57 = { 'Ă': ['01010', '00100', '01110', '10001', '11111', '10001', '1
   0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], 1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'], 2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'], 3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
   6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'], 8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], 9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'] };
 /* text as little blocks: o = middle of the text, u = along the text (left to right as read), v = up the letters, n = out of the surface */
+/* MB_FLAT: lettering and logos are built as flat paint (one front-facing quad per run of pixels) instead of a little box per pixel.
+   The racing game builds its trackside signs this way: the same picture from the road for a small fraction of the triangles. */
+let MB_FLAT = false;
 function blockText(b, str, o, u, v, n, px, depth, col, mat, gap = 1) { const w = str.length * 5 + (str.length - 1) * gap;
+  if (MB_FLAT) { [...str].forEach((ch, ci) => { const g = FONT57[ch]; if (!g) return; for (let r = 0; r < 7; r++) { let c = 0; while (c < 5) { if (g[r][c] !== '1') { c++; continue; } let e = c; while (e + 1 < 5 && g[r][e + 1] === '1') e++;
+        const cu = (ci * (5 + gap) + (c + e + 1) / 2 - w / 2) * px, cv = (3 - r) * px, hu = (e - c + 1) * px / 2, p = V.add(V.add(V.add(o, V.mul(u, cu)), V.mul(v, cv)), V.mul(n, depth));
+        const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, d]) => mbVert(b, V.add(V.add(p, V.mul(u, a * hu)), V.mul(v, d * px / 2)), col, mat)); b.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); c = e + 1; } } }); return; }
   [...str].forEach((ch, ci) => { const g = FONT57[ch]; if (!g) return; for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) { if (g[r][c] !== '1') continue;
       const cu = (ci * (5 + gap) + c + .5 - w / 2) * px, cv = (3 - r) * px, p = V.add(V.add(V.add(o, V.mul(u, cu)), V.mul(v, cv)), V.mul(n, depth / 2));
       const h = [V.mul(u, px * .5), V.mul(v, px * .5), V.mul(n, depth / 2)], P = (a, b2, c2) => V.add(V.add(V.add(p, V.mul(h[0], a)), V.mul(h[1], b2)), V.mul(h[2], c2));
