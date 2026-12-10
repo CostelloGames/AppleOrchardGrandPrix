@@ -312,7 +312,8 @@ function rallyResetTruck() { const R = RALLY.race; if (!R || R.st !== 'run' || R
   TRUCK.body.ghostT = 3; R.off = false; R.wrongT = 0; say('Back on the road', 1.2); return true; }
 
 /* ---------- the event: Bowtie Catering sponsors the rallies. Trackside boards down the straights, a sign by the start, a podium ---------- */
-function rallyStatic(c, h, yaw) { if (!STATIC_BOXES.some(q => q.rally && Math.abs(q.c[0] - c[0]) < .01 && Math.abs(q.c[2] - c[2]) < .01 && Math.abs(q.c[1] - c[1]) < .01)) STATIC_BOXES.push({ c, h, yaw, rally: 1 }); }
+function rallyStatic(c, h, yaw) { if (typeof RACE !== 'undefined') return;   /* the racing game: signs, boards and the podium are for show, nothing to hit */
+  if (!STATIC_BOXES.some(q => q.rally && Math.abs(q.c[0] - c[0]) < .01 && Math.abs(q.c[2] - c[2]) < .01 && Math.abs(q.c[1] - c[1]) < .01)) STATIC_BOXES.push({ c, h, yaw, rally: 1 }); }
 function rallyEventDress(b, box, yawOf) { const P = RALLY.path, M = P.length, hw = RALLY.hw, i0 = RALLY.startIdx, D = RALLY.bridge ? RALLY.decks[0] : null, up = [0, 1, 0];
   const at = (sOff) => { let i = i0, s = 0; const st = Math.sign(sOff); while (Math.abs(s) < Math.abs(sOff)) { const j = (i + st + M) % M; s += Math.hypot(P[j].x - P[i].x, P[j].z - P[i].z) * st; i = j; } return i; };
   const clear = (x, z, y, r) => rallyDist(x, z) > hw + r && Math.abs(groundH(x, z) - y) < .9 && !TREES.some(T => Math.abs(T.x - x) < 2.5 && Math.abs(T.z - z) < 2.5) && (!D || Math.hypot(x - D.c[0], z - D.c[1]) > D.hl + 14);

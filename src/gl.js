@@ -380,6 +380,7 @@ const GROUND_FS = `
     float dist = length(vW - uCam), near = 1. - smoothstep(25., 70., dist);           /* fine detail fades out with distance, so far ground does not shimmer */
     vec2 cell = floor(vW.xz * 8.); float n = h2(cell), n2 = vn(vW.xz * .7), n3 = vn(vW.xz * 3.1), n5 = vn(vW.xz * .09);
     float fine = h2(floor(vW.xz * 14.)), fine2 = h2(floor(vW.xz * 14.) + 17.);
+    { float f1 = smoothstep(45., 160., dist); n = mix(n, .5, f1); n3 = mix(n3, .5, f1); n2 = mix(n2, .5, smoothstep(140., 420., dist)); }   /* the coarser grain fades too, further out: far hills go to plain colour instead of crawling patterns */
     float mud = g.g, pud = g.b, forest = g.a;
     /* grass: dull green, dry yellow patches, darker clumps, pale blade flecks */
     vec3 grass = mix(vec3(.29,.33,.17), vec3(.40,.38,.21), n2); grass = mix(grass, vec3(.47,.42,.24), smoothstep(.55,.75,n5) * .7);
@@ -403,6 +404,7 @@ const GROUND_FS = `
     float rk = smoothstep(.4, .7, sl + (n3-.5)*.3); if (rk > .5) { c = mix(vec3(.3,.3,.29), vec3(.4,.39,.36), n3) * (.85+.3*n); if (fine > .8) c *= .75; m = 25.; }
     if (pud + (n3-.5)*.25 > .42) { c = vec3(.1,.11,.13); m = 23.; }
     if (uSnow > .5 && m != 23.) { float sn = smoothstep(.2,.6, n2 + .3 - (m == 21. ? .3 : 0.) * (.5+n3)); c = mix(c, vec3(.8,.83,.88) * (.92+.1*n), sn); if (sn > .5 && m == 40.) m = 22.; }
+    { float fp = smoothstep(220., 520., dist); c = mix(c, vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain green, left for the haze to tint */
     o = vec4(c, m / 255.); }`;
 
 /* the 2D lighting pass */
