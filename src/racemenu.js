@@ -43,7 +43,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; raceMenuDraw(); }; } };
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
-  add(m, 'button', 'Speed test (5 seconds)').onclick = () => raceBench();
+  { const sb = add(m, 'button', 'Speed test (5 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
   if (MENU.bench) { const t = add(m, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:min(440px,100%);box-sizing:border-box'; t.textContent = MENU.bench; }
   add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
