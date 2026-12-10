@@ -59,3 +59,4 @@ function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGa
 { const g = buildGrass; buildGrass = function () { return RACE.grass ? g() : null; }; }
 { const c = buildClutter; buildClutter = function () { return RACE.clutter ? c() : null; }; }
 { const a = buildAirstrips; buildAirstrips = function () { return RACE.strips ? a() : null; }; }
+{ const h = buildHillMesh; buildHillMesh = function () { const f = mbFinish; mbFinish = mbFinishChunked; try { return h.apply(this, arguments); } finally { mbFinish = f; } }; }   /* the hill model is cut into squares too */

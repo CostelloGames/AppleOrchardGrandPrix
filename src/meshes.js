@@ -93,6 +93,19 @@ function drawGround(gl, m, VP, cam) { gl.bindVertexArray(m.vao); const near = RA
   for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * 2.5) continue;
     const dx = c.x - cam[0], dz = c.z - cam[2], full = dx * dx + dz * dz < n2; gl.drawElements(gl.TRIANGLES, full ? c.n : c.nLo, m.it, full ? c.off : c.offLo); tris += (full ? c.n : c.nLo) / 3; }
   m.drawn = tris; }
+/* A big scenery model cut into squares of ground (default 48 m): its triangles are sorted by the square they sit in, so each square is one
+   run of the index list and can be drawn or skipped on its own. Nothing is removed: drawing all m.n indices still draws the whole model. */
+function mbFinishChunked(b, cell = 48) { const nt = b.i.length / 3, groups = new Map(), nv = b.p.length / 3, idx = nv > 65535 ? new Uint32Array(b.i.length) : new Uint16Array(b.i.length), bytes = nv > 65535 ? 4 : 2, chunks = [];
+  for (let t = 0; t < nt; t++) { const a = b.i[t * 3] * 3, c = b.i[t * 3 + 1] * 3, d = b.i[t * 3 + 2] * 3, k = Math.floor((b.p[a] + b.p[c] + b.p[d]) / 3 / cell) + ',' + Math.floor((b.p[a + 2] + b.p[c + 2] + b.p[d + 2]) / 3 / cell); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(t); }
+  let w = 0; for (const g of groups.values()) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], off = w * bytes;
+    for (const t of g) for (let e = 0; e < 3; e++) { const v = b.i[t * 3 + e]; idx[w++] = v; for (let q = 0; q < 3; q++) { const p = b.p[v * 3 + q]; if (p < lo[q]) lo[q] = p; if (p > hi[q]) hi[q] = p; } }
+    chunks.push({ off, n: g.length * 3, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 }); }
+  const m = R.mesh(new Float32Array(b.p), new Uint8Array(b.c), new Float32Array(b.uv), idx); m.chunks = chunks; return m; }
+/* draw the squares of a chunked model that are in view and within `far` metres (beyond that the haze has them) */
+function drawChunks(gl, m, VP, cam, far) { gl.bindVertexArray(m.vao); let tris = 0;
+  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r || cw > far + c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * 2.5) continue;
+    gl.drawElements(gl.TRIANGLES, c.n, m.it, c.off); tris += c.n / 3; }
+  m.drawn = tris; }
 /* sparse grass tufts on the open ground */
 function buildGrass() { const b = MB(), Rg = rng(99);
   for (let n = 0; n < 60000; n++) { const x = (Rg() - .5) * 940, z = (Rg() - .5) * 940, gt = groundType(x, z); if (gt !== 0 && gt !== 4) continue; if (stripAt(x, z, 1.5)) continue; if (gt === 4 && Rg() < .8) continue;
