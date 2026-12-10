@@ -91,14 +91,20 @@ function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
    lamps, chrome bumpers and a side trim strip, and a closed bed under a flat lid (the lid is the place for a painted sign later).
    No badges or lettering. Same wheel positions as the other trucks. */
 const RT_RED = [200, 38, 32], RT_LIFT = .12;
+/* a box like mbBox, but faces named in `skip` are not built */
+function rtBox(b, c, h, rgb, mat, skip) { const F = [['px', [1, 0, 0], [0, 0, -1], [0, 1, 0]], ['nx', [-1, 0, 0], [0, 0, 1], [0, 1, 0]], ['py', [0, 1, 0], [1, 0, 0], [0, 0, -1]], ['ny', [0, -1, 0], [1, 0, 0], [0, 0, 1]], ['pz', [0, 0, 1], [1, 0, 0], [0, 1, 0]], ['nz', [0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
+  for (const [k, n, u, v] of F) { if (skip && skip.includes(k)) continue; const base = b.p.length / 3;
+    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mbVert(b, [c[0] + (n[0] + u[0] * su + v[0] * sv) * h[0], c[1] + (n[1] + u[1] * su + v[1] * sv) * h[1], c[2] + (n[2] + u[2] * su + v[2] * sv) * h[2]], rgb, mat);
+    b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); } }
 function buildSquareTruck() { const b = MB(), PAINT = [214, 204, 182], DARK = [30, 30, 32], LID = [44, 44, 48], CHROME = [200, 202, 206], GLASS = [26, 36, 48], LENS = [236, 232, 214], TAIL = [170, 30, 26];
   const fx = TRUCK_BASE.wheelX[0], rx = TRUCK_BASE.wheelX[1], AW = .58, AT = 1.02, X0 = -2.65, X1 = 2.55, HW = .92, BELT = 1.24, CB = -.5, CF = .92;   /* arch half-width and top; body ends; half-width; belt line; cab back and screen base */
-  const box = (x0, x1, y0, y1, hw, col, mat) => mbBox(b, [(x0 + x1) / 2, (y0 + y1) / 2, 0], [(x1 - x0) / 2, (y1 - y0) / 2, hw], col, mat);
-  box(-2.4, 2.3, .42, .6, .5, DARK, 10); box(X0 + .05, X1 - .05, .6, AT, .66, DARK, 10);                    /* frame, and the dark insides of the wheel wells */
-  box(rx + AW, fx - AW, .55, AT, HW, PAINT, 1); box(fx + AW, X1, .58, AT, HW, PAINT, 1); box(X0, rx - AW, .58, AT, HW, PAINT, 1);   /* the sides, between and beyond the square wheel openings */
-  box(CF, X1, AT, BELT, HW, PAINT, 1); box(X0, CB, AT, BELT, HW, PAINT, 1); box(X0, CB, BELT, BELT + .06, HW, PAINT, 1);                 /* hood; bed; the flat lid over the bed */
-  for (const s of [-1, 1]) { mbBox(b, [(CB + CF) / 2, (AT + BELT) / 2, s * (HW - .02)], [(CF - CB) / 2, (BELT - AT) / 2, .02], PAINT, 1);   /* door tops (the cab is hollow, for the view from inside) */
-    mbBox(b, [(rx + AW + fx - AW) / 2, .82, s * (HW + .005)], [(fx - rx) / 2 - AW, .02, .005], CHROME, 2); }                              /* side trim strip */
+  /* skip = faces left out because another part always covers them (px front, nx back, py top, ny bottom, pz / nz the sides) */
+  const bx = (c, h, col, mat, skip) => rtBox(b, c, h, col, mat, skip), box = (x0, x1, y0, y1, hw, col, mat, skip) => rtBox(b, [(x0 + x1) / 2, (y0 + y1) / 2, 0], [(x1 - x0) / 2, (y1 - y0) / 2, hw], col, mat, skip);
+  box(-2.4, 2.3, .42, .6, .5, DARK, 10, 'py'); box(X0 + .05, X1 - .05, .6, AT, .66, DARK, 10, 'px nx');                    /* frame, and the dark insides of the wheel wells */
+  box(rx + AW, fx - AW, .55, AT, HW, PAINT, 1); box(fx + AW, X1, .58, AT, HW, PAINT, 1, 'py'); box(X0, rx - AW, .58, AT, HW, PAINT, 1, 'py');   /* the sides, between and beyond the square wheel openings */
+  box(CF, X1, AT, BELT, HW, PAINT, 1, 'ny'); box(X0, CB, AT, BELT, HW, PAINT, 1, 'ny py'); box(X0, CB, BELT, BELT + .06, HW, PAINT, 1, 'ny');                 /* hood; bed; the flat lid over the bed */
+  for (const s of [-1, 1]) { bx([(CB + CF) / 2, (AT + BELT) / 2, s * (HW - .02)], [(CF - CB) / 2, (BELT - AT) / 2, .02], PAINT, 1, 'ny');   /* door tops (the cab is hollow, for the view from inside) */
+    bx([(rx + AW + fx - AW) / 2, .82, s * (HW + .005)], [(fx - rx) / 2 - AW, .02, .005], CHROME, 2, s > 0 ? 'nz' : 'pz'); }                              /* side trim strip */
   /* the cab's glasshouse: upright, slightly narrower at the roof, with real window openings */
   { const lo = [[BELT, -.9], [BELT, .9], [1.86, .76], [1.86, -.76]], G = [[CB, lo], [.42, lo], [CF, [[BELT, -.9], [BELT, .9], [BELT + .06, .88], [BELT + .06, -.88]]]], pt = (s, k) => [G[s][0], G[s][1][k][0], G[s][1][k][1]];
     rtLoft(b, G, PAINT, 1, false, true, ['0:0', '1:0', '0:1', '0:3', '1:1', '1:3', '1:2']);
@@ -107,8 +113,8 @@ function buildSquareTruck() { const b = MB(), PAINT = [214, 204, 182], DARK = [3
     rtPanel(b, [pt(1, 2), pt(2, 2), pt(2, 3), pt(1, 3)], [[.08, .92, .06, .94]], [.78, .62, 0], PAINT, 1, GLASS);                                                                                                       /* windscreen, one piece */
     rtPanel(b, [pt(0, 0), pt(0, 1), pt(0, 2), pt(0, 3)], [[.15, .85, .2, .85]], [-1, 0, 0], PAINT, 1, GLASS); }                                                                                                         /* back window */
   /* the face: chrome surround, dark grille, stacked square lamps; bumpers; tail lamps */
-  mbBox(b, [X1 + .01, 1.04, 0], [.01, .17, .86], CHROME, 2); mbBox(b, [X1 + .022, 1.04, 0], [.004, .13, .6], DARK, 10);
-  for (const s of [-1, 1]) { for (const y of [1.11, .97]) mbBox(b, [X1 + .024, y, s * .72], [.004, .055, .1], LENS, 4); mbBox(b, [X0 - .008, 1.02, s * .83], [.008, .16, .07], TAIL, 5); }
+  bx([X1 + .01, 1.04, 0], [.01, .17, .86], CHROME, 2, 'nx'); bx([X1 + .022, 1.04, 0], [.004, .13, .6], DARK, 10, 'nx');
+  for (const s of [-1, 1]) { for (const y of [1.11, .97]) bx([X1 + .024, y, s * .72], [.004, .055, .1], LENS, 4, 'nx'); bx([X0 - .008, 1.02, s * .83], [.008, .16, .07], TAIL, 5, 'px'); }
   mbBox(b, [X1 + .07, .72, 0], [.05, .09, .94], CHROME, 2); mbBox(b, [X0 - .07, .72, 0], [.05, .09, .94], CHROME, 2);
   for (let i = 1; i < b.p.length; i += 3) b.p[i] += RT_LIFT;   /* the whole body sits a little high on its wheels, 4x4 style, and is narrower than the tyres' outer edges: the wheels show from behind */
   const m = mbFinish(b); m.tris = b.i.length / 3; return m; }

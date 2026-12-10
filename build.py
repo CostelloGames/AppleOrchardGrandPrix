@@ -10,7 +10,7 @@ html='''<!DOCTYPE html>
 <title>Apple Orchard Grand Prix Racing</title>
 <meta name="claude:search" content="Apple Orchard Grand Prix is a 3D off-road truck racing game. You drive a pickup with suspension physics around orchards, hills and a small town, and race AI trucks on three rally courses. It has a chunky low-resolution pixel look. Also a driving game, rally game or racing simulator, with a Low-spec mode for slow computers.">
 <link rel="artifact-thumbnail" href="thumb.jpg">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}</style></head>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}</style></head>
 <body><canvas id="cv"></canvas><div id="ui"><div id="start" style="display:none"></div></div>
 <div id="err" style="position:fixed;left:0;bottom:0;color:#f88;font:12px monospace;white-space:pre-wrap;z-index:9"></div>
 <script>

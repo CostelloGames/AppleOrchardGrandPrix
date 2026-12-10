@@ -294,9 +294,10 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
     + (R.off ? (S.lite === true ? '<div style="color:#ff6a4a;font-size:28px">OFF COURSE</div><div style="color:#ffd070">Press the touchpad button (or R) to go back to the track</div>' : '<div style="color:#ffd070">Back to the course</div>') : R.wrongT > 1.2 ? '<div style="color:#ff6a4a;font-size:28px">WRONG WAY</div>' : '') + rallyBoard(R); }
 /* the running order down the side */
 function rallyBoard(R) { let bd = document.getElementById('rallyboard'); if (!bd) { bd = document.createElement('div'); bd.id = 'rallyboard'; bd.style.cssText = 'position:fixed;left:14px;top:90px;pointer-events:none;z-index:6'; document.body.append(bd); }
-  if (!R || !R.ai) { bd.innerHTML = ''; return ''; } const st = rallyStandings(R);
-  bd.innerHTML = `<div style="text-align:left;font:bold 12px ui-monospace,monospace;background:rgba(0,0,0,.35);padding:4px 7px"><div style="margin-bottom:3px"><img src="${lkLogoURL()}" style="height:30px;image-rendering:pixelated;display:block"><span style="font-size:10px;color:#ffb0a0">RALLY SERIES</span></div>` + st.map((e, k) => { const c = e.me ? [1, .95, .8] : e.A.col;
-    return `<div style="color:${e.me ? '#ffe24a' : `rgb(${c.map(v => Math.round(Math.min(1, v * .8) * 255)).join(',')})`}">${k + 1}. ${e.me ? 'YOU' : e.A.name}${e.fin ? ' ✓' : ''}</div>`; }).join('') + '</div>'; return ''; }
+  if (!R || !R.ai) { if (bd._h !== '') { bd.innerHTML = ''; bd._h = ''; } return ''; } const st = rallyStandings(R);
+  const bh = `<div style="text-align:left;font:bold 12px ui-monospace,monospace;background:rgba(0,0,0,.35);padding:4px 7px"><div style="margin-bottom:3px"><img src="${lkLogoURL()}" style="height:30px;image-rendering:pixelated;display:block"><span style="font-size:10px;color:#ffb0a0">RALLY SERIES</span></div>` + st.map((e, k) => { const c = e.me ? [1, .95, .8] : e.A.col;
+    return `<div style="color:${e.me ? '#ffe24a' : `rgb(${c.map(v => Math.round(Math.min(1, v * .8) * 255)).join(',')})`}">${k + 1}. ${e.me ? 'YOU' : e.A.name}${e.fin ? ' ✓' : ''}</div>`; }).join('') + '</div>'; if (bd._h !== bh) { bd.innerHTML = bh; bd._h = bh; }   /* only rewritten when the order changes, not every frame */
+  return ''; }
 /* pull up to the start line and a button appears: click it (or press load) to start a race */
 function rallyNearStart() { if (!RALLY.path || DRIVE.plane || DRIVE.hoe) return false; const B = TRUCK.body; for (const C of COURSES) { if (!C.path) continue; const p = C.path[C.startIdx]; if (Math.hypot(B.x[0] - p.x, B.x[2] - p.z) < 30) { if (RALLY.course !== C) { setS('rallyCourse', C.name); rallyUse(C); } return true; } } return false; }
 function rallyStartButton(R) { let b = document.getElementById('rallystart');

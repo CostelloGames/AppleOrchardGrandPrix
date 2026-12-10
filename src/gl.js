@@ -1,11 +1,14 @@
 /* ===== renderer: flat colours + depth at low resolution, then all lighting painted on in 2D ===== */
 const R = {};
 R.init = function (canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, preserveDrawingBuffer: false });
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 is needed');
   R.gl = gl; R.canvas = canvas;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n')); return s; };
-  R.prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nprecision highp float;\n' + vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;\nprecision highp int;\n' + fs));
+  /* The racing game never has lamps, headlight beams, sprite people, blooms, rain, snow, storms or lightning, so the pixel programs are compiled
+     with those switched off for good: the graphics chip's compiler then drops all the code for them. The picture is the same; each pixel does less. */
+  const slim = (fs) => typeof RACE !== 'undefined' && RACE.slim ? fs.replace(/uniform (int|float) (uNHL|uNL|uNS|uNB|uRim|uBeamGlow|uFlash|uStorm|uStWet|uGlassRain|uBeads|uSnow);/g, (m, t, n) => 'const ' + t + ' ' + n + ' = ' + (t === 'float' ? '0.' : '0') + ';') : fs;
+  R.prog = (vs, fs) => { fs = slim(fs); const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nprecision highp float;\n' + vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;\nprecision highp int;\n' + fs));
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const U = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(p, i), nm = u.name.replace(/\[0\]$/, ''); U[nm] = gl.getUniformLocation(p, u.name); } return { p, U }; };
   /* every mesh: position (3 floats), colour + material (4 bytes), texture coordinate (2 floats) */
