@@ -46,7 +46,7 @@ function heroKey(c) { const m = FOOT.me; if (c === 'KeyV') heroSitToggle(m); els
 addEventListener('keydown', e => { if (e.repeat || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; if (typeof SET !== 'undefined' && SET.on) return;
   if (!DRIVE.foot || (typeof PLANE !== 'undefined' && PLANE.on) || (typeof RE !== 'undefined' && RE.on)) return; if (!['KeyV', 'Space', 'KeyC', 'KeyT', 'KeyY', 'KeyP'].includes(e.code)) return; if (heroKey(e.code)) e.preventDefault(); });
 /* in the apartments */
-{ const st = reStep; reStep = function (dt) { const m = FOOT.me, K = RE.keys, mv = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => K.has(k)) || (typeof JOY !== 'undefined' && JOY.on);
+if (typeof reStep === 'function') { const st = reStep; reStep = function (dt) { const m = FOOT.me, K = RE.keys, mv = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => K.has(k)) || (typeof JOY !== 'undefined' && JOY.on);
     const held = heroAnimTick(m, dt, mv || RE.walk); if (held) { RE.walk = false; RE.t += dt; return; } st(dt);
     if (m) { m.walk = RE.walk; let gp = null; try { gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p); } catch (e) {}
       heroRunFrames(m, dt, K.has('ShiftLeft') || K.has('ShiftRight') || !!(gp && gp.buttons[0] && gp.buttons[0].pressed && !(gp.buttons[6] && gp.buttons[6].pressed)) || (typeof JOY !== 'undefined' && Math.hypot(JOY.x, JOY.y) > .97)); } }; }
