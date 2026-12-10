@@ -1,0 +1,73 @@
+/* ===== race-only build: a new low-poly truck, built here in code (there is no model file) =====
+   An old farm pickup in a few hundred flat triangles: a tall narrow hood, round separate fenders, an upright chrome grille,
+   pod headlights, a split windscreen and a wooden stake bed. One solid colour, no rust, no stickers.
+   It sits on the same wheel positions as the first truck (TRUCK_BASE), so the driving is untouched.
+   Model space: +x forward, +y up, z across; y = 0 is the ground under a resting truck.
+   Materials: 1 paint (takes the truck's colour), 2 chrome, 3 glass, 4 head lamp, 5 tail lamp, 8 tyre, 9 wheel rim, 10 plain. */
+const RT_BLUE = [58, 98, 160];
+/* a four-sided face that looks the way `hint` points (so outsides are outsides: the cab view relies on it) */
+function rtQuad(b, P, hint, col, mat) { const n = V.cross(V.sub(P[1], P[0]), V.sub(P[2], P[0])), q = (V.dot(n, hint) >= 0 ? P : [P[0], P[3], P[2], P[1]]).map(p => mbVert(b, p, col, mat)); b.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); }
+function rtTri(b, P, hint, col, mat) { const n = V.cross(V.sub(P[1], P[0]), V.sub(P[2], P[0])), q = (V.dot(n, hint) >= 0 ? P : [P[0], P[2], P[1]]).map(p => mbVert(b, p, col, mat)); b.i.push(q[0], q[1], q[2]); }
+/* a six-cornered slice across the truck: flat bottom, upright sides, shoulders cut off at the top (reads as a rounded top) */
+function rtHex(hw, y0, y1, r) { return [[y0, -hw], [y0, hw], [y1 - r, hw], [y1, hw - r], [y1, -(hw - r)], [y1 - r, -hw]]; }
+/* skin stretched over slices set along the truck's length; ends closed where asked */
+function rtLoft(b, secs, col, mat, capBack, capFront, skip) {
+  for (let s = 0; s + 1 < secs.length; s++) { const [x0, A] = secs[s], [x1, B] = secs[s + 1], n = A.length; let cy = 0, cz = 0; for (const p of A.concat(B)) { cy += p[0] / (2 * n); cz += p[1] / (2 * n); }
+    for (let k = 0; k < n; k++) { if (skip && skip.includes(s + ':' + k)) continue; const k1 = (k + 1) % n, P = [[x0, A[k][0], A[k][1]], [x1, B[k][0], B[k][1]], [x1, B[k1][0], B[k1][1]], [x0, A[k1][0], A[k1][1]]];
+      rtQuad(b, P, [0, (P[0][1] + P[1][1] + P[2][1] + P[3][1]) / 4 - cy, (P[0][2] + P[1][2] + P[2][2] + P[3][2]) / 4 - cz], col, mat); } }
+  const cap = ([x, A], dir) => { let cy = 0, cz = 0; for (const p of A) { cy += p[0] / A.length; cz += p[1] / A.length; } for (let k = 0; k < A.length; k++) { const q = A[(k + 1) % A.length]; rtTri(b, [[x, cy, cz], [x, A[k][0], A[k][1]], [x, q[0], q[1]]], [dir, 0, 0], col, mat); } };
+  if (capBack) cap(secs[0], -1); if (capFront) cap(secs[secs.length - 1], 1); }
+/* a flat panel with window panes cut into it: glass where a pane is, paint round it. P = the panel's four corners in order;
+   panes = [u0, u1, v0, v1] as fractions across the panel (u from P[0] to P[1], v from P[0] to P[3]) */
+function rtPanel(b, P, panes, hint, col, mat, glass) { const at = (u, v) => { const a = V.add(P[0], V.mul(V.sub(P[1], P[0]), u)), c = V.add(P[3], V.mul(V.sub(P[2], P[3]), u)); return V.add(a, V.mul(V.sub(c, a), v)); };
+  const us = [...new Set([0, 1, ...panes.flatMap(q => [q[0], q[1]])])].sort((a, c) => a - c), vs = [...new Set([0, 1, ...panes.flatMap(q => [q[2], q[3]])])].sort((a, c) => a - c);
+  for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) { const um = (us[i] + us[i + 1]) / 2, vm = (vs[j] + vs[j + 1]) / 2, g = panes.some(q => um > q[0] && um < q[1] && vm > q[2] && vm < q[3]);
+    rtQuad(b, [at(us[i], vs[j]), at(us[i + 1], vs[j]), at(us[i + 1], vs[j + 1]), at(us[i], vs[j + 1])], hint, g ? glass : col, g ? 3 : mat); } }
+/* a fender: a curved band over a wheel, from angle a0 to a1 (degrees, 0 = straight ahead of the hub, 90 = straight above it) */
+function rtFender(b, cx, cy, r0, r1, a0, a1, z0, z1, n, col, mat) { const zm = (z0 + z1) / 2, at = (r, t, z) => [cx + Math.cos(t) * r, cy + Math.sin(t) * r, z], D = Math.PI / 180;
+  for (let k = 0; k < n; k++) { const t0 = (a0 + (a1 - a0) * k / n) * D, t1 = (a0 + (a1 - a0) * (k + 1) / n) * D, tm = (t0 + t1) / 2, rad = [Math.cos(tm), Math.sin(tm), 0];
+    rtQuad(b, [at(r1, t0, z0), at(r1, t1, z0), at(r1, t1, z1), at(r1, t0, z1)], rad, col, mat);                     /* the top skin */
+    rtQuad(b, [at(r0, t0, z0), at(r0, t1, z0), at(r0, t1, z1), at(r0, t0, z1)], [-rad[0], -rad[1], 0], col, mat);   /* the underside, facing the tyre */
+    for (const z of [z0, z1]) rtQuad(b, [at(r0, t0, z), at(r1, t0, z), at(r1, t1, z), at(r0, t1, z)], [0, 0, z - zm], col, mat); }
+  for (const [a, s] of [[a0, -1], [a1, 1]]) { const t = a * D; rtQuad(b, [at(r0, t, z0), at(r1, t, z0), at(r1, t, z1), at(r0, t, z1)], [-Math.sin(t) * s, Math.cos(t) * s, 0], col, mat); } }
+function buildClassicTruck() { const b = MB(), PAINT = [214, 204, 182], FEND = [188, 179, 160], DARK = [34, 34, 36], CHROME = [200, 202, 206], GLASS = [26, 36, 48], WOOD = [156, 114, 72], POST = [112, 82, 52], LENS = [236, 232, 214], TAIL = [170, 30, 26];
+  /* frame and running boards */
+  mbBox(b, [-.3, .5, 0], [2.2, .1, .42], DARK, 10); for (const s of [-1, 1]) mbBox(b, [.3, .45, s * .92], [.68, .03, .16], DARK, 10);
+  /* hood: tall at the cab, narrowing and dropping to the nose */
+  rtLoft(b, [[1.05, rtHex(.66, .9, 1.46, .16)], [1.6, rtHex(.58, .9, 1.42, .16)], [2.14, rtHex(.38, .84, 1.26, .14)]], PAINT, 1, false, true);
+  /* grille: an upright chrome shell with dark slots */
+  rtLoft(b, [[2.12, rtHex(.34, .58, 1.24, .1)], [2.22, rtHex(.28, .62, 1.18, .1)]], CHROME, 2, false, true); for (let k = -2; k <= 2; k++) mbBox(b, [2.224, .9, k * .1], [.006, .22, .024], DARK, 10);
+  /* cab: the body below the windows (open on top: the glasshouse sits on it), then the glasshouse with real window openings and a raked, split windscreen */
+  rtLoft(b, [[-.35, rtHex(.8, .6, 1.32, .04)], [1.05, rtHex(.72, .6, 1.32, .04)]], PAINT, 1, true, true, ['0:2', '0:3', '0:4']);
+  { const G = [[-.35, rtHex(.74, 1.32, 1.92, .14)], [.68, rtHex(.72, 1.32, 1.9, .14)], [1.04, rtHex(.7, 1.32, 1.4, .05)]], pt = (s, k) => [G[s][0], G[s][1][k][0], G[s][1][k][1]];
+    rtLoft(b, G, PAINT, 1, false, true, ['0:0', '1:0', '0:1', '0:5', '1:1', '1:5', '1:3']);
+    rtPanel(b, [pt(0, 1), pt(1, 1), pt(1, 2), pt(0, 2)], [[.12, .95, .14, .9]], [0, 0, 1], PAINT, 1, GLASS);                    /* door windows */
+    rtPanel(b, [pt(0, 5), pt(1, 5), pt(1, 0), pt(0, 0)], [[.12, .95, .1, .86]], [0, 0, -1], PAINT, 1, GLASS);
+    rtPanel(b, [pt(1, 1), pt(2, 1), pt(2, 2), pt(1, 2)], [[.05, .8, .14, .88]], [0, 0, 1], PAINT, 1, GLASS); rtPanel(b, [pt(1, 5), pt(2, 5), pt(2, 0), pt(1, 0)], [[.05, .8, .12, .86]], [0, 0, -1], PAINT, 1, GLASS);   /* quarter windows beside the windscreen */
+    rtPanel(b, [pt(1, 3), pt(2, 3), pt(2, 4), pt(1, 4)], [[.1, .9, .05, .47], [.1, .9, .53, .95]], [.811, .584, 0], PAINT, 1, GLASS);   /* the split windscreen */
+    rtPanel(b, [[-.35, 1.32, -.74], [-.35, 1.32, .74], [-.35, 1.78, .74], [-.35, 1.78, -.74]], [[.25, .75, .35, .9]], [-1, 0, 0], PAINT, 1, GLASS);   /* back of the cab and its window */
+    rtQuad(b, [[-.35, 1.78, -.74], [-.35, 1.78, .74], [-.35, 1.92, .6], [-.35, 1.92, -.6]], [-1, 0, 0], PAINT, 1); }
+  /* fenders: round ones over each wheel, standing proud of the body */
+  for (const s of [-1, 1]) { const z0 = s > 0 ? .58 : -1.08, z1 = s > 0 ? 1.08 : -.58, r0 = s > 0 ? .8 : -1.1, r1 = s > 0 ? 1.1 : -.8;
+    rtFender(b, TRUCK_BASE.wheelX[0], .48, .54, .67, 5, 180, z0, z1, 8, FEND, 1); rtFender(b, TRUCK_BASE.wheelX[1], .48, .54, .66, 0, 180, r0, r1, 8, FEND, 1); }   /* a shade darker than the body, so they read as separate */
+  /* headlights: pods between the hood and the fenders */
+  for (const s of [-1, 1]) { mbPrism(b, [1.9, 1.17, s * .56], [2.16, 1.17, s * .56], .07, .12, PAINT, 1, 6); mbBox(b, [2.166, 1.17, s * .56], [.006, .09, .09], LENS, 4); }
+  /* bumpers */
+  mbBox(b, [2.4, .56, 0], [.04, .06, 1.0], CHROME, 2); mbBox(b, [-2.72, .56, 0], [.04, .06, .95], CHROME, 2);
+  /* the bed: a floor, painted lower rails and tailgate, wooden stake sides and headboard */
+  mbBox(b, [-1.5, .8, 0], [1.12, .04, .78], POST, 10); mbBox(b, [-2.62, 1.0, 0], [.025, .18, .76], PAINT, 1);
+  for (const s of [-1, 1]) { mbBox(b, [-1.5, .9, s * .76], [1.12, .08, .03], PAINT, 1); for (const y of [1.06, 1.22, 1.38]) mbBox(b, [-1.5, y, s * .76], [1.1, .055, .02], WOOD, 10);
+    for (const x of [-2.5, -1.5, -.5]) mbBox(b, [x, 1.14, s * .79], [.03, .3, .015], POST, 10); mbBox(b, [-2.66, .92, s * .7], [.01, .05, .05], TAIL, 5); }
+  for (const y of [1.06, 1.22, 1.38]) mbBox(b, [-.4, y, 0], [.02, .055, .76], WOOD, 10);
+  const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
+/* a plain wheel: tyre, steel rim, chrome hub cap. Same size as the first truck's */
+function buildClassicWheel() { const b = MB(), RO = .476, HW = .158, RR = .3, n = 12, TYRE = [30, 29, 28], RIM = [176, 170, 160], CHROME = [200, 202, 206], P = (r, a, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
+  for (let k = 0; k < n; k++) { const a0 = k / n * 2 * Math.PI, a1 = (k + 1) / n * 2 * Math.PI, am = (a0 + a1) / 2;
+    rtQuad(b, [P(RO, a0, -HW), P(RO, a1, -HW), P(RO, a1, HW), P(RO, a0, HW)], [Math.cos(am), Math.sin(am), 0], TYRE, 8);
+    for (const s of [-1, 1]) { rtQuad(b, [P(RO, a0, s * HW), P(RO, a1, s * HW), P(RR, a1, s * HW), P(RR, a0, s * HW)], [0, 0, s], TYRE, 8);
+      rtQuad(b, [P(RR, a0, s * HW), P(RR, a1, s * HW), P(.11, a1, s * (HW - .05)), P(.11, a0, s * (HW - .05))], [0, 0, s], RIM, 9);
+      rtTri(b, [P(.11, a0, s * (HW - .05)), P(.11, a1, s * (HW - .05)), [0, 0, s * (HW - .02)]], [0, 0, s], CHROME, 2); } }
+  const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
+/* one even coat of the truck's colour: no stripes, no rust. Your own truck is blue unless you pick another paint */
+function rtPaint(gl, U, cfg, mine) { if (!U.uPaint) return; let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RT_BLUE;
+  gl.uniform4f(U.uPaint, c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.uniform4f(U.uPaintB, c[0] / 255, c[1] / 255, c[2] / 255, 0); gl.uniform4f(U.uPaintC, c[0] / 255, c[1] / 255, c[2] / 255, 1); }

@@ -291,7 +291,7 @@ function lkBannerMesh(cfg) { if (cfg.decals === 'None' || !SPONSORS[cfg.sponsor]
 function lkDrawKit(gl, U, draw, cfg, M, inCab) { lkPaint(gl, U, cfg); draw(lkKitMesh(cfg), U, M); const bn = !inCab && lkBannerMesh(cfg); if (bn) draw(bn, U, M); lkPaintOff(gl, U); }
 /* the maker's RADU on the tailgate stays on factory and unsponsored trucks */
 const lkSponsored = cfg => cfg.decals !== 'None' && cfg.sponsor && cfg.sponsor !== 'RADU';
-function lkWheel(cfg, side) { return lkWheelMesh(cfg.wheel, cfg.tread, side < 0); }
+function lkWheel(cfg, side) { if (typeof RACE !== 'undefined' && RACE.newTruck) return MESH.truck.wheel; return lkWheelMesh(cfg.wheel, cfg.tread, side < 0); }
 
 /* the logo as a picture, for the screens */
 function lkLogoURL(scale = 3) { if (lkLogoURL.u) return lkLogoURL.u; const L = BOWTIE_LOGO, cv = document.createElement('canvas'); cv.width = (L[0].length + 4) * scale; cv.height = (L.length + 2) * scale;
