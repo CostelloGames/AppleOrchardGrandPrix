@@ -1,0 +1,51 @@
+/* ===== race-only build: the course picker =====
+   The game opens here. Pick a course, the laps and how many AI trucks, and race. When the race ends you come back here. */
+const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', pad: {}, timer: 0 };
+const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
+function raceMenuInit() {
+  const st = document.createElement('style');
+  st.textContent = '#job,#rallystart{display:none!important}'
+    + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box;background:linear-gradient(rgba(8,10,14,.82),rgba(8,10,14,.55));color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace;text-align:center;overflow:auto}'
+    + '#racemenu h1{margin:0;font-size:clamp(24px,5vw,44px);letter-spacing:.04em;color:#ffe24a}'
+    + '#racemenu .courses{display:flex;flex-direction:column;gap:10px;width:min(440px,100%)}'
+    + '#racemenu button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);border-radius:10px;padding:12px 14px;min-height:48px;cursor:pointer}'
+    + '#racemenu button.on{border-color:#ffe24a;background:rgba(255,226,74,.16)}'
+    + '#racemenu .courses button{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px;text-align:left}'
+    + '#racemenu .courses small{opacity:.7;font-size:13px;text-align:right}'
+    + '#racemenu .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}'
+    + '#racemenu .row button{padding:8px 12px;min-width:48px}'
+    + '#racemenu .go{font-size:20px;background:#ffe24a;color:#16130a;border-color:#ffe24a;width:min(440px,100%);font-weight:700}'
+    + '#racemenu .hint{opacity:.65;font-size:12px;max-width:520px;line-height:1.5}'
+    + '#racemenuback{position:fixed;left:10px;top:10px;z-index:7;font:13px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.7);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}';
+  document.head.append(st);
+  JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
+  try { if (UI.help) UI.help.style.display = 'none'; if (UI.dev) UI.dev.style.display = 'none'; } catch (e) {}
+  MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
+  { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
+  const m = document.createElement('div'); m.id = 'racemenu'; MENU.el = m; document.body.append(m);
+  const back = document.createElement('button'); back.id = 'racemenuback'; back.textContent = '☰ Courses'; back.onclick = () => stopRallyRace(); document.body.append(back); MENU.back = back;
+  addEventListener('keydown', e => { if (!MENU.open) return; const n = COURSES.length;
+    if (e.code === 'ArrowDown') { raceMenuPick((MENU.i + 1) % n); e.preventDefault(); } else if (e.code === 'ArrowUp') { raceMenuPick((MENU.i + n - 1) % n); e.preventDefault(); }
+    else if (e.code === 'Enter') { raceMenuGo(); e.preventDefault(); } e.stopPropagation(); }, true);
+  raceMenuShow(); }
+function raceMenuDraw() { const m = MENU.el; m.textContent = '';
+  const add = (p, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; p.append(e); return e; };
+  add(m, 'h1', 'Apple Orchard Grand Prix');
+  const cs = add(m, 'div', '', 'courses');
+  COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
+  const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; raceMenuDraw(); }; } };
+  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
+  add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
+  add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
+/* choosing a course puts the truck on its start line, so you see the course behind the menu */
+function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
+function raceMenuShow() { MENU.open = true; MENU.el.style.display = 'flex'; MENU.back.style.display = 'none'; raceMenuPick(MENU.i);
+  clearInterval(MENU.timer); MENU.timer = setInterval(raceMenuPad, 100); }
+function raceMenuGo() { if (!MENU.open) return; MENU.open = false; MENU.busy = true; clearInterval(MENU.timer); MENU.el.style.display = 'none'; MENU.back.style.display = '';
+  try { audioStart(); } catch (e) {}
+  setS('rallyLaps', MENU.laps); setS('aiOn', MENU.ai !== '0'); if (MENU.ai !== '0') setS('aiCount', MENU.ai);
+  try { startRallyRace(); } finally { MENU.busy = false; } }
+/* a controller works the menu: up and down choose, the bottom face button (Cross) starts. Only polled while the menu is open */
+function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return;
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ay = gp.axes[1] || 0, now = { up: b(12) || ay < -.6, down: b(13) || ay > .6, go: b(0) }, was = MENU.pad, n = COURSES.length; MENU.pad = now;
+  if (now.down && !was.down) raceMenuPick((MENU.i + 1) % n); if (now.up && !was.up) raceMenuPick((MENU.i + n - 1) % n); if (now.go && !was.go) raceMenuGo(); }
