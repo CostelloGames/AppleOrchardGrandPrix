@@ -25,6 +25,7 @@ function raceMenuInit() {
     + '#racemenuback{position:fixed;left:10px;top:10px;z-index:7;font:13px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.7);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}';
   document.head.append(st);
   JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
+  TRAILER.body = null; TRAILER.hitched = false; MESH.trailer = null; CARGO.length = 0;   /* no trailer and no cargo: nothing to simulate or draw */
   try { if (UI.help) UI.help.style.display = 'none'; if (UI.dev) UI.dev.style.display = 'none'; } catch (e) {}
   MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
   { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
@@ -60,3 +61,6 @@ function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGa
 { const c = buildClutter; buildClutter = function () { return RACE.clutter ? c() : null; }; }
 { const a = buildAirstrips; buildAirstrips = function () { return RACE.strips ? a() : null; }; }
 { const h = buildHillMesh; buildHillMesh = function () { const f = mbFinish; mbFinish = mbFinishChunked; try { return h.apply(this, arguments); } finally { mbFinish = f; } }; }   /* the hill model is cut into squares too */
+/* left out of the racing game altogether: the farm buildings, the test lot, the people standing at the farms, the cargo models and the tree models */
+buildPlaces = function () { return null; }; buildLotMesh = function () { return null; }; addPeople = function () {}; buildCargoMeshes = function () { return {}; };
+{ const t = buildTrees; buildTrees = function () { return RACE.trees ? t() : null; }; }
