@@ -2,9 +2,15 @@
    The game opens here. Pick a course, the laps and how many AI trucks, and race. When the race ends you come back here. */
 const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', pad: {}, timer: 0 };
 const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
+/* this game is always a dry, clear midday with no extra effects: these settings are fixed every time it starts */
+const RACE_FIXED = { timeOfDay: 12, timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
+  shadows: false, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
+const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
+  for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]); CLOCK.t = 12; WX.rain = 0; TRUCK.wet = 0;
+  for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
   const st = document.createElement('style');
-  st.textContent = '#job,#rallystart{display:none!important}'
+  st.textContent = '#job,#rallystart,#qbWeather{display:none!important}'
     + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box;background:linear-gradient(rgba(8,10,14,.82),rgba(8,10,14,.55));color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace;text-align:center;overflow:auto}'
     + '#racemenu h1{margin:0;font-size:clamp(24px,5vw,44px);letter-spacing:.04em;color:#ffe24a}'
     + '#racemenu .courses{display:flex;flex-direction:column;gap:10px;width:min(440px,100%)}'
