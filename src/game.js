@@ -308,7 +308,8 @@ function checkRiders() { const up = TRUCK.body.dirW([0, 1, 0]); if (up[1] < .35)
 
 /* ---------- each frame ---------- */
 let LAST = 0, FPS = 60;
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - (LAST || now)) / 1000); LAST = now; FPS = FPS * .95 + (1 / Math.max(dt, 1e-3)) * .05;
+function frame(now) { requestAnimationFrame(frame); if (S.fps30 === true && LAST && now - LAST < 30) return;   /* 30 frames a second: every other screen refresh is skipped; the physics still runs its same 180 steps a second */
+  const dt = Math.min(.05, (now - (LAST || now)) / 1000); LAST = now; FPS = FPS * .95 + (1 / Math.max(dt, 1e-3)) * .05;
   controls(dt); updateClock(dt * (S.pause ? 0 : sv('timeScale'))); updateWeather(dt); updateSky(); updateWipers(dt);
   if (REBUILD_T > 0) { REBUILD_T -= dt; if (REBUILD_T <= 0) doRebuilds(); }
   const ts = S.pause ? 0 : sv('timeScale'); PHYS.acc += dt * ts; PHYS.impacts = []; let steps = 0;
@@ -459,7 +460,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
 /* ---------- shadows: a depth picture of the world from the sun (or moon), used only to darken what it cannot see ---------- */
 const SHADOW = { on: false, lvp: null, bias: .001, half: 46 };
 function renderShadows() { const gl = R.gl, kc = SKY.keyC, strength = kc[0] + kc[1] + kc[2];
-  SHADOW.on = S.shadows !== false && strength > .015 && SKY.key[1] > .03; if (!SHADOW.on) return;
+  SHADOW.on = S.shadows !== false && S.lite !== true && strength > .015 && SKY.key[1] > .03; if (!SHADOW.on) return;
   const K = SKY.key, half = SHADOW.half, B = TRUCK.body, camF = V.sub(CAM.at, CAM.pos), fl = Math.hypot(camF[0], camF[2]) || 1;
   let ctr = V.add(camFocus().mp, [camF[0] / fl * 14, 0, camF[2] / fl * 14]);
   const up = Math.abs(K[1]) > .97 ? [1, 0, 0] : [0, 1, 0]; let view = M4.look(V.add(ctr, V.mul(K, 200)), ctr, up);

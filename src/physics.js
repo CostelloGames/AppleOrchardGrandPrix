@@ -29,12 +29,14 @@ function solveContacts(dt, it) {
     if (vtl > 1e-6) { const t = V.mul(vt, 1 / vtl), kT = (A ? A.kAt(p, t) : 0) + (B ? B.kAt(p, t) : 0); let nt = V.sub(c.jt, V.mul(t, vtl / kT)); const lim = c.mu * c.jn, l = V.len(nt);
       if (l > lim) nt = V.mul(nt, lim / l); const dJ = V.sub(nt, c.jt); c.jt = nt; if (B) B.imp(dJ, p); if (A) A.imp(V.mul(dJ, -1), p); } } }
 /* a point (or sphere) against the world: the ground, tree trunks, buildings */
-function worldContacts(B, p, r, mu) {
+/* boxes: the static boxes worth testing for this body (physicsStep gathers the ones in reach once per body, in the same order as the full list).
+   Low-spec mode (S.lite): no trees, rocks or stumps, and only the race courses' own boxes (bridge rails and walls). */
+function worldContacts(B, p, r, mu, boxes) { const lite = S.lite === true;
   const h = groundH(p[0], p[2], p[1]); if (p[1] - r < h + .02) { const n = groundN(p[0], p[2], p[1]), pen = (h - (p[1] - r)) * n[1]; if (pen > -.02) addContact(null, B, V.sub(p, V.mul(n, r)), n, pen, mu * GRIP[groundType(p[0], p[2], p[1])], B.e); }
-  for (const T of treesNear(p[0], p[2])) { const dx = p[0] - T.x, dz = p[2] - T.z, d = Math.hypot(dx, dz), rr = T.r + r; if (d < rr && p[1] < T.y + 4 + T.s * 2 && d > 1e-4) addContact(null, B, [p[0] - dx / d * r, p[1], p[2] - dz / d * r], [dx / d, 0, dz / d], rr - d, .5, .1); }
-  for (const O of obstNear(p[0], p[2])) { const dx = p[0] - O.x, dz = p[2] - O.z, d = Math.hypot(dx, dz), rr = O.r + r; if (d < rr && d > 1e-4 && p[1] - r < O.y + O.h) {
+  if (!lite) for (const T of treesNear(p[0], p[2])) { const dx = p[0] - T.x, dz = p[2] - T.z, d = Math.hypot(dx, dz), rr = T.r + r; if (d < rr && p[1] < T.y + 4 + T.s * 2 && d > 1e-4) addContact(null, B, [p[0] - dx / d * r, p[1], p[2] - dz / d * r], [dx / d, 0, dz / d], rr - d, .5, .1); }
+  if (!lite) for (const O of obstNear(p[0], p[2])) { const dx = p[0] - O.x, dz = p[2] - O.z, d = Math.hypot(dx, dz), rr = O.r + r; if (d < rr && d > 1e-4 && p[1] - r < O.y + O.h) {
       const top = O.y + O.h - (p[1] - r), side = rr - d; if (top < side && top < .25) addContact(null, B, [p[0], O.y + O.h, p[2]], [0, 1, 0], top, .7, .1); else addContact(null, B, [p[0] - dx / d * r, p[1], p[2] - dz / d * r], [dx / d, 0, dz / d], side, .6, .1); } }
-  for (const S of STATIC_BOXES) { const dx = p[0] - S.c[0], dz = p[2] - S.c[2]; if (dx * dx + dz * dz > 120) continue; obbPoint(null, S.c, S.yq || (S.yq = Q.axis([0, 1, 0], S.yaw)), S.h, B, p, r, .6); } }
+  for (const S of boxes || STATIC_BOXES) { const dx = p[0] - S.c[0], dz = p[2] - S.c[2]; if (dx * dx + dz * dz > 120) continue; obbPoint(null, S.c, S.yq || (S.yq = Q.axis([0, 1, 0], S.yaw)), S.h, B, p, r, .6); } }
 /* a point or sphere inside an oriented box: push it out the nearest face */
 function obbPoint(A, c, q, h, B, p, r, mu, sv) { const l = Q.rot(Q.inv(q), V.sub(p, c));
   const e0 = r > 0 ? 0 : .004, pen = [h[0] + r + e0 - Math.abs(l[0]), h[1] + r + e0 - Math.abs(l[1]), h[2] + r + e0 - Math.abs(l[2])]; if (pen[0] <= 0 || pen[1] <= 0 || pen[2] <= 0) return false;
@@ -260,16 +262,21 @@ function setCargo(c) { const B = c.body; B.setMass(c.kg, c.size); const h = c.si
 const PHYS = { dt: 1 / 180, acc: 0, slow: 1, contactsLast: 0, impacts: [] };
 function physicsStep(dt) {
   GRAV = 9.81 * sv('gravity');
-  const bodies = [TRUCK.body]; if (typeof AIS !== 'undefined') for (const A of AIS) bodies.push(A.body); if (TRAILER.body) bodies.push(TRAILER.body); if (PLANE.body) bodies.push(PLANE.body); if (HOE.body) bodies.push(HOE.body);
-  const tp = TRUCK.body.x; const awake = CARGO.filter(c => { const d = Math.min(Math.hypot(c.body.x[0] - tp[0], c.body.x[2] - tp[2]), HOE.body ? Math.hypot(c.body.x[0] - HOE.body.x[0], c.body.x[2] - HOE.body.x[2]) : 1e9); c.body.active = d < 160 || c.state !== 'ground'; return c.body.active; });
+  /* low-spec mode: the plane and the backhoe only move while you are in them, and cargo lying on the ground holds still */
+  const lite = S.lite === true, planeOn = PLANE.body && !(lite && !DRIVE.plane), hoeOn = HOE.body && !(lite && !DRIVE.hoe);
+  const bodies = [TRUCK.body]; if (typeof AIS !== 'undefined') for (const A of AIS) bodies.push(A.body); if (TRAILER.body) bodies.push(TRAILER.body); if (planeOn) bodies.push(PLANE.body); if (hoeOn) bodies.push(HOE.body);
+  const tp = TRUCK.body.x; const awake = CARGO.filter(c => { const d = Math.min(Math.hypot(c.body.x[0] - tp[0], c.body.x[2] - tp[2]), HOE.body ? Math.hypot(c.body.x[0] - HOE.body.x[0], c.body.x[2] - HOE.body.x[2]) : 1e9); c.body.active = lite ? c.state !== 'ground' : d < 160 || c.state !== 'ground'; return c.body.active; });
   /* rocks that have settled sleep: they hold still as solid scenery until something pushes them or the rock under them moves */
   const sleepers = []; for (const c of awake) (c.sleep ? sleepers : bodies).push(c.body);
   for (const B of bodies) { B.v[1] -= GRAV * dt; }
-  stepTruck(dt); if (typeof AIS !== 'undefined') for (const A of AIS) { aiDrive(dt, A); stepTruck(dt, A); } stepTrailer(dt); if (PLANE.body) stepPlane(dt); if (HOE.body) stepHoe(dt);
+  stepTruck(dt); if (typeof AIS !== 'undefined') for (const A of AIS) { aiDrive(dt, A); stepTruck(dt, A); } stepTrailer(dt); if (planeOn) stepPlane(dt); if (hoeOn) stepHoe(dt);
   /* world-space points and spheres */
   for (const B of bodies) { B._wp = B.pts.map(p => B.toW(p)); B._ws = B.spheres.map(s => ({ p: B.toW(s.c), r: s.r, mu: s.mu })); B.bound = 0; for (const p of B._wp) B.bound = Math.max(B.bound, V.len(V.sub(p, B.x))); for (const s of B._ws) B.bound = Math.max(B.bound, V.len(V.sub(s.p, B.x)) + s.r); }
   CONTACTS = [];
-  for (const B of bodies) { for (const p of B._wp) worldContacts(B, p, 0, B.mu); for (const s of B._ws) worldContacts(B, s.p, s.r, (s.mu || B.mu) * .8); if (B.gpts) for (const p of B.gpts) worldContacts(B, B.toW(p), 0, B.mu); }
+  /* the static boxes within reach of each body, gathered once (every point of a body lies within B.bound of its centre, and a box only counts within sqrt(120) of a point) */
+  const boxSrc = lite ? STATIC_BOXES.filter(q => q.rally) : STATIC_BOXES;
+  for (const B of bodies) { const reach = (B.bound + 11) * (B.bound + 11), bx = B.x[0], bz = B.x[2], near = []; for (const q of boxSrc) { const dx = bx - q.c[0], dz = bz - q.c[2]; if (dx * dx + dz * dz <= reach) near.push(q); }
+    for (const p of B._wp) worldContacts(B, p, 0, B.mu, near); for (const s of B._ws) worldContacts(B, s.p, s.r, (s.mu || B.mu) * .8, near); if (B.gpts) for (const p of B.gpts) worldContacts(B, B.toW(p), 0, B.mu, boxSrc); }
   /* a truck just put back on the road is a ghost for three seconds: the other racers pass through it */
   for (const B of bodies) if (B.ghostT > 0) B.ghostT -= dt;
   const racer = B => B === TRUCK.body || B.racer;
@@ -278,10 +285,10 @@ function physicsStep(dt) {
     pairContacts(A, Bd); }
   for (const Sl of sleepers) for (const Bd of bodies) { if (V.len(V.sub(Sl.x, Bd.x)) > Sl.bound + Bd.bound + .3) continue; pairContacts(Sl, Bd); pairContacts(Bd, Sl); }
   /* the jack under the tongue when unhitched */
-  if (TRAILER.body && !TRAILER.hitched) { const B = TRAILER.body, jp = B.toW(V.add(trailerHitchL(), [-.5, -.55, 0])); worldContacts(B, jp, .06, 1.5); }
+  if (TRAILER.body && !TRAILER.hitched) { const B = TRAILER.body, jp = B.toW(V.add(trailerHitchL(), [-.5, -.55, 0])); worldContacts(B, jp, .06, 1.5, boxSrc); }
   const pre = CONTACTS.map(c => c.B ? V.dot(c.B.velAt(c.p), c.n) - (c.A ? V.dot(c.A.velAt(c.p), c.n) : 0) : 0);
-  if (HOE.body) hoeChainUpdate();
-  for (let it = 0; it < 8; it++) { solveContacts(dt, it); solveHitch(dt); if (HOE.chain) solveHoeChain(dt); }
+  if (hoeOn) hoeChainUpdate();
+  for (let it = 0; it < 8; it++) { solveContacts(dt, it); solveHitch(dt); if (HOE.chain && hoeOn) solveHoeChain(dt); }
   /* bumps: how hard things hit (for sounds and damage) */
   for (let i = 0; i < CONTACTS.length; i++) { const c = CONTACTS[i]; if (pre[i] < -1.2 && c.jn > 0) PHYS.impacts.push({ B: c.B, A: c.A, v: -pre[i], p: c.p }); }
   if (typeof rockSleep === "function") rockSleep(bodies, sleepers, dt);

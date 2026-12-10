@@ -35,7 +35,7 @@ function buildZombieMeshes() { const pals = [[[112, 124, 98], [62, 52, 44], [52,
     M.walk.push(w); M.push.push(p); }
   return M; }
 
-function zombiesWanted() { return S.zombiesOn !== false && SKY.lampsOn > .5; }
+function zombiesWanted() { return S.zombiesOn !== false && S.lite !== true && SKY.lampsOn > .5; }
 function updateZombies(dt) { if (!ZOMB.meshes) return; const night = zombiesWanted(), want = Math.round(S.zombieCount ?? 24), tp = TRUCK.body.x, spd = sv('zombieSpeed');
   for (const P of PLACES) { const near = Math.hypot(P.at[0] - tp[0], P.at[1] - tp[2]) < 260; P.zs = P.zs || []; P.spawnT = (P.spawnT || 0) - dt;
     /* arriving after dark: most of the crowd is already at the fence */
