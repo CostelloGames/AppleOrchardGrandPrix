@@ -44,7 +44,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
   add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
-function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
+function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); if (MESH.rallyBy) MESH.rally = MESH.rallyBy[C.name]; try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
 function raceMenuShow() { MENU.open = true; MENU.el.style.display = 'flex'; MENU.back.style.display = 'none'; raceMenuPick(MENU.i);
   clearInterval(MENU.timer); MENU.timer = setInterval(raceMenuPad, 100); }
 function raceMenuGo() { if (!MENU.open) return; MENU.open = false; MENU.busy = true; clearInterval(MENU.timer); MENU.el.style.display = 'none'; MENU.back.style.display = '';
@@ -55,3 +55,7 @@ function raceMenuGo() { if (!MENU.open) return; MENU.open = false; MENU.busy = t
 function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return;
   const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ay = gp.axes[1] || 0, now = { up: b(12) || ay < -.6, down: b(13) || ay > .6, go: b(0) }, was = MENU.pad, n = COURSES.length; MENU.pad = now;
   if (now.down && !was.down) raceMenuPick((MENU.i + 1) % n); if (now.up && !was.up) raceMenuPick((MENU.i + n - 1) % n); if (now.go && !was.go) raceMenuGo(); }
+/* scenery this build leaves out is never built */
+{ const g = buildGrass; buildGrass = function () { return RACE.grass ? g() : null; }; }
+{ const c = buildClutter; buildClutter = function () { return RACE.clutter ? c() : null; }; }
+{ const a = buildAirstrips; buildAirstrips = function () { return RACE.strips ? a() : null; }; }

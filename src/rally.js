@@ -163,7 +163,8 @@ function rallyDeckAt(x, z, y) { if (y === undefined || !RALLY.decks.length) retu
     for (const T of TREES) { T.y = groundH(T.x, T.z); T.r = .18 * T.s + .05; } }; }
 
 /* --- what you see: the bridge, walls, start gate, tape, chevron boards, hay bales and the crowd --- */
-function rallyMesh() { const b = MB(); for (const C of COURSES) { rallyUse(C); rallyMeshOne(b); } rallyPick(); return mbFinish(b); }
+/* one model per course; only the course you are racing is drawn */
+function rallyMesh() { const by = {}; for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinish(b); } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
 function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(5150), D = RALLY.bridge ? RALLY.decks[0] : null;
   const yawOf = t => -Math.atan2(t[1], t[0]), rotY = yaw => { const q = Q.axis([0, 1, 0], yaw); return p => Q.rot(q, p); };
   const box = (c, h, col, mat, yaw, pitch) => { const q = pitch ? Q.mul(Q.axis([0, 1, 0], yaw), Q.axis([0, 0, 1], pitch)) : Q.axis([0, 1, 0], yaw || 0); mbBox(b, c, h, col, mat, null, p => Q.rot(q, p)); };
@@ -180,7 +181,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   /* start / finish: chequered line across the road and a gate with a banner */
   { const i0 = RALLY.startIdx, p = P[i0], yaw = yawOf(p.t), y = p.y;
     for (let r = 0; r < 2; r++) for (let c2 = 0; c2 < 11; c2++) { const o = -hw + (c2 + .5) * (2 * hw / 11), a = (r - .5) * .9; box([p.x + p.n[0] * o + p.t[0] * a, y + .03, p.z + p.n[1] * o + p.t[1] * a], [.45, .03, hw / 11], (r + c2) % 2 ? [30, 30, 32] : [236, 236, 230], 10, yaw); }
-    for (const sd of [-1, 1]) { const o = hw + 1.6; box([p.x + p.n[0] * sd * o, y + 2.9, p.z + p.n[1] * sd * o], [.2, 2.9, .2], [60, 60, 64], 10, yaw); STATIC_BOXES.push({ c: [p.x + p.n[0] * sd * o, y + 2.9, p.z + p.n[1] * sd * o], h: [.2, 2.9, .2], yaw, rally: 1 }); }
+    for (const sd of [-1, 1]) { const o = hw + 1.6; box([p.x + p.n[0] * sd * o, y + 2.9, p.z + p.n[1] * sd * o], [.2, 2.9, .2], [60, 60, 64], 10, yaw); /* the gate posts are only for show: nothing to hit */ }
     box([p.x, y + 5.3, p.z], [.12, .55, hw + 1.8], [210, 40, 32], 10, yaw);
     for (const f of [-1, 1]) blockText(b, 'START FINISH', [p.x + p.t[0] * f * .14, y + 5.3, p.z + p.t[1] * f * .14], [p.n[0] * -f, 0, p.n[1] * -f], [0, 1, 0], [p.t[0] * f, 0, p.t[1] * f], .14, .04, [250, 246, 236], 10, 1.4);
     /* the event sponsor's board on top of the gate, both faces */

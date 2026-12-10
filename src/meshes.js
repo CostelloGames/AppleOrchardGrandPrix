@@ -68,11 +68,31 @@ function mbPrism(b, a, bb, ra, rb, rgb, mat, sides = 3, rgb2) { const d = V.norm
   for (let s = 0; s < sides; s++) { const i0 = base + s * 2, i1 = base + ((s + 1) % sides) * 2; b.i.push(i0, i1, i1 + 1, i0, i1 + 1, i0 + 1); } }
 
 /* the ground mesh: one triangle grid matching the physics heights */
-function buildGroundMesh() { const N = MAP.n, n1 = N + 1, pos = new Float32Array(n1 * n1 * 3), col = new Uint8Array(n1 * n1 * 4), idx = new Uint32Array(N * N * 6);
+/* The ground is one grid of vertices drawn in 64 m squares. Squares near the camera are drawn in full (2 m cells, exactly the old triangles);
+   far ones are drawn coarse (8 m cells) with a short skirt round the edge so no gaps show where coarse meets fine; squares out of view are skipped.
+   The full-detail indices come first, so drawing m.n of them still draws the whole map in full (the shadow pass does). */
+function buildGroundMesh() { const N = MAP.n, n1 = N + 1, CH = 32, LO = 4, nc = N / CH, per = CH / LO * 4, nv = n1 * n1 + nc * nc * per;
+  const pos = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), idx = new Uint32Array(N * N * 6 + nc * nc * ((CH / LO) * (CH / LO) * 6 + per * 6)), chunks = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const k = j * n1 + i; pos[k * 3] = -MAP.half + i * MAP.cell; pos[k * 3 + 1] = HG[k]; pos[k * 3 + 2] = -MAP.half + j * MAP.cell; }
-  let w = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * n1 + i; idx[w++] = k; idx[w++] = k + n1; idx[w++] = k + 1; idx[w++] = k + n1 + 1; idx[w++] = k + 1; idx[w++] = k + n1; }
-  const gl = R.gl; const m = R.mesh(pos, col, null, idx);
+  let w = 0;
+  for (let cj = 0; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) { const c = { off: w * 4, n: 0, offLo: 0, nLo: 0 }, j0 = cj * CH, i0 = ci * CH; let lo = 1e9, hi = -1e9;
+    for (let j = j0; j < j0 + CH; j++) for (let i = i0; i < i0 + CH; i++) { const k = j * n1 + i; idx[w++] = k; idx[w++] = k + n1; idx[w++] = k + 1; idx[w++] = k + n1 + 1; idx[w++] = k + 1; idx[w++] = k + n1; }
+    for (let j = j0; j <= j0 + CH; j++) for (let i = i0; i <= i0 + CH; i++) { const h = HG[j * n1 + i]; if (h < lo) lo = h; if (h > hi) hi = h; }
+    c.n = w - c.off / 4; c.x = -MAP.half + (i0 + CH / 2) * MAP.cell; c.z = -MAP.half + (j0 + CH / 2) * MAP.cell; c.y = (lo + hi) / 2; c.r = Math.hypot(CH * MAP.cell * .7072, (hi - lo) / 2 + 4); chunks.push(c); }
+  let sv0 = n1 * n1;
+  for (let cj = 0; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) { const c = chunks[cj * nc + ci], j0 = cj * CH, i0 = ci * CH; c.offLo = w * 4;
+    for (let j = j0; j < j0 + CH; j += LO) for (let i = i0; i < i0 + CH; i += LO) { const k = j * n1 + i, kb = k + LO * n1; idx[w++] = k; idx[w++] = kb; idx[w++] = k + LO; idx[w++] = kb + LO; idx[w++] = k + LO; idx[w++] = kb; }
+    const ring = []; for (let i = i0; i < i0 + CH; i += LO) ring.push(j0 * n1 + i); for (let j = j0; j < j0 + CH; j += LO) ring.push(j * n1 + i0 + CH); for (let i = i0 + CH; i > i0; i -= LO) ring.push((j0 + CH) * n1 + i); for (let j = j0 + CH; j > j0; j -= LO) ring.push(j * n1 + i0);
+    ring.forEach((k, s) => { const v = sv0 + s; pos[v * 3] = pos[k * 3]; pos[v * 3 + 1] = pos[k * 3 + 1] - 4; pos[v * 3 + 2] = pos[k * 3 + 2]; });
+    for (let s = 0; s < per; s++) { const s1 = (s + 1) % per; idx[w++] = ring[s]; idx[w++] = sv0 + s; idx[w++] = ring[s1]; idx[w++] = ring[s1]; idx[w++] = sv0 + s; idx[w++] = sv0 + s1; }
+    sv0 += per; c.nLo = w - c.offLo / 4; }
+  const gl = R.gl; const m = R.mesh(pos, col, null, idx); m.n = N * N * 6; m.chunks = chunks;
   m.gf = R.tex(n1, n1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, GF); m.gs = R.tex(n1, n1, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR, GSL); m.gr = R.tex(n1, n1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, GR); return m; }
+/* draw the ground squares that are in view: full detail near the camera, coarse beyond */
+function drawGround(gl, m, VP, cam) { gl.bindVertexArray(m.vao); const near = RACE.groundNear + 46, n2 = near * near; let tris = 0;
+  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * 2.5) continue;
+    const dx = c.x - cam[0], dz = c.z - cam[2], full = dx * dx + dz * dz < n2; gl.drawElements(gl.TRIANGLES, full ? c.n : c.nLo, m.it, full ? c.off : c.offLo); tris += (full ? c.n : c.nLo) / 3; }
+  m.drawn = tris; }
 /* sparse grass tufts on the open ground */
 function buildGrass() { const b = MB(), Rg = rng(99);
   for (let n = 0; n < 60000; n++) { const x = (Rg() - .5) * 940, z = (Rg() - .5) * 940, gt = groundType(x, z); if (gt !== 0 && gt !== 4) continue; if (stripAt(x, z, 1.5)) continue; if (gt === 4 && Rg() < .8) continue;
