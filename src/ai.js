@@ -95,10 +95,10 @@ function aiDraw(gl, U, draw) { if (!MESH.truck || !AIS.length) return; const ws 
   for (const A of AIS) { const B = A.body, toB = V.sub(B.x, CAM.pos), dist = V.len(toB); if (V.dot(toB, cf) < -6) continue;   /* behind the camera: not drawn */
     const far = typeof RACE !== 'undefined' && MESH.truck.far && dist > RACE.truckFar;   /* a long way off: the lighter far model, no stickers */
     const mp = V.sub(B.x, Q.rot(B.q, B.com)), M = M4.trs(mp, B.q), LK = aiLivery(A); gl.uniform1f(U.uFade, B.ghostT > 0 ? .5 : 0); if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);
-    const NT = typeof RACE !== 'undefined' && RACE.newTruck; if (NT) rtPaint(gl, U, LK, false); else lkPaint(gl, U, LK); draw(far ? MESH.truck.far.body : MESH.truck.body, U, M); if (MESH.decals && !far && !NT) draw(MESH.decals, U, M); lkPaintOff(gl, U); if (!NT) lkDrawKit(gl, U, draw, LK, M, false);
+    const NT = typeof RACE !== 'undefined' && RACE.newTruck; if (NT) rtPaint(gl, U, LK, false, AIS.indexOf(A)); else lkPaint(gl, U, LK); draw(far ? MESH.truck.far.body : MESH.truck.body, U, M); if (MESH.decals && !far && !NT) draw(MESH.decals, U, M); lkPaintOff(gl, U); if (!NT) lkDrawKit(gl, U, draw, LK, M, false);
     gl.uniform1f(U.uIsWheel, 1); for (const w of A.wheels) { if (!w.hub) continue; const q = Q.mul(Q.mul(B.q, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang)); draw(lkWheel(LK, w.side), U, M4.trs(w.hub, q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uFade, 0); if (U.uLamp) gl.uniform1f(U.uLamp, 0); } }
-function aiShadow(draw) { if (!MESH.truck) return; for (const A of AIS) { const B = A.body; draw(MESH.truck.body, M4.trs(V.sub(B.x, Q.rot(B.q, B.com)), B.q)); } }
+function aiShadow(draw) { if (!MESH.truck) return; for (const A of AIS) { const B = A.body; draw(MESH.truck.body, M4.trs(V.sub(B.x, Q.rot(B.q, B.com)), B.q)); if (typeof RACE !== 'undefined') for (const w of A.wheels) if (w.hub) draw(MESH.truck.wheel, M4.trs(w.hub, B.q)); } }
 
 /* --- what the AI is doing, next to what you're doing: revs, gear, speed, gas, brake, handbrake and the steering stick (bottom left) --- */
 function aiTelemetry() { let cv = document.getElementById('aitele'); const on = S.aiTele;

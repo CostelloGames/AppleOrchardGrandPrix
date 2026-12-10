@@ -69,7 +69,21 @@ function buildClassicWheel() { const b = MB(), RO = .476, HW = .158, RR = .3, n 
       rtTri(b, [P(.11, a0, s * (HW - .05)), P(.11, a1, s * (HW - .05)), [0, 0, s * (HW - .02)]], [0, 0, s], CHROME, 2); } }
   const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
 /* one even coat of the truck's colour: no stripes, no rust. Your own truck is blue unless you pick another paint */
-function rtPaint(gl, U, cfg, mine) { if (!U.uPaint) return; let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RACE.truckStyle === 'square' ? RT_RED : RT_BLUE;
+/* the square truck's eight paint jobs: a = main colour, b = second, c = accent, pat = which pattern the shader paints (rtSkin in gl.js) */
+const RT_SKINS = [
+  { name: 'Two-tone red', a: [192, 40, 34], b: [234, 226, 204], c: [30, 30, 32], pat: 20 },
+  { name: 'Rally stripes', a: [34, 76, 162], b: [240, 240, 236], c: [30, 30, 32], pat: 21 },
+  { name: 'Sunset stripes', a: [238, 232, 216], b: [236, 130, 36], c: [200, 50, 34], pat: 22 },
+  { name: 'Chequers', a: [238, 198, 40], b: [240, 240, 236], c: [24, 24, 26], pat: 23 },
+  { name: 'Black and gold', a: [30, 30, 32], b: [226, 176, 58], c: [196, 44, 36], pat: 24 },
+  { name: 'Flames', a: [34, 28, 38], b: [232, 110, 28], c: [248, 208, 60], pat: 25 },
+  { name: 'Works team', a: [238, 238, 234], b: [28, 120, 70], c: [20, 60, 110], pat: 26 },
+  { name: 'Forest pinstripe', a: [36, 84, 58], b: [232, 224, 200], c: [26, 26, 28], pat: 27 }];
+/* which paint job a truck wears: yours is the one picked on the menu; the others take the rest in turn. The race number goes with the paint job */
+function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7); return mine ? me : (me + 1 + ((k || 0) % 7)) % 8; }
+function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
+  if (RACE.truckStyle === 'square') { const i = rtSkinOf(mine, k), K = RT_SKINS[i]; gl.uniform4f(U.uPaint, K.a[0] / 255, K.a[1] / 255, K.a[2] / 255, 1); gl.uniform4f(U.uPaintB, K.b[0] / 255, K.b[1] / 255, K.b[2] / 255, K.pat); gl.uniform4f(U.uPaintC, K.c[0] / 255, K.c[1] / 255, K.c[2] / 255, 1); if (U.uNum) gl.uniform1f(U.uNum, i + 1); return; }
+  let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RT_BLUE;
   gl.uniform4f(U.uPaint, c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.uniform4f(U.uPaintB, c[0] / 255, c[1] / 255, c[2] / 255, 0); gl.uniform4f(U.uPaintC, c[0] / 255, c[1] / 255, c[2] / 255, 1); }
 
 /* ===== the square truck: a boxy 1980s pickup in about 300 flat triangles =====
@@ -82,7 +96,7 @@ function buildSquareTruck() { const b = MB(), PAINT = [214, 204, 182], DARK = [3
   const box = (x0, x1, y0, y1, hw, col, mat) => mbBox(b, [(x0 + x1) / 2, (y0 + y1) / 2, 0], [(x1 - x0) / 2, (y1 - y0) / 2, hw], col, mat);
   box(-2.4, 2.3, .42, .6, .5, DARK, 10); box(X0 + .05, X1 - .05, .6, AT, .66, DARK, 10);                    /* frame, and the dark insides of the wheel wells */
   box(rx + AW, fx - AW, .55, AT, HW, PAINT, 1); box(fx + AW, X1, .58, AT, HW, PAINT, 1); box(X0, rx - AW, .58, AT, HW, PAINT, 1);   /* the sides, between and beyond the square wheel openings */
-  box(CF, X1, AT, BELT, HW, PAINT, 1); box(X0, CB, AT, BELT, HW, PAINT, 1); box(X0, CB, BELT, BELT + .06, HW, LID, 10);                 /* hood; bed; the flat lid over the bed */
+  box(CF, X1, AT, BELT, HW, PAINT, 1); box(X0, CB, AT, BELT, HW, PAINT, 1); box(X0, CB, BELT, BELT + .06, HW, PAINT, 1);                 /* hood; bed; the flat lid over the bed */
   for (const s of [-1, 1]) { mbBox(b, [(CB + CF) / 2, (AT + BELT) / 2, s * (HW - .02)], [(CF - CB) / 2, (BELT - AT) / 2, .02], PAINT, 1);   /* door tops (the cab is hollow, for the view from inside) */
     mbBox(b, [(rx + AW + fx - AW) / 2, .82, s * (HW + .005)], [(fx - rx) / 2 - AW, .02, .005], CHROME, 2); }                              /* side trim strip */
   /* the cab's glasshouse: upright, slightly narrower at the roof, with real window openings */

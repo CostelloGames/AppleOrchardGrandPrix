@@ -226,10 +226,29 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC;
+  uniform float uFade; uniform float uLamp; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+  /* ---- the racing game's paint jobs for the square truck: all flat paint, worked out from where the pixel sits on the truck ---- */
+  /* one digit of the race number, from a 3 by 5 grid of dots; q runs 0..1 across the digit */
+  float rtDigit(vec2 q, int d){ if (q.x < 0. || q.x >= 1. || q.y < 0. || q.y >= 1.) return 0.; int D[10] = int[10](31599,11415,29671,29647,23497,31183,31215,29257,31727,31695); int cx = int(q.x * 3.), cy = 4 - int(q.y * 5.); return float((D[d] >> (14 - (cy * 3 + cx))) & 1); }
+  /* a white number plate; q runs 0..1 across the plate */
+  vec3 rtPlate(vec3 col, vec2 q){ if (uNum < .5 || q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return col; vec2 e = min(q, 1. - q); if (e.x + e.y < .1) return col; col = vec3(.93,.92,.88); if (rtDigit((q - vec2(.3,.14)) / vec2(.4,.72), int(uNum + .5) % 10) > .5) col = vec3(.07,.07,.08); return col; }
+  /* A = main colour, B = second colour, C = accent. P is the spot on the truck: x forward, y up, z across */
+  vec3 rtSkin(vec3 P, float pat, vec3 A, vec3 B, vec3 C){ float y = P.y - .12, az = abs(P.z); bool side = az > .915, lid = !side && y > 1.28 && P.x < -.52, hood = !side && y > 1.2 && P.x > .92, roof = y > 1.8;
+    vec3 pc = A; if (lid) pc = vec3(.15,.15,.17);
+    if (pat == 20.) { if ((side && y > .8 && y < 1.02) || roof) pc = B; }                                                              /* two-tone: a band down the side and the roof */
+    else if (pat == 21.) { if (lid) pc = A; if (!side && az > .12 && az < .36 && y > 1.0) pc = B; }                                    /* twin stripes nose to tail */
+    else if (pat == 22.) { if (side) { float s = y - .68 - max(0., -P.x - 1.) * .22; if (s > 0. && s < .07) pc = C; else if (s >= .07 && s < .14) pc = B; else if (s >= .14 && s < .21) pc = vec3(.96,.77,.19); } }   /* three sunset stripes that kick up at the tail */
+    else if (pat == 23.) { if (side && y < .82) pc = mod(floor(P.x / .12) + floor(y / .12), 2.) < .5 ? B : C; else if (lid) pc = mod(floor(P.x / .22) + floor((P.z + 5.) / .22), 2.) < .5 ? B : C; }   /* chequers along the sills and on the lid */
+    else if (pat == 24.) { if (side) { if (P.x < 1.2) { if (y > 1.06 && y < 1.16) pc = B; else if (y > 1.02 && y < 1.04) pc = C; } else if (abs(y - 1.11 + (P.x - 1.2) * .9) < .05) pc = B; } }   /* a stripe along the belt that drops down the front wing */
+    else if (pat == 25.) { float f = 2.55 - P.x, t = side ? y : P.z, len = .55 + 1.1 * abs(fract(t * 2.3) - .5); if (y > .6 && f < len) pc = f < len * .5 ? C : B; }   /* flames off the nose */
+    else if (pat == 26.) { if (side) { float d = P.x * .6 + y; if (d > .9 && d < 1.3) pc = B; else if (d >= 1.3 && d < 1.45) pc = C; } else if (hood) pc = B; }   /* a slash across the doors, coloured hood */
+    else if (pat == 27.) { if (side && y < .74) pc = C; else if (side && y > 1.12 && y < 1.14) pc = B; }                              /* dark sills and a pinstripe */
+    if (side && y > .72 && y < 1.2) pc = rtPlate(pc, vec2((P.x - .2) * (P.z > 0. ? 1. : -1.) / .5 + .5, (y - .74) / .46));          /* the number on each door */
+    if (lid) pc = rtPlate(pc, vec2(P.z / .62 + .5, (P.x + 2.05) / .95));                                                              /* and on the lid, read from behind */
+    return pc; }
   /* ---- the street's surfaces, drawn pixel by pixel in world space: asphalt, slabs, brick, awning cloth, brownstone, car paint ---- */
   uniform float uStWet; uniform float uStY; uniform vec3 uStCam;
   float sn2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h3(vec3(i,1.)), h3(vec3(i+vec2(1,0),1.)), f.x), mix(h3(vec3(i+vec2(0,1),1.)), h3(vec3(i+vec2(1,1),1.)), f.x), f.y); }
@@ -344,7 +363,8 @@ const OBJ_FS = `
     if (uPaint.w > .5 && uPaintC.w > 1.5 && m == 2.) c = vec3(.80, .81, .83);
     if (uPaint.w > .5 && (m == 1. || (m == 7. && uPaintC.w > .5))) { float sh = (m == 7. || uPaintC.w > 1.5) ? 1. : clamp(dot(vCol.rgb * t.rgb, vec3(.3,.59,.11)) / .79, .55, 1.15);
       vec3 pc = uPaint.rgb, P = vO; float az = abs(P.z), pat = uPaintB.w; bool side = az > .9;
-      if (pat == 1.) { if (P.y < .9) pc = uPaintB.rgb; }
+      if (pat >= 20.) pc = rtSkin(P, pat, uPaint.rgb, uPaintB.rgb, uPaintC.rgb);
+      else if (pat == 1.) { if (P.y < .9) pc = uPaintB.rgb; }
       else if (pat == 2.) { if (az > .1 && az < .28 && (P.y > 1.25 || P.x < -2.6)) pc = uPaintB.rgb; else if (az >= .28 && az < .33 && (P.y > 1.25 || P.x < -2.6)) pc = uPaintC.rgb; }
       else if (pat == 3.) { if (side && P.y > .84 && P.y < .97) pc = uPaintB.rgb; else if (side && P.y >= .97 && P.y < 1.01) pc = uPaintC.rgb; }
       else if (pat == 4.) { float k = P.y - P.x * .18; if (side && k > .72 && k < .94) pc = uPaintB.rgb; else if (side && k >= .94 && k < 1.0) pc = uPaintC.rgb; else if (P.y > 1.25 && P.x > 1.2 && az < .12) pc = uPaintB.rgb; }
@@ -414,7 +434,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uShadowDark; uniform float uSBias;
+  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -517,7 +537,9 @@ const POST_FS = `
       if (mat == 50.) { float lm = dot(litC, vec3(.299, .587, .114)); litC = max(vec3(0.), mix(vec3(lm), litC, uLSat)); }
       /* flat light: the sky's fill, the sun or moon unless something blocks it, the headlights and lamps; no shading by surface angle */
       float vis = lightVis(P);
-      float wk = whK(P), ind = max(indoor(P), 1. - wk); vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * mix(1. - uShadowDark, 1., vis) * (1. - .6 * indoor(P))) * wk;
+      float wk = whK(P), ind = max(indoor(P), 1. - wk); float nsh = 1.;   /* the racing game: trucks, signs and people are brighter on the faces turned to the sun and darker on the ones turned away (the ground keeps its flat light) */
+      if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); } }
+      vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * nsh * mix(1. - uShadowDark, 1., vis) * (1. - .6 * indoor(P))) * wk;
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);

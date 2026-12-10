@@ -1,17 +1,18 @@
 /* ===== race-only build: the course picker =====
    The game opens here. Pick a course, the laps and how many AI trucks, and race. When the race ends you come back here. */
-const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', pad: {}, timer: 0 };
+const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', skin: '1', pad: {}, timer: 0 };
 const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
-/* this game is always a dry, clear midday with no extra effects: these settings are fixed every time it starts */
-const RACE_FIXED = { timeOfDay: 12, timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
-  shadows: false, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
+/* this game is always a dry, clear afternoon with the sun to one side: these settings are fixed every time it starts */
+const RACE_FIXED = { timeOfDay: 15.5, timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
+  shadows: true, shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
 const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
-  for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]); CLOCK.t = 12; WX.rain = 0; TRUCK.wet = 0;
+  for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]); CLOCK.t = RACE_FIXED.timeOfDay; WX.rain = 0; TRUCK.wet = 0;
   for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
   const st = document.createElement('style');
   st.textContent = '#job,#rallystart,#qbWeather{display:none!important}'
-    + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box;background:linear-gradient(rgba(8,10,14,.82),rgba(8,10,14,.55));color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace;text-align:center;overflow:auto}'
+    + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px 16px;box-sizing:border-box;background:linear-gradient(rgba(8,10,14,.82),rgba(8,10,14,.55));color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace;text-align:center;overflow:auto}'
+    + '#racemenu::before,#racemenu::after{content:"";flex:1 0 0}'
     + '#racemenu h1{margin:0;font-size:clamp(24px,5vw,44px);letter-spacing:.04em;color:#ffe24a}'
     + '#racemenu .courses{display:flex;flex-direction:column;gap:10px;width:min(440px,100%)}'
     + '#racemenu button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);border-radius:10px;padding:12px 14px;min-height:48px;cursor:pointer}'
@@ -27,7 +28,7 @@ function raceMenuInit() {
   JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
   TRAILER.body = null; TRAILER.hitched = false; MESH.trailer = null; CARGO.length = 0;   /* no trailer and no cargo: nothing to simulate or draw */
   try { if (UI.help) UI.help.style.display = 'none'; if (UI.dev) UI.dev.style.display = 'none'; } catch (e) {}
-  MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
+  MENU.skin = String(clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7) + 1); MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
   { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
   const m = document.createElement('div'); m.id = 'racemenu'; MENU.el = m; document.body.append(m);
   const back = document.createElement('button'); back.id = 'racemenuback'; back.textContent = '☰ Courses'; back.onclick = () => stopRallyRace(); document.body.append(back); MENU.back = back;
@@ -40,8 +41,8 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   add(m, 'h1', 'Apple Orchard Grand Prix');
   const cs = add(m, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
-  const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; raceMenuDraw(); }; } };
-  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
+  const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'skin') setS('raceSkin', +o - 1); raceMenuDraw(); }; } };
+  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai'); row('Paint', ['1', '2', '3', '4', '5', '6', '7', '8'], 'skin'); add(m, 'div', RT_SKINS[+MENU.skin - 1].name, 'hint').style.opacity = '1';
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
   { const sb = add(m, 'button', 'Speed test (5 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
   if (MENU.bench) { const t = add(m, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:min(440px,100%);box-sizing:border-box'; t.textContent = MENU.bench; }
@@ -77,6 +78,7 @@ function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
   { const c = MESH.rally, h = MESH.hill; MESH.rally = null; MESH.hill = null; row('  course and signs', Math.max(0, whole - time())); MESH.rally = c; MESH.hill = h; }
   { const b = MESH.truck.body, w = MESH.truck.wheel, a = aiDraw; MESH.truck.body = null; MESH.truck.wheel = null; aiDraw = function () {}; row('  trucks', Math.max(0, whole - time())); MESH.truck.body = b; MESH.truck.wheel = w; aiDraw = a; }
   { const da = gl.drawArrays; gl.drawArrays = function (m, f, n) { if (m === gl.TRIANGLES && n === 3) return; return da.call(gl, m, f, n); }; row('  lighting step', Math.max(0, whole - time())); gl.drawArrays = da; }
+  { const s0 = S.shadows; S.shadows = false; row('  shadows', Math.max(0, whole - time())); S.shadows = s0; }
   { const r0 = S.pixH; S.pixH = 144; row('At 144 pixel rows', time()); S.pixH = r0; render(); }
   { const e = gl.getExtension('WEBGL_debug_renderer_info'); out.push('Chip: ' + String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 60)); }
   MENU.bench = out.join('\n'); raceMenuDraw(); }

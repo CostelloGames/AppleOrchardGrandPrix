@@ -407,7 +407,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
       gl.uniform3fv(UP.uWO, o); gl.uniform3fv(UP.uWU, u); gl.uniform3fv(UP.uWV, v); gl.uniform3fv(UP.uWS, s); }
     gl.uniform1f(UP.uGlassRain, (TRUCK.wet || 0) * Math.min(1.5, .35 + WX.rain * .65) * sv('glassDrops')); gl.uniform1f(UP.uSpd, TRUCK.speed); gl.uniform1f(UP.uRunT, TIME);
     gl.uniform4f(UP.uWipe, WIPE.P, 1.95, WIPE.on ? 1 : 0, WIPE.t); mudBind(gl, UP); }
-  gl.uniform1f(UP.uShadowDark, (S.shadowDark ?? 70) / 100); gl.uniform1f(UP.uSBias, SHADOW.bias || .001); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(UP.uShadowDark, (S.shadowDark ?? 70) / 100); if (UP.uSunShade) gl.uniform1f(UP.uSunShade, RACE.sunShade ? 1 : 0); gl.uniform1f(UP.uSBias, SHADOW.bias || .001); gl.activeTexture(gl.TEXTURE0);
   gl.uniform4fv(UP.uBloom, L.bloom); gl.uniform4fv(UP.uBloomC, L.bloomC); gl.uniform1i(UP.uNB, L.nb);
   gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   /* people fading out: light their own layer the same way, then lay it over the picture, see-through by how far each has faded */
@@ -463,7 +463,8 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
 /* ---------- shadows: a depth picture of the world from the sun (or moon), used only to darken what it cannot see ---------- */
 const SHADOW = { on: false, lvp: null, bias: .001, half: 46 };
 function renderShadows() { const gl = R.gl, kc = SKY.keyC, strength = kc[0] + kc[1] + kc[2];
-  SHADOW.on = S.shadows !== false && S.lite !== true && strength > .015 && SKY.key[1] > .03; if (!SHADOW.on) return;
+  const RS = RACE.shadows === true;   /* the racing game's shadows: only the trucks and the course's own things cast them, onto everything */
+  SHADOW.on = S.shadows !== false && (S.lite !== true || RS) && strength > .015 && SKY.key[1] > .03; if (!SHADOW.on) return;
   const K = SKY.key, half = SHADOW.half, B = TRUCK.body, camF = V.sub(CAM.at, CAM.pos), fl = Math.hypot(camF[0], camF[2]) || 1;
   let ctr = V.add(camFocus().mp, [camF[0] / fl * 14, 0, camF[2] / fl * 14]);
   const up = Math.abs(K[1]) > .97 ? [1, 0, 0] : [0, 1, 0]; let view = M4.look(V.add(ctr, V.mul(K, 200)), ctr, up);
@@ -474,13 +475,15 @@ function renderShadows() { const gl = R.gl, kc = SKY.keyC, strength = kc[0] + kc
   gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
   const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], P = R.pDepth; gl.useProgram(P.p); gl.uniformMatrix4fv(P.U.uVP, false, lvp);
   const draw = (m, M) => { if (!m) return; gl.uniformMatrix4fv(P.U.uM, false, M); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.it, 0); };
-  draw(MESH.ground, ID); draw(MESH.places, ID); draw(MESH.lot, ID); draw(MESH.clutter, ID); draw(MESH.hill, ID); draw(MESH.rally, ID); if (MESH.wh) draw(MESH.wh, ID); if (MESH.street) draw(MESH.street, ID); if (MESH.north) draw(MESH.north, ID); if (MESH.whL) draw(MESH.whL, ID); drawPlaneShadow(draw); if (DIG.mesh) draw(DIG.mesh, ID); hoeParts(draw, () => {});
+  if (RS) { const m = MESH.rally; if (m && m.chunks) { gl.uniformMatrix4fv(P.U.uM, false, ID); gl.bindVertexArray(m.vao); for (const c of m.chunks) if (Math.abs(c.x - ctr[0]) < half + c.r && Math.abs(c.z - ctr[2]) < half + c.r) gl.drawElements(gl.TRIANGLES, c.n, m.it, c.off); } }
+  else { draw(MESH.ground, ID); draw(MESH.places, ID); draw(MESH.lot, ID); draw(MESH.clutter, ID); draw(MESH.hill, ID); draw(MESH.rally, ID); } if (MESH.wh) draw(MESH.wh, ID); if (MESH.street) draw(MESH.street, ID); if (MESH.north) draw(MESH.north, ID); if (MESH.whL) draw(MESH.whL, ID); drawPlaneShadow(draw); if (DIG.mesh) draw(DIG.mesh, ID); hoeParts(draw, () => {});
   for (const p of PEOPLE) { const pp = personParts(p); if (pp) for (const part of pp) draw(MESH.person[part.m], part.M); }
   for (const c of CARGO) if (Math.abs(c.body.x[0] - ctr[0]) < half + 5 && Math.abs(c.body.x[2] - ctr[2]) < half + 5) draw(c.mesh || MESH.cargo[c.type], M4.trs(c.body.x, c.body.q, c.size));
   if (TRAILER.body) { const Bt = TRAILER.body, cf = TRAILER.cfg, ws = cf.wheelR / TRUCK_BASE.wheelR; draw(MESH.trailer, M4.trs(Bt.toW([0, -cf.deckY, 0]), Bt.q)); for (const w of TRAILER.wheels) if (w.hub) draw(MESH.truck.wheel, M4.trs(w.hub, Bt.q, [ws, ws, ws])); }
   aiShadow(draw); if (typeof mercShadow === 'function') mercShadow(draw); draw(MESH.truck.body, M4.trs(truckModelPos(), B.q)); if ((S.stakeSides ?? true) && MESH.stakes) draw(MESH.stakes, M4.trs(truckModelPos(), B.q)); const ws = sv('wheelSize'); for (const w of TRUCK.wheels) if (w.hub) draw(MESH.truck.wheel, M4.trs(w.hub, B.q, [ws, ws, ws * sv('wheelWidth')]));
   if (CAB_INTERIOR_SHADOW) CAB_INTERIOR_SHADOW(draw);
   /* trees near the shadow area */
+  if (!MESH.trees) { gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindVertexArray(null); return; }
   const PI = R.pDepthInst; gl.useProgram(PI.p); gl.uniformMatrix4fv(PI.U.uVP, false, lvp); const bk = {};
   for (const T of TREES) { if (Math.abs(T.x - ctr[0]) > half + 12 || Math.abs(T.z - ctr[2]) > half + 12) continue; const k = T.kind + T.tpl; (bk[k] = bk[k] || { T, a: [], b: [] }); bk[k].a.push(T.x, T.y, T.z, T.s); bk[k].b.push(T.yaw, T.lean[0], T.lean[1], 0); }
   for (const k in bk) { const m = MESH.trees.kinds[bk[k].T.kind][bk[k].T.tpl][0]; R.setInst(m, new Float32Array(bk[k].a), new Float32Array(bk[k].b)); gl.bindVertexArray(m.vao); gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.it, 0, m.inst); }
