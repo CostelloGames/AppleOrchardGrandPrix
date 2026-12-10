@@ -91,8 +91,11 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
 function aiLivery(A) { if (A.liv === undefined) { const mine = LIVERIES.findIndex(l => l.name === S.lkLivery), order = LIVERIES.map((l, i) => i).filter(i => LIVERIES[i].sponsor !== 'RADU' && i !== mine);
     A.liv = order[A.n % order.length]; const L = LIVERIES[A.liv], lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11, c1 = LK_COLS[L.paint], c2 = LK_COLS[L.paint2], c = lum(c1) >= lum(c2) || lum(c1) > 110 ? c1 : c2; A.col = c.map(v => Math.min(1.25, Math.max(.35, v / 255 / .8))); A.lk = lkCfgLivery(A.liv); } return A.lk; }
 function aiDraw(gl, U, draw) { if (!MESH.truck || !AIS.length) return; const ws = sv('wheelSize'), wwid = sv('wheelWidth');
-  for (const A of AIS) { const B = A.body, mp = V.sub(B.x, Q.rot(B.q, B.com)), M = M4.trs(mp, B.q), LK = aiLivery(A); gl.uniform1f(U.uFade, B.ghostT > 0 ? .5 : 0); if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);
-    lkPaint(gl, U, LK); draw(MESH.truck.body, U, M); if (MESH.decals) draw(MESH.decals, U, M); lkPaintOff(gl, U); lkDrawKit(gl, U, draw, LK, M, false);
+  const cf = V.norm(V.sub(CAM.at, CAM.pos));
+  for (const A of AIS) { const B = A.body, toB = V.sub(B.x, CAM.pos), dist = V.len(toB); if (V.dot(toB, cf) < -6) continue;   /* behind the camera: not drawn */
+    const far = typeof RACE !== 'undefined' && MESH.truck.far && dist > RACE.truckFar;   /* a long way off: the lighter far model, no stickers */
+    const mp = V.sub(B.x, Q.rot(B.q, B.com)), M = M4.trs(mp, B.q), LK = aiLivery(A); gl.uniform1f(U.uFade, B.ghostT > 0 ? .5 : 0); if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);
+    lkPaint(gl, U, LK); draw(far ? MESH.truck.far.body : MESH.truck.body, U, M); if (MESH.decals && !far) draw(MESH.decals, U, M); lkPaintOff(gl, U); lkDrawKit(gl, U, draw, LK, M, false);
     gl.uniform1f(U.uIsWheel, 1); for (const w of A.wheels) { if (!w.hub) continue; const q = Q.mul(Q.mul(B.q, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang)); draw(lkWheel(LK, w.side), U, M4.trs(w.hub, q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uFade, 0); if (U.uLamp) gl.uniform1f(U.uLamp, 0); } }
 function aiShadow(draw) { if (!MESH.truck) return; for (const A of AIS) { const B = A.body; draw(MESH.truck.body, M4.trs(V.sub(B.x, Q.rot(B.q, B.com)), B.q)); } }

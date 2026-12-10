@@ -2,7 +2,7 @@
    The plane, backhoe, hauling, zombies, warehouse, downtown and the sprite people are not in this build.
    These keep the racing code running without them. */
 /* what this build draws. Flip one to true to bring it back */
-const RACE = { trees: false, grass: false, clutter: false, strips: false, groundNear: 120 };
+const RACE = { trees: false, grass: false, clutter: false, strips: false, groundNear: 120, truckFar: 25 };
 const DRIVE = { plane: false, hoe: false, foot: false };
 const PLANE = { body: null, speed: 0, alt: 0, wheels: [] };
 const HOE = { body: null, chain: null, in: null };

@@ -3,7 +3,7 @@ import os
 HERE=os.path.dirname(os.path.abspath(__file__))
 D=os.path.join(HERE,'src')+'/'
 # race-only build: just the truck, the world, the courses and the AI racers
-order=['racestubs.js','truckdata.js','world.js','math.js','gl.js','meshes.js','looks.js','patch.js','physics.js','ui.js','audio.js','game.js','rally.js','codriver.js','ai.js','mud.js','ghost.js','joystick.js','racemenu.js']
+order=['racestubs.js','truckdata_lo.js','world.js','math.js','gl.js','meshes.js','looks.js','patch.js','physics.js','ui.js','audio.js','game.js','rally.js','codriver.js','ai.js','mud.js','ghost.js','joystick.js','racemenu.js']
 js='\n'.join(open(D+f).read() for f in order)
 html='''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

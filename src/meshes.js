@@ -216,8 +216,10 @@ async function loadTruckMeshes() {
   const parse = (dv) => { const nv = dv.getUint32(0, true), ni = dv.getUint32(4, true), pos = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), idx = new Uint16Array(ni); let o = 8;
     for (let i = 0; i < nv * 3; i++) { pos[i] = dv.getInt16(o, true) / 2000; o += 2; } for (let i = 0; i < nv * 4; i++) col[i] = dv.getUint8(o++); for (let i = 0; i < ni; i++) { idx[i] = dv.getUint16(o, true); o += 2; }
     return { pos, col, idx }; };
-  const body = parse(await dec(TRUCK_DATA.body)), wheel = parse(await dec(TRUCK_DATA.wheel));
-  return { body: R.mesh(body.pos, body.col, null, body.idx), wheel: R.mesh(wheel.pos, wheel.col, null, wheel.idx) }; }
+  /* the lighter copy of the truck (bake/trucklo.py) is used when it is in the build; the full model is kept beside it if both are */
+  const one = async (D) => { const body = parse(await dec(D.body)), wheel = parse(await dec(D.wheel)); return { body: R.mesh(body.pos, body.col, null, body.idx), wheel: R.mesh(wheel.pos, wheel.col, null, wheel.idx) }; };
+  const full = typeof TRUCK_DATA !== 'undefined' ? await one(TRUCK_DATA) : null, lo = typeof TRUCK_DATA_LO !== 'undefined' ? await one(TRUCK_DATA_LO) : null, m = lo || full; m.full = full; m.lo = lo;
+  if (lo && TRUCK_DATA_LO.farBody) m.far = await one({ body: TRUCK_DATA_LO.farBody, wheel: TRUCK_DATA_LO.farWheel }); return m; }
 
 /* the test lot: concrete slab, painted lanes and numbers, the bumps, height posts; the street lamp */
 function buildLotMesh() { const b = MB(), W = [255, 255, 255], y = LOT.y, t = ATLAS.tiles.concrete;
