@@ -7,6 +7,7 @@ js='\n'.join(open(D+f).read() for f in order)
 html='''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Apple Orchard Grand Prix</title>
+<meta name="claude:search" content="Apple Orchard Grand Prix is a 3D off-road truck racing game. You drive a pickup with suspension physics around orchards, hills and a small town, and race AI trucks on three rally courses. It has a chunky low-resolution pixel look. Also a driving game, rally game or racing simulator, with a Low-spec mode for slow computers.">
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}</style></head>
 <body><canvas id="cv"></canvas><div id="ui"><div id="start"><div><b>Apple Orchard Grand Prix</b><br>W / S throttle and brake (hold S when stopped to reverse) · A / D steer · Space handbrake<br>
