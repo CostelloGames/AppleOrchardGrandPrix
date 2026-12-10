@@ -43,6 +43,8 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; raceMenuDraw(); }; } };
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
+  add(m, 'button', 'Speed test (5 seconds)').onclick = () => raceBench();
+  if (MENU.bench) { const t = add(m, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:min(440px,100%);box-sizing:border-box'; t.textContent = MENU.bench; }
   add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
 function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); if (MESH.rallyBy) MESH.rally = MESH.rallyBy[C.name]; try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
@@ -64,3 +66,17 @@ function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGa
 /* left out of the racing game altogether: the farm buildings, the test lot, the people standing at the farms, the cargo models and the tree models */
 buildPlaces = function () { return null; }; buildLotMesh = function () { return null; }; addPeople = function () {}; buildCargoMeshes = function () { return {}; };
 { const t = buildTrees; buildTrees = function () { return RACE.trees ? t() : null; }; }
+/* The speed test: how long this computer's graphics chip really takes to draw one frame, and how much of that each part is.
+   It draws the view behind the menu over and over, waiting for the chip to finish each time, first whole and then with one part left out.
+   Nothing here runs during a race. */
+function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
+  const time = () => { const ts = []; for (let i = 0; i < 3; i++) { render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } for (let i = 0; i < 15; i++) { const t = performance.now(); render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t); } ts.sort((a, c) => a - c); return ts[7]; };
+  const whole = time(), row = (name, ms) => out.push(name.padEnd(20) + ms.toFixed(1).padStart(6) + ' ms');
+  row('Whole frame', whole); out.push('  (room for about ' + Math.round(1000 / Math.max(whole, .1)) + ' frames a second)');
+  { const f = drawGround; drawGround = function () {}; row('  ground', Math.max(0, whole - time())); drawGround = f; }
+  { const c = MESH.rally, h = MESH.hill; MESH.rally = null; MESH.hill = null; row('  course and signs', Math.max(0, whole - time())); MESH.rally = c; MESH.hill = h; }
+  { const b = MESH.truck.body, w = MESH.truck.wheel, a = aiDraw; MESH.truck.body = null; MESH.truck.wheel = null; aiDraw = function () {}; row('  trucks', Math.max(0, whole - time())); MESH.truck.body = b; MESH.truck.wheel = w; aiDraw = a; }
+  { const da = gl.drawArrays; gl.drawArrays = function (m, f, n) { if (m === gl.TRIANGLES && n === 3) return; return da.call(gl, m, f, n); }; row('  lighting step', Math.max(0, whole - time())); gl.drawArrays = da; }
+  { const r0 = S.pixH; S.pixH = 144; row('At 144 pixel rows', time()); S.pixH = r0; render(); }
+  { const e = gl.getExtension('WEBGL_debug_renderer_info'); out.push('Chip: ' + String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 60)); }
+  MENU.bench = out.join('\n'); raceMenuDraw(); }
