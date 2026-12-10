@@ -127,6 +127,7 @@ const BOXDESC = {
   'Spin damping': 'How quickly it stops spinning.',
   'Fragility': 'How easily it gets damaged in hard knocks. Broken boxes do not count at delivery.' };
 const PANEL = [
+  ['Sun', [['raceTime', 'Time of day (hour): moves the sun and the shadows', 15.5, 6.5, 17.5, .25], ['raceSunAz', 'Sun direction (degrees): turns the sun round the map', 200, 0, 360, 5]]],
   ['Low-spec computer', [{ chk: 'lite', label: 'Low-spec mode: no crashing into buildings, trees, rocks or cargo; no shadows or zombies. Leave the course in a race and you press reset to go back', def: true }, { chk: 'fps30', label: 'Limit to 30 frames a second', def: false }]],
   ['Engine and drive', [['power', 'Power'], ['throttleLimit', 'Gas limit % (caps your throttle)', 100, 10, 100], ['topSpeed', 'Top speed (gearing)'], ['lowRatio', 'Low range pull'], ['throttleRamp', 'Throttle response (keys)'], ['engineBrake', 'Engine braking'],
     { sel: 'driveMode', label: 'Drive mode', opts: ['2WD', '4H', '4L', 'AWD'], def: '4H' }, { chk: 'lockF', label: 'Lock front diff' }, { chk: 'lockR', label: 'Lock rear diff' }, { chk: 'lockC', label: 'Lock centre (4H/4L)', def: true }, { chk: 'autoGear', label: 'Automatic gears', def: true }]],
@@ -289,7 +290,7 @@ function buildPanel() {
       sec.style.display = !q || any ? '' : 'none'; if (q && any) sec.classList.remove('shut'); else if (!q) sec.classList.toggle('shut', shut[sec.querySelector('h4').textContent] !== false); }
     for (const g of bd.querySelectorAll('.grp')) g.style.display = q ? 'none' : ''; };
   /* the sections, sorted into groups */
-  const GROUPS = [['Slow computer', ['Low-spec computer']], ['World', ['Time and weather', 'Lights', 'Look', 'Ground']], ['Camera', ['Camera']], ['People', ['Family Portrait', 'Looks', 'Flashlight (on foot, F)', 'Zombies']],
+  const GROUPS = [['Sun and shadows', ['Sun']], ['Slow computer', ['Low-spec computer']], ['World', ['Time and weather', 'Lights', 'Look', 'Ground']], ['Camera', ['Camera']], ['People', ['Family Portrait', 'Looks', 'Flashlight (on foot, F)', 'Zombies']],
     ['Places and sets', ['Warehouse', 'Heavy haul', 'Test lanes', 'Rally', 'Plane']], ['Sound', ['Sound']], ['Truck', ['Engine and drive', 'Brakes', 'Steering', 'Tyres and wheels', 'Suspension', 'Weight', 'Cab', 'Cargo', 'Trailer', 'Backhoe']], ['System', ['Debug']]];
   const order = [], seen = new Set(); for (const [g, names] of GROUPS) for (const n of names) { const e = PANEL.find(x => x[0] === n); if (e) { order.push([g, e]); seen.add(n); } }
   for (const e of PANEL) if (!seen.has(e[0])) order.push(['Other', e]);

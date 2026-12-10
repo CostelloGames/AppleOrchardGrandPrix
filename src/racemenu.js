@@ -2,12 +2,14 @@
    The game opens here. Pick a course, the laps and how many AI trucks, and race. When the race ends you come back here. */
 const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', skin: '1', pad: {}, timer: 0 };
 const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
-/* this game is always a dry, clear afternoon with the sun to one side: these settings are fixed every time it starts */
-const RACE_FIXED = { timeOfDay: 15.5, timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
-  shadows: true, shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
+/* this game is always dry and clear, with no extra effects: these settings are fixed every time it starts (the sun's place is not: see below) */
+const RACE_FIXED = { timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
+  shadows: true, shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, beads: 0, mudSpray: 0, windshieldMud: false, glassDrops: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
 const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
-  for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]); CLOCK.t = RACE_FIXED.timeOfDay; WX.rain = 0; TRUCK.wet = 0;
+  for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]);
+  /* the sun is yours to move: Settings, Sun (time of day and direction). It stays where you leave it */
+  const sunSet = () => { const t = clamp(+(S.raceTime ?? 15.5), 6.5, 17.5); S.timeOfDay = t; CLOCK.t = t; S.sunAz = +(S.raceSunAz ?? 200); }; sunSet(); UI.onChange.push(k => { if (k === 'raceTime' || k === 'raceSunAz') sunSet(); }); WX.rain = 0; TRUCK.wet = 0;
   for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
   const st = document.createElement('style');
   st.textContent = '#job,#rallystart,#qbWeather{display:none!important}'
@@ -23,7 +25,7 @@ function raceMenuInit() {
     + '#racemenu .row button{padding:8px 12px;min-width:48px}'
     + '#racemenu .go{font-size:20px;background:#ffe24a;color:#16130a;border-color:#ffe24a;width:min(440px,100%);font-weight:700}'
     + '#racemenu .hint{opacity:.65;font-size:12px;max-width:520px;line-height:1.5}'
-    + '#racemenuback{position:fixed;left:10px;top:10px;z-index:7;font:13px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.7);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}';
+    + '#racemenuback{position:fixed;right:10px;top:46px;z-index:7;font:13px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.7);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}';
   document.head.append(st);
   JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
   TRAILER.body = null; TRAILER.hitched = false; MESH.trailer = null; CARGO.length = 0;   /* no trailer and no cargo: nothing to simulate or draw */
