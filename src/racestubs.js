@@ -2,7 +2,7 @@
    The plane, backhoe, hauling, zombies, warehouse, downtown and the sprite people are not in this build.
    These keep the racing code running without them. */
 /* what this build draws. Flip one to true to bring it back */
-const RACE = { trees: false, grass: false, clutter: false, strips: false, groundNear: 120, truckFar: 25, newTruck: true };   /* newTruck: the low-poly pickup built in racetruck.js (false = the first truck's light copies) */
+const RACE = { trees: false, grass: false, clutter: false, strips: false, groundNear: 120, truckFar: 25, newTruck: true, truckStyle: 'square' };   /* truckStyle: 'square' (the boxy 1980s pickup) or 'classic' (the round-fendered one); newTruck: false = the first truck's light copies */
 const DRIVE = { plane: false, hoe: false, foot: false };
 const PLANE = { body: null, speed: 0, alt: 0, wheels: [] };
 const HOE = { body: null, chain: null, in: null };

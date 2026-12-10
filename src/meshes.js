@@ -212,7 +212,7 @@ function buildTrailerMesh(T) { const b = MB(), W = [255, 255, 255], L = T.len / 
 
 /* the truck: decode the baked meshes */
 async function loadTruckMeshes() {
-  if (typeof RACE !== 'undefined' && RACE.newTruck) return { body: buildClassicTruck(), wheel: buildClassicWheel() };
+  if (typeof RACE !== 'undefined' && RACE.newTruck) return RACE.truckStyle === 'square' ? { body: buildSquareTruck(), wheel: buildSquareWheel() } : { body: buildClassicTruck(), wheel: buildClassicWheel() };
   const dec = async (b64) => { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const ds = new DecompressionStream('gzip'); const buf = await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer(); return new DataView(buf); };
   const parse = (dv) => { const nv = dv.getUint32(0, true), ni = dv.getUint32(4, true), pos = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), idx = new Uint16Array(ni); let o = 8;
     for (let i = 0; i < nv * 3; i++) { pos[i] = dv.getInt16(o, true) / 2000; o += 2; } for (let i = 0; i < nv * 4; i++) col[i] = dv.getUint8(o++); for (let i = 0; i < ni; i++) { idx[i] = dv.getUint16(o, true); o += 2; }
