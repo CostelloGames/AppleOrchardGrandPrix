@@ -168,7 +168,7 @@ R.init = function (canvas) {
   R.pDepth = R.prog(`layout(location=0) in vec3 aP; uniform mat4 uVP; uniform mat4 uM; void main(){ gl_Position = uVP * uM * vec4(aP,1.); }`, `void main(){}`);
   R.pDepthInst = R.prog(`layout(location=0) in vec3 aP; layout(location=3) in vec4 iA; layout(location=4) in vec4 iB; uniform mat4 uVP;
     void main(){ float c = cos(iB.x), s = sin(iB.x); vec3 p = aP * iA.w; p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z); p.xz += p.y * iB.yz; gl_Position = uVP * vec4(p + iA.xyz, 1.); }`, `void main(){}`);
-  R.SH = 2048; R.tS = R.tex(R.SH, R.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+  R.SH = typeof RACE !== 'undefined' ? 1024 : 2048;   /* the racing game's shadow picture is a quarter of the size: plenty for a 216-row frame */ R.tS = R.tex(R.SH, R.SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
   R.fS = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, R.fS); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, R.tS, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   R.partVao = gl.createVertexArray(); gl.bindVertexArray(R.partVao);
   R.partPos = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.partPos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
@@ -434,7 +434,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShadowDark; uniform float uSBias;
+  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -472,8 +472,9 @@ const POST_FS = `
     return c * uSkyB; }
   /* sharp shadows: is this point hidden from the sun (or moon)? one sample, no softening */
   float lightVis(vec3 P){ if (uShadowOn < .5) return 1.; vec4 l = uLVP * vec4(P, 1.); vec3 q = l.xyz / l.w * .5 + .5;
-    if (q.x < .002 || q.x > .998 || q.y < .002 || q.y > .998 || q.z > 1.) return 1.; float sd = texture(uShadow, q.xy).r; float e = smoothstep(.9, .99, max(abs(q.x-.5), abs(q.y-.5))*2.);
-    return q.z - uSBias > sd ? e : 1.; }
+    if (q.x < .002 || q.x > .998 || q.y < .002 || q.y > .998 || q.z > 1.) return 1.; float e = smoothstep(.9, .99, max(abs(q.x-.5), abs(q.y-.5))*2.);
+    if (uShSoft > 0.) { float v = 0.; for (int i = 0; i < 9; i++) { vec2 o2 = vec2(float(i % 3) - 1., float(i / 3) - 1.) * uShSoft; v += q.z - uSBias > texture(uShadow, q.xy + o2).r ? e : 1.; } return v / 9.; }   /* soft edges: nine nearby readings averaged */
+    float sd = texture(uShadow, q.xy).r; return q.z - uSBias > sd ? e : 1.; }
   /* the wipers: when did a blade last pass over this spot? */
   float lastWipe(vec2 q, float pu){ vec2 d = q - vec2(pu, -.03); float r = length(d); if (r > .62 || uWipe.z < .5) return -1e6;
     float phi = atan(d.y, -d.x), A = uWipe.y, P = uWipe.x, T = uWipe.w; if (phi < 0. || phi > A) return -1e6;

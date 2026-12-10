@@ -407,7 +407,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
       gl.uniform3fv(UP.uWO, o); gl.uniform3fv(UP.uWU, u); gl.uniform3fv(UP.uWV, v); gl.uniform3fv(UP.uWS, s); }
     gl.uniform1f(UP.uGlassRain, (TRUCK.wet || 0) * Math.min(1.5, .35 + WX.rain * .65) * sv('glassDrops')); gl.uniform1f(UP.uSpd, TRUCK.speed); gl.uniform1f(UP.uRunT, TIME);
     gl.uniform4f(UP.uWipe, WIPE.P, 1.95, WIPE.on ? 1 : 0, WIPE.t); mudBind(gl, UP); }
-  gl.uniform1f(UP.uShadowDark, (S.shadowDark ?? 70) / 100); if (UP.uSunShade) gl.uniform1f(UP.uSunShade, RACE.sunShade ? 1 : 0); gl.uniform1f(UP.uSBias, SHADOW.bias || .001); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(UP.uShadowDark, (S.shadowDark ?? 70) / 100); if (UP.uSunShade) gl.uniform1f(UP.uSunShade, RACE.sunShade ? 1 : 0); if (UP.uShSoft) gl.uniform1f(UP.uShSoft, RACE.shadowSoft / R.SH); gl.uniform1f(UP.uSBias, SHADOW.bias || .001); gl.activeTexture(gl.TEXTURE0);
   gl.uniform4fv(UP.uBloom, L.bloom); gl.uniform4fv(UP.uBloomC, L.bloomC); gl.uniform1i(UP.uNB, L.nb);
   gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   /* people fading out: light their own layer the same way, then lay it over the picture, see-through by how far each has faded */
