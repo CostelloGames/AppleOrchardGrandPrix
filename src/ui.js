@@ -175,7 +175,7 @@ function defaults() { const D = {}; for (const [, items] of PANEL) for (const it
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 Object.assign(S, defaults(), store.get('orchardSettings', {}));
 const UI = { inputs: {}, onChange: [] };
-function setS(k, v, quiet) { S[k] = v; store.set('orchardSettings', S); if (UI.inputs[k]) UI.inputs[k](v); if (!quiet) for (const f of UI.onChange) f(k, v); }
+function setS(k, v, quiet) { S[k] = v; SV_CACHE = Object.create(null); store.set('orchardSettings', S); if (UI.inputs[k]) UI.inputs[k](v); if (!quiet) for (const f of UI.onChange) f(k, v); }
 
 const CSS = `
 #ui{position:fixed;inset:0;pointer-events:none;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#d8d2c4}

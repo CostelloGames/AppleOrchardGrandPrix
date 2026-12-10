@@ -308,7 +308,7 @@ function checkRiders() { const up = TRUCK.body.dirW([0, 1, 0]); if (up[1] < .35)
 
 /* ---------- each frame ---------- */
 let LAST = 0, FPS = 60;
-function frame(now) { requestAnimationFrame(frame); if (S.fps30 === true && LAST && now - LAST < 30) return;   /* 30 frames a second: every other screen refresh is skipped; the physics still runs its same 180 steps a second */
+function frame(now) { requestAnimationFrame(frame); SV_CACHE = Object.create(null); if (S.fps30 === true && LAST && now - LAST < 30) return;   /* 30 frames a second: every other screen refresh is skipped; the physics still runs its same 180 steps a second */
   const dt = Math.min(.05, (now - (LAST || now)) / 1000); LAST = now; FPS = FPS * .95 + (1 / Math.max(dt, 1e-3)) * .05;
   controls(dt); updateClock(dt * (S.pause ? 0 : sv('timeScale'))); updateWeather(dt); updateSky(); updateWipers(dt);
   if (REBUILD_T > 0) { REBUILD_T -= dt; if (REBUILD_T <= 0) doRebuilds(); }

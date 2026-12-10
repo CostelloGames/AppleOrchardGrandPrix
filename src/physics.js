@@ -55,7 +55,9 @@ function pairContacts(A, Bd) { const pW = Bd._wp || [], sW = Bd._ws || [];
 const S = {};          // the settings, 0–500, 100 = normal (filled by the panel)
 /* settings that must never reach zero (they divide something, or a zero size breaks the physics) */
 const SV_MIN = { topSpeed: .05, wheelSize: .15, mass: .02, darkness: .05, tMass: .02, tLen: .25, tWid: .3, tWheel: .2, lowRatio: .05, wheelWidth: .1 };
-function sv(k) { const v = (+(S[k] ?? 100)) / 100; return Number.isFinite(v) ? Math.max(v, SV_MIN[k] || 0) : 1; }
+/* each setting is worked out once a frame and remembered (the physics asks for the same few hundreds of times a step) */
+let SV_CACHE = Object.create(null);
+function sv(k) { const c = SV_CACHE[k]; if (c !== undefined) return c; const v = (+(S[k] ?? 100)) / 100; return SV_CACHE[k] = Number.isFinite(v) ? Math.max(v, SV_MIN[k] || 0) : 1; }
 const TRUCK = { body: null, wheels: [], rpm: 800, gear: 1, low: false, throttle: 0, brake: 0, steer: 0, hand: 0, mode: '4H', lockF: false, lockR: false, lockC: true, lights: true, reverse: false, speed: 0, odo: 0, mudBody: 0 };
 const TRUCK_BASE = { mass: 2100, dims: [5.4, 1.7, 2.0], com: [.15, .78, 0], wheelX: [1.68, -1.62], track: .86, wheelR: .46, mountY: .94 };
 const GEARS = [3.5, 2.2, 1.5, 1.0, .78], REV = 3.8, FINAL = 3.7, LOWR = 2.7;
@@ -271,7 +273,8 @@ function physicsStep(dt) {
   for (const B of bodies) { B.v[1] -= GRAV * dt; }
   stepTruck(dt); if (typeof AIS !== 'undefined') for (const A of AIS) { aiDrive(dt, A); stepTruck(dt, A); } stepTrailer(dt); if (planeOn) stepPlane(dt); if (hoeOn) stepHoe(dt);
   /* world-space points and spheres */
-  for (const B of bodies) { B._wp = B.pts.map(p => B.toW(p)); B._ws = B.spheres.map(s => ({ p: B.toW(s.c), r: s.r, mu: s.mu })); B.bound = 0; for (const p of B._wp) B.bound = Math.max(B.bound, V.len(V.sub(p, B.x))); for (const s of B._ws) B.bound = Math.max(B.bound, V.len(V.sub(s.p, B.x)) + s.r); }
+  for (const B of bodies) { B._wp = B.pts.map(p => B.toW(p)); B._ws = B.spheres.map(s => ({ p: B.toW(s.c), r: s.r, mu: s.mu })); /* how far the body reaches from its centre: it is rigid, so this is worked out once and kept until its shape changes */
+    if (B._bp !== B.pts || B._bs !== B.spheres || B._bn !== B.pts.length + B.spheres.length) { let bd = 0; for (const p of B._wp) bd = Math.max(bd, V.len(V.sub(p, B.x))); for (const s of B._ws) bd = Math.max(bd, V.len(V.sub(s.p, B.x)) + s.r); B._bound = bd + 1e-6; B._bp = B.pts; B._bs = B.spheres; B._bn = B.pts.length + B.spheres.length; } B.bound = B._bound; }
   CONTACTS = [];
   /* the static boxes within reach of each body, gathered once (every point of a body lies within B.bound of its centre, and a box only counts within sqrt(120) of a point) */
   const boxSrc = lite ? STATIC_BOXES.filter(q => q.rally) : STATIC_BOXES;
