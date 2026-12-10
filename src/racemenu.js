@@ -46,7 +46,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'skin') setS('raceSkin', +o - 1); raceMenuDraw(); }; } };
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai'); row('Paint', ['1', '2', '3', '4', '5', '6', '7', '8'], 'skin'); add(m, 'div', RT_SKINS[+MENU.skin - 1].name, 'hint').style.opacity = '1';
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
-  { const sb = add(m, 'button', 'Speed test (5 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
+  { const sb = add(m, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
   if (MENU.bench) { const t = add(m, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:min(440px,100%);box-sizing:border-box'; t.textContent = MENU.bench; }
   add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
@@ -73,7 +73,7 @@ buildPlaces = function () { return null; }; buildLotMesh = function () { return 
    It draws the view behind the menu over and over, waiting for the chip to finish each time, first whole and then with one part left out.
    Nothing here runs during a race. */
 function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
-  const time = () => { const ts = []; for (let i = 0; i < 3; i++) { render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } for (let i = 0; i < 15; i++) { const t = performance.now(); render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t); } ts.sort((a, c) => a - c); return ts[7]; };
+  const time = () => { const ts = []; for (let i = 0; i < 3; i++) { render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } for (let i = 0; i < 45; i++) { const t = performance.now(); render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t); } ts.sort((a, c) => a - c); return ts[22]; };   /* the middle one of 45 readings: steadier than a few */
   const whole = time(), row = (name, ms) => out.push(name.padEnd(20) + ms.toFixed(1).padStart(6) + ' ms');
   row('Whole frame', whole); out.push('  (room for about ' + Math.round(1000 / Math.max(whole, .1)) + ' frames a second)');
   { const f = drawGround; drawGround = function () {}; row('  ground', Math.max(0, whole - time())); drawGround = f; }
@@ -84,3 +84,10 @@ function raceBench() { const gl = R.gl, px = new Uint8Array(4), out = [];
   { const r0 = S.pixH; S.pixH = 144; row('At 144 pixel rows', time()); S.pixH = r0; render(); }
   { const e = gl.getExtension('WEBGL_debug_renderer_info'); out.push('Chip: ' + String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).slice(0, 60)); }
   MENU.bench = out.join('\n'); raceMenuDraw(); }
+/* The frame counter (top right, during a race): the real test of "never under 60". Once a second it shows the frames drawn in that second
+   and how many frames in the last ten seconds came late (took longer than a sixtieth of a second and a bit). */
+{ const f0 = frame; let last = 0, n = 0, t0 = 0, el = null; const late = [];
+  frame = function (now) { if (last) { const d = now - last; n++; if (d > 21) late.push(now); } last = now;
+    if (now - t0 >= 1000) { while (late.length && now - late[0] > 10000) late.shift(); if (!el) { el = document.createElement('div'); el.id = 'racefps'; el.style.cssText = 'position:fixed;right:118px;top:50px;z-index:7;font:12px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.6);border-radius:6px;padding:4px 8px;pointer-events:none'; document.body.append(el); }
+      el.textContent = Math.round(n * 1000 / (now - t0)) + ' frames a second · ' + late.length + ' late in the last 10 s'; el.style.color = late.length > 30 ? '#ff8a6a' : late.length ? '#ffd070' : '#9be89b'; n = 0; t0 = now; }
+    return f0(now); }; }
