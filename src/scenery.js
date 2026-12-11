@@ -50,6 +50,27 @@ function sceneryList() { const nm = RALLY.course.name; if (SCEN.lists[nm]) retur
   for (let n = 0; n < 700 && out.length < 170; n++) { const p = P[Math.floor(R() * P.length)], sd = R() < .5 ? -1 : 1, o = hw + 46 + R() * 150; add(p.x + p.n[0] * sd * o, p.z + p.n[1] * sd * o); }
   return SCEN.lists[nm] = out; }
 /* make (or drop) the scenery for the current course and map look; checked once a frame, rebuilt only when either changes */
-function sceneryCheck() { const K = rtMap(), kind = S.raceScenery === false || !K.scen ? '' : K.scen.k, key = (RALLY.course ? RALLY.course.name : '') + '|' + RT_MAPS.indexOf(K) + '|' + kind;
+function sceneryCheck() { const K = rtMap(), kind = S.raceScenery === false || !K.scen ? '' : K.scen.k, key = (RALLY.course ? RALLY.course.name : '') + '|' + RT_MAPS.indexOf(K) + '|' + kind + '|' + (S.raceWater !== false ? +(S.raceWaterY ?? 1.3) : 'dry');
   if (key === SCEN.key) return; SCEN.key = key; MESH.scen = null; if (!kind || !RALLY.course) return;
-  try { const b = MB(), L = sceneryList(), f = SC_KINDS[kind], C = K.scen.c; for (const T of L) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
+  try { const b = MB(), L = sceneryList(), f = SC_KINDS[kind], C = K.scen.c; const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99; for (const T of L) if (T.y > wl) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
+/* the sea: no surface is drawn. The lighting step shades any ground lower than the water level as seen through water (see "the sea" in gl.js), so the
+   shore is set by height alone, the shallows show the sand, and a road that dips below the level goes under (a ford). waterCheck works out the sea's two colours
+   from the map look and builds the island out in the water. */
+function waterCheck() { const K = rtMap(), on = S.raceWater !== false, W = +(S.raceWaterY ?? 1.3), key = on + '|' + W + '|' + RT_MAPS.indexOf(K);
+  if (key === SCEN.wkey) return; SCEN.wkey = key; SCEN.wat = null; MESH.isle = null; if (!on) return;
+  const p5 = K.pal ? [K.pal[15], K.pal[16], K.pal[17]] : [.2, .8, .8], sh = K.wat ? K.wat[0] : p5, dp = K.wat ? K.wat[1] : p5.map(v => v * .5);
+  SCEN.wat = [W, sh[0], sh[1], sh[2], dp[0], dp[1], dp[2]];
+  try { MESH.isle = buildIsle(K); } catch (e) { MESH.isle = null; } }
+/* an island far out to the south: flat-faced slopes in sand, then green, with a ring of palms. Its lower slopes carry on down under the water */
+function buildIsle(K) { const b = MB(), cx = -150, cz = 850, R0 = 170, N = 30, f = a => (n => Math.round(n * 255)), L = V.norm([.45, .8, .35]);
+  const pal = K.pal, sand = pal ? [pal[0], pal[1], pal[2]] : [.93, .86, .66], grn = pal ? [pal[6], pal[7], pal[8]] : [.22, .5, .22], top = pal ? [pal[21], pal[22], pal[23]] : [.14, .4, .2];
+  const prof = [[1, -8], [.82, -3.5], [.7, .2], [.62, 1.8], [.5, 8], [.36, 18], [.2, 29], [.07, 36], [0, 38]], pt = (i, k) => { const a = i / N * 2 * Math.PI, rr = prof[k][0] * R0 * (1 + .2 * Math.sin(3 * a + 1) + .1 * Math.sin(5 * a + 2) + .06 * Math.sin(9 * a)); return [cx + Math.cos(a) * rr, prof[k][1], cz + Math.sin(a) * rr]; };
+  const tint = y => y < 2.4 ? sand : y < 10 ? sand.map((v, j) => v + (grn[j] - v) * (y - 2.4) / 7.6) : grn.map((v, j) => v + (top[j] - v) * Math.min(1, (y - 10) / 22));
+  const tri = (A, B, C) => { const n = V.norm(V.cross(V.sub(B, A), V.sub(C, A))), nn = n[1] < 0 ? V.mul(n, -1) : n, sh = .72 + .4 * Math.max(0, V.dot(nn, L)), cc = tint((A[1] + B[1] + C[1]) / 3).map(v => Math.min(255, Math.round(v * sh * 255)));
+    b.i.push(mbVert(b, A, cc, 90), mbVert(b, B, cc, 90), mbVert(b, C, cc, 90)); };
+  for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < N; i++) { const a = pt(i, k), c = pt((i + 1) % N, k), d = pt(i, k + 1), e = pt((i + 1) % N, k + 1); if (k === prof.length - 2) tri(a, c, d); else { tri(a, c, e); tri(a, e, d); } }
+  const R = rng(99), C = { t: [128, 96, 56], a: [38, 160, 60], b: [74, 192, 72] };
+  for (let i = 0; i < N; i += 2) { const q = pt(i, 3); SC_KINDS.palm(b, q[0] + (R() - .5) * 6, q[1] - .3, q[2] + (R() - .5) * 6, 2 + R() * .8, rng(i * 17 + 3), C); }
+  for (let i = 1; i < N; i += 3) { const q = pt(i, 4); SC_KINDS.palm(b, q[0], q[1] - .3, q[2], 2.4 + R() * .6, rng(i * 31 + 5), C); }
+  { const q = [[-4000, -4000], [4000, -4000], [4000, 4000], [-4000, 4000]].map(p => mbVert(b, [p[0], -7.2, p[1]], [20, 70, 110], 90)); b.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); }   /* the deep sea floor out to the horizon, below the map's own sea bed so it shows only past the map's edge */
+  return mbFinish(b); }

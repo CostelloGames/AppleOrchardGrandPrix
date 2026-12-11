@@ -100,4 +100,4 @@ ghostTick = function () {}; ghostDraw = function () {};
 /* tyre tracks can be switched off (Settings, Graphics): then none are laid down and the ones on the ground are cleared */
 { const a = addTrack; addTrack = function () { if (S.raceTracks === false) return; return a.apply(this, arguments); }; }
 /* the map skin's sky, haze and cartoon look, applied after the game has worked out the day's own sky */
-{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); sceneryCheck(); RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
+{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); sceneryCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }

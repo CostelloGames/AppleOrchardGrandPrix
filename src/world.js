@@ -46,7 +46,7 @@ function rawHeight(x, z) {
   const hill = 40 * Math.exp(-Math.pow(z / 150, 2)) * (.75 + .25 * Math.sin(x * .007 + 1.3)) + 14 * Math.exp(-Math.pow((z + 60) / 60, 2) - Math.pow((x - 150) / 120, 2));
   const plain = 5 * fbm(x * .006 + 7, z * .006 + 3), north = z < -120 ? -(z + 120) * .03 + 8 * fbm(x * .01, z * .01 + 9) : 0;
   const r = roughAt(x, z), bumps = ((fbm(x * .06, z * .06, 3) - .5) * (.4 + 3.2 * r * r) + (fbm(x * .2 + 40, z * .2, 2) - .5) * (.08 + .6 * r)) * ROUGH_K;
-  const edge = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 470) * .6;                                   // the map rises at its edges so you can't drive off
+  const edge = Math.max(0, Math.max(Math.abs(x), -z) - 470) * .6 - Math.max(0, z - 470) * .16;   // (the south edge slopes down into the sea instead)                                   // the map rises at its edges so you can't drive off
   return hill + plain + north + bumps + edge; }
 
 /* ===== the suspension test lot: flat concrete east of the farm, three lanes running east ===== */

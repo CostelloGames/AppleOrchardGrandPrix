@@ -519,7 +519,7 @@ const GROUND_FS = `
 /* the 2D lighting pass */
 const POST_FS = `
   in vec2 vUV; out vec4 o; uniform sampler2D uA; uniform sampler2D uD; uniform mat4 uIVP; uniform mat4 uVP; uniform vec3 uCam; uniform float uTime;
-  uniform vec2 uRes; uniform vec2 uMoonDir2; uniform float uRim; uniform float uRimW; uniform float uFog; uniform vec3 uFogC; uniform float uBeamGlow; uniform float uOutline;
+  uniform vec2 uRes; uniform vec2 uMoonDir2; uniform float uRim; uniform float uRimW; uniform float uFog; uniform vec3 uFogC; uniform vec4 uWat; uniform vec3 uWatC; uniform vec3 uWatD; uniform float uBeamGlow; uniform float uOutline;
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
@@ -716,6 +716,18 @@ const POST_FS = `
         col *= 1. - .55 * ao; }
       /* puddles: mirror the sky and the moon */
       if (mat == 23.) { vec3 r = reflect(V, vec3(0.,1.,0.)); float wob = sin(P.x*9.+uTime*3.)*sin(P.z*7.-uTime*2.)*.01; r.x += wob; col = mix(col, sky(normalize(r)) * 1.6 * uPud + alb*lit, .8); }
+      /* the sea: wherever the ground lies lower than the water level it is seen through the water: sand in the shallows, turquoise, then deep blue;
+         a net of light on the bottom, swells and crests drifting by, white foam where it meets the shore, the sky on it at a glancing angle, glints of sun */
+      if (uWat.x > -50. && P.y < uWat.x && ((mat > 19.5 && mat < 26.) || mat == 40. || mat == 90.)) { float dp = uWat.x - P.y, t = uTime; vec2 q = P.xz;
+        float w1 = sin(q.x * .55 + t * 1.1 + sin(q.y * .31 + t * .5) * 2.) * sin(q.y * .47 - t * .9 + sin(q.x * .23) * 1.6);
+        float w2 = vn2(q * .9 + vec2(t * .35, -t * .25)), w3 = vn2(q * .9 - vec2(t * .3, t * .4) + 7.3), cau = 1. - smoothstep(0., .22, abs(w2 - w3)), shal = exp(-dp * .75), dl = mix(.3, 1., uDay);
+        vec3 bed = col * vec3(.92, 1.02, 1.) + uWatC * .12, wc = mix(uWatC * (.88 + .12 * w1), uWatD, smoothstep(.5, 5., dp)) * dl;
+        col = mix(wc, bed, shal * .8); col += vec3(.5, .9, .85) * cau * .2 * shal * dl;
+        float fw = .14 + .08 * sin(t * .9 + q.x * .21 + q.y * .13), fo = 1. - smoothstep(fw * .6, fw, dp), fb = abs(dp - (.55 + .3 * sin(t * .7 + q.x * .17))) < .045 ? .6 : 0.;
+        col = mix(col, vec3(.96, 1., 1.) * dl, clamp(fo + fb * (1. - fo), 0., 1.) * .9);
+        col = mix(col, vec3(.8, .97, 1.) * dl, smoothstep(.72, .95, w1) * smoothstep(.8, 2.5, dp) * .5);
+        float gl2 = pow(1. - clamp(-V.y, 0., 1.), 4.); col = mix(col, sky(reflect(V, vec3(0., 1., 0.))), gl2 * .45);
+        col += vec3(1., .96, .85) * step(.965, vn2(q * 3.1 + vec2(t * .8, t * .5))) * smoothstep(.05, .4, uSun.y) * uDay * .9; }
       /* lamps and lit windows glow on their own */
       if (mat == 4.) col = mix(col, vec3(1.,.96,.82) * 1.4, uLampsOn);
       if (mat == 44.) col = (inWHb(P) > .5 && uWH2.w < .5) ? alb * .04 : vec3(1.,.96,.82) * 1.4;   /* a warehouse lamp that's switched off is just a dark lens */
