@@ -250,14 +250,20 @@ const OBJ_FS = `
     else if (pat == 26.) { if (side) { float d = P.x * .6 + y; if (d > .9 && d < 1.3) pc = B; else if (d >= 1.3 && d < 1.45) pc = C; } else if (hood) pc = B; }   /* a slash across the doors, coloured hood */
     else if (pat == 28.) { if (side && y < .8) pc = mod(floor((P.x + y) / .16), 2.) < .5 ? B : C; else if (hood || roof) pc = B; else if (side && y > 1.0 && y < 1.1) pc = vec3(.7,1.,.2); }   /* toxic waste: hazard stripes down the sills, a yellow hood and roof, a glowing band */
     else if (pat == 29.) { float tz = abs(fract(P.x * 3.2) - .5); if (side && y < .5 + tz * .5) pc = C; else if (side && y > .8 && y < 1.12 && fract(P.x * 4.1 + P.z * .1) < .34 && y > 1.12 - .12 - fract(P.x * 7.3) * .3) pc = B; else if (hood) pc = B; else if (roof && abs(P.z) < .2) pc = B; }   /* nightmare: a jaw of teeth along the sills, blood dripping from the belt, a red hood */
+    else if (pat == 30.) { if (side && y > .98 && y < 1.1) pc = mod(floor(P.x / .1) + floor((y - .98) / .06), 2.) < .5 ? B : A; else if (roof && abs(P.x) < .3 && abs(P.z) < .25) pc = C; else if (roof) pc = A; }   /* a yellow cab: chequered belt line and a roof sign */
+    else if (pat == 31.) { if (side && y > .5 && y < .6) pc = B; else if (side && y > .68 && y < .74) pc = C; else if (hood && abs(P.z) < .15) pc = B; else if (roof) pc = C; float sp = fract(sin(dot(floor(P.xz * 26. + y * 9.), vec2(12.9,78.2))) * 4375.5); if (sp > .975) pc = vec3(1.); }   /* neon strips and glitter */
+    else if (pat == 32.) { float tz = abs(fract(P.x * 2.7) - .5), fl = .3 + tz * 1.2; if (side && y < fl) pc = y < fl * .55 ? vec3(1., .85, .2) : B; else if (hood || roof) pc = C; }   /* hellfire: flames licking up the sides */
+    else if (pat == 33.) { if (side && y > .76 && y < 1.4 && abs(P.x - .2) < .5 + (1.4 - y) * -.2) pc = B; if (side && y > .98 && y < 1.4 && abs(P.x - .2) < (y - .98) * .55) pc = A; if (hood && abs(P.z) < .55 && abs(P.x - 1.55) < .04 + abs(P.z) * .3) pc = C; if (hood && abs(P.x - 1.55) < .05 && abs(P.z) < .06) pc = vec3(.5,.05,.08); }   /* a silver service: a black vest on each door, a red bow tie on the bonnet */
+    else if (pat == 34.) { if (side) pc = P.x < -.55 ? A : P.x < .65 ? B : C; else if (hood) pc = C; else if (roof) pc = B; else if (lid) pc = A; }   /* the Romanian tricolour */
+    else if (pat == 35.) { vec2 d = vec2(P.x + 1.3, y - .95); float rr = length(d); if (side && rr > .2 && rr < .4) pc = mod(floor(atan(d.y, d.x) * 1.2732 + 8.), 2.) < 1. ? B : A; else if (side && y > .55 && y < .64) pc = C; else if (roof) pc = C; else if (hood) pc = B; }   /* a lifeguard: a life ring on the bed, a yellow stripe, yellow roof */
     else if (pat == 27.) { if (side && y < .74) pc = C; else if (side && y > 1.12 && y < 1.14) pc = B; }                              /* dark sills and a pinstripe */
     if (side && y > .72 && y < 1.2) pc = rtPlate(pc, vec2((P.x - .2) * (P.z > 0. ? 1. : -1.) / .5 + .5, (y - .74) / .46));          /* the number on each door */
     if (lid) pc = rtPlate(pc, vec2(P.z / .62 + .5, (P.x + 2.05) / .95));                                                              /* and on the lid, read from behind */
     return pc; }
   /* ---- the racing trucks' extra art: panel shading and glints on the paint, detailed lamps, bright chrome, a grille, and a pixel driver behind the glass ---- */
   bool dR(vec2 g, float a, float b, float c, float d){ return g.x >= a && g.x < c && g.y >= b && g.y < d; }
-  vec3 dSk(int ch){ return ch == 0 ? vec3(.96,.76,.58) : ch == 1 ? vec3(.86,.67,.5) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.97,.79,.64) : ch == 4 ? vec3(.86,.85,.9) : ch < 7 ? vec3(.94,.93,.86) : ch == 7 ? vec3(.52,.36,.22) : ch == 8 ? vec3(.55,.95,.3) : vec3(.3,.28,.36); }
-  vec3 dSh(int ch){ return ch == 0 ? vec3(.78,.14,.12) : ch == 1 ? vec3(.33,.4,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.96,.96,.95) : ch == 4 ? vec3(.09,.07,.12) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? vec3(.08,.08,.1) : ch == 7 ? vec3(.5,.22,.2) : ch == 8 ? vec3(.96,.82,.1) : vec3(.1,.08,.12); }
+  vec3 dSk(int ch){ return ch == 0 ? vec3(.96,.76,.58) : ch == 1 ? vec3(.86,.67,.5) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.97,.79,.64) : ch == 4 ? vec3(.86,.85,.9) : ch < 7 ? vec3(.94,.93,.86) : ch == 7 ? vec3(.52,.36,.22) : ch == 8 ? vec3(.55,.95,.3) : ch == 9 ? vec3(.3,.28,.36) : ch == 10 ? vec3(.97,.78,.6) : ch == 11 ? vec3(.97,.8,.65) : ch == 12 ? vec3(.85,.15,.12) : ch == 13 ? vec3(.97,.79,.64) : ch == 14 ? vec3(.9,.72,.55) : vec3(.95,.72,.5); }
+  vec3 dSh(int ch){ return ch == 0 ? vec3(.78,.14,.12) : ch == 1 ? vec3(.33,.4,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.96,.96,.95) : ch == 4 ? vec3(.09,.07,.12) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? vec3(.08,.08,.1) : ch == 7 ? vec3(.5,.22,.2) : ch == 8 ? vec3(.96,.82,.1) : ch == 9 ? vec3(.1,.08,.12) : ch == 10 ? vec3(.6,.2,.15) : ch == 11 ? vec3(.96,.96,.97) : ch == 12 ? vec3(.1,.05,.05) : ch == 13 ? vec3(.97,.97,.96) : ch == 14 ? vec3(.93,.9,.82) : vec3(.85,.12,.12); }
   /* the driver, in cells of 4 cm. view 0 = from the side (facing right), 1 = through the windscreen, 2 = through the back window. Returns colour and 1 where he is, 0 where it is only the cab */
   vec4 rtDrv(vec2 g, int ch, int view){ vec3 sk = dSk(ch), sh = dSh(ch), bone = vec3(.94,.93,.86), dk = vec3(.08,.07,.07), red = vec3(.8,.15,.12), fur = vec3(.34,.22,.13); vec4 r = vec4(0.);
     if (view == 0) {
@@ -274,6 +280,13 @@ const OBJ_FS = `
       else if (ch == 5) { if (dR(g,3.,5.,5.,11.) || dR(g,4.,10.,9.,12.) || dR(g,3.,9.,9.,10.)) r = vec4(.11,.11,.13,1.); if (dR(g,7.,7.,9.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,8.,7.,9.,8.)) r = vec4(.9,.2,.1,1.); if (dR(g,9.,6.,10.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,5.,5.,9.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); }
       else if (ch == 6) { if (dR(g,3.,0.,9.,4.)) r = vec4(.08,.08,.1,1.); if (dR(g,4.,1.,9.,2.) || dR(g,4.,3.,9.,4.) || dR(g,3.,0.,4.,4.)) r = vec4(bone,1.); if (dR(g,9.,2.,14.,3.)) r = vec4(bone,1.);
         if (dR(g,7.,7.,9.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,9.,6.,10.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,5.,5.,9.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); if (dR(g,4.,9.,9.,10.) || dR(g,3.,8.,4.,10.)) r = vec4(red,1.); }
+      else if (ch >= 10) { vec3 blk = vec3(.05,.04,.05), wht = vec3(.97), rd = vec3(.82,.08,.1);
+        if (ch == 10) { if (dR(g,3.,10.,10.,12.)) r = vec4(vec3(.3,.3,.33),1.); if (dR(g,9.,10.,12.,11.)) r = vec4(vec3(.22,.22,.25),1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.2,.14,.1,1.); }
+        else if (ch == 11) { if (dR(g,4.,10.,10.,14.) || dR(g,3.,5.,5.,11.)) r = vec4(blk,1.); if (dR(g,6.,7.,10.,9.)) r = vec4(0.,0.,0.,1.); if (dR(g,3.,4.,9.,5.)) r = vec4(wht,1.); }
+        else if (ch == 12) { if (dR(g,5.,10.,6.,13.) || dR(g,8.,10.,9.,13.)) r = vec4(.45,.04,.04,1.); if (dR(g,8.,4.,10.,5.)) r = vec4(blk,1.); if (dR(g,7.,7.,9.,8.)) r = vec4(1.,.9,0.,1.); }
+        else if (ch == 13) { if (dR(g,4.,10.,9.,11.) || dR(g,3.,6.,4.,10.)) r = vec4(blk,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(blk,1.); if (dR(g,6.,3.,9.,5.)) r = vec4(rd,1.); if (dR(g,3.,0.,8.,3.)) r = vec4(blk,1.); }
+        else if (ch == 14) { if (dR(g,3.,10.,10.,14.)) r = vec4(.12,.08,.06,1.); if (dR(g,8.,5.,11.,7.)) r = vec4(.55,.5,.45,1.); if (dR(g,3.,2.,9.,3.)) r = vec4(rd,1.); }
+        else { if (dR(g,4.,10.,10.,11.) || dR(g,9.,10.,13.,11.)) r = vec4(rd,1.); if (dR(g,7.,7.,9.,9.)) r = vec4(.05,.05,.06,1.); if (dR(g,9.,6.,10.,8.)) r = vec4(wht,1.); if (dR(g,8.,3.,9.,4.)) r = vec4(1.,.85,.1,1.); } }
       else if (ch == 9) { if (dR(g,4.,10.,5.,13.) || dR(g,6.,10.,7.,14.) || dR(g,8.,10.,9.,12.) || dR(g,3.,6.,4.,11.)) r = vec4(.05,.04,.07,1.); if (dR(g,7.,7.,10.,10.)) r = vec4(.97,.97,.9,1.); if (dR(g,8.,8.,9.,10.)) r = vec4(.9,.05,.08,1.); if (dR(g,9.,8.,10.,9.)) r = vec4(0.,0.,0.,1.); if (dR(g,5.,5.,11.,6.)) r = vec4(.97,.97,.9,1.); if (dR(g,5.,5.,11.,6.) && mod(g.x,2.) < 1.) r = vec4(.05,.02,.04,1.); if (dR(g,6.,6.,10.,7.) && mod(g.x,2.) >= 1.) r = vec4(.97,.97,.9,1.); }
       else if (ch == 8) { if (dR(g,4.,5.,10.,12.) || dR(g,3.,6.,5.,11.)) r = vec4(sh,1.); if (dR(g,7.,6.,10.,10.)) r = vec4(.12,.3,.1,1.); if (dR(g,8.,7.,10.,9.)) r = vec4(.5,1.,.25,1.); if (dR(g,8.,7.,9.,8.)) r = vec4(1.); if (dR(g,3.,4.,6.,5.)) r = vec4(.2,.2,.2,1.); }
       else { if (dR(g,9.,6.,11.,8.)) r = vec4(.64,.46,.3,1.); if (dR(g,10.,7.,11.,8.)) r = vec4(.03,.03,.03,1.); if (dR(g,5.,10.,7.,12.) || dR(g,3.,5.,5.,10.)) r = vec4(fur,1.); if (dR(g,5.,10.,6.,11.)) r = vec4(.9,.5,.5,1.); if (dR(g,7.,7.,8.,8.)) r = vec4(1.,.85,.1,1.); if (dR(g,9.,5.,10.,6.)) r = vec4(1.); }
@@ -289,12 +302,19 @@ const OBJ_FS = `
       else if (ch == 5) { if (dR(g,-4.,5.,-3.,11.) || dR(g,3.,5.,4.,11.) || dR(g,-3.,10.,3.,12.)) r = vec4(.11,.11,.13,1.); if (dR(g,-2.,7.,0.,9.) || dR(g,1.,7.,3.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,-1.,7.,0.,8.) || dR(g,1.,7.,2.,8.)) r = vec4(.9,.2,.1,1.); if (dR(g,0.,6.,1.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,-2.,5.,3.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); }
       else if (ch == 6) { if (dR(g,-3.,0.,3.,4.)) r = vec4(.08,.08,.1,1.); if (dR(g,-3.,1.,3.,2.) || dR(g,-3.,3.,3.,4.) || dR(g,0.,0.,1.,4.)) r = vec4(bone,1.);
         if (dR(g,-2.,7.,0.,9.) || dR(g,1.,7.,3.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,0.,6.,1.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,-2.,5.,3.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); if (dR(g,-3.,9.,3.,10.)) r = vec4(red,1.); }
+      else if (ch >= 10) { vec3 blk = vec3(.05,.04,.05), wht = vec3(.97), rd = vec3(.82,.08,.1);
+        if (ch == 10) { if (dR(g,-4.,10.,4.,12.)) r = vec4(vec3(.3,.3,.33),1.); if (dR(g,-4.,9.,4.,10.)) r = vec4(vec3(.22,.22,.25),1.); if (dR(g,-2.,6.,2.,7.)) r = vec4(.2,.14,.1,1.); }
+        else if (ch == 11) { if (dR(g,-3.,10.,3.,14.) || dR(g,-4.,5.,-3.,9.) || dR(g,3.,5.,4.,9.)) r = vec4(blk,1.); if (dR(g,-3.,7.,3.,9.)) r = vec4(0.,0.,0.,1.); if (dR(g,-3.,4.,3.,5.)) r = vec4(wht,1.); }
+        else if (ch == 12) { if (dR(g,-3.,10.,-2.,13.) || dR(g,2.,10.,3.,13.)) r = vec4(.45,.04,.04,1.); if (dR(g,-2.,7.,-1.,8.) || dR(g,1.,7.,2.,8.)) r = vec4(1.,.9,0.,1.); if (dR(g,-1.,4.,1.,6.)) r = vec4(blk,1.); }
+        else if (ch == 13) { if (dR(g,-3.,10.,3.,11.)) r = vec4(blk,1.); if (dR(g,-2.,6.,2.,7.)) r = vec4(blk,1.); if (dR(g,-3.,3.,3.,5.)) r = vec4(rd,1.); if (dR(g,-5.,0.,-1.,3.) || dR(g,1.,0.,5.,3.)) r = vec4(blk,1.); }
+        else if (ch == 14) { if (dR(g,-4.,10.,4.,14.)) r = vec4(.12,.08,.06,1.); if (dR(g,-3.,6.,3.,7.)) r = vec4(.55,.5,.45,1.); if (dR(g,-4.,2.,4.,3.)) r = vec4(rd,1.); }
+        else { if (dR(g,-4.,10.,4.,11.)) r = vec4(rd,1.); if (dR(g,-4.,9.,4.,10.)) r = vec4(.6,.06,.08,1.); if (dR(g,-3.,8.,3.,9.)) r = vec4(.05,.05,.06,1.); if (dR(g,-1.,6.,1.,8.)) r = vec4(wht,1.); } }
       else if (ch == 9) { if (dR(g,-3.,10.,-2.,14.) || dR(g,-1.,10.,0.,15.) || dR(g,1.,10.,2.,13.) || dR(g,-4.,6.,-3.,11.) || dR(g,3.,6.,4.,11.)) r = vec4(.05,.04,.07,1.); if (dR(g,-3.,7.,0.,10.) || dR(g,1.,7.,4.,10.)) r = vec4(.97,.97,.9,1.); if (dR(g,-2.,8.,-1.,10.) || dR(g,2.,8.,3.,10.)) r = vec4(.9,.05,.08,1.); if (dR(g,-3.,4.,4.,6.)) r = vec4(.97,.97,.9,1.); if (dR(g,-3.,4.,4.,6.) && mod(g.x,2.) < 1.) r = vec4(.05,.02,.04,1.); if (dR(g,-3.,5.,4.,6.) && mod(g.x,2.) >= 1.) r = vec4(.97,.97,.9,1.); }
       else if (ch == 8) { if (dR(g,-4.,4.,4.,12.)) r = vec4(sh,1.); if (dR(g,-3.,6.,3.,10.)) r = vec4(.12,.3,.1,1.); if (dR(g,-2.,7.,2.,9.)) r = vec4(.5,1.,.25,1.); if (dR(g,-1.,7.,0.,8.)) r = vec4(1.); if (dR(g,-2.,4.,2.,5.)) r = vec4(.2,.2,.2,1.); }
       else { if (dR(g,-3.,10.,-1.,12.) || dR(g,1.,10.,3.,12.)) r = vec4(fur,1.); if (dR(g,-1.,5.,1.,8.)) r = vec4(.64,.46,.3,1.); if (dR(g,-1.,7.,1.,8.)) r = vec4(.03,.03,.03,1.); if (dR(g,-2.,8.,-1.,9.) || dR(g,1.,8.,2.,9.)) r = vec4(1.,.85,.1,1.); if (dR(g,-1.,5.,0.,6.) || dR(g,0.,5.,1.,6.)) r = vec4(1.); }
       if (dR(g,-5.,0.,5.,3.) && !dR(g,-4.,1.,4.,2.)) r = vec4(.07,.07,.08,1.); if (dR(g,-5.,2.,-4.,3.) || dR(g,4.,2.,5.,3.)) r = vec4(sk,1.);
     } else {
-      vec3 hair = ch == 0 ? red : ch == 1 ? vec3(.3,.38,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.3,.2,.12) : ch == 4 ? vec3(.07,.06,.09) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? bone : ch == 7 ? fur : ch == 8 ? sh : vec3(.05,.04,.07);
+      vec3 hair = ch == 0 ? red : ch == 1 ? vec3(.3,.38,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.3,.2,.12) : ch == 4 ? vec3(.07,.06,.09) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? bone : ch == 7 ? fur : ch == 8 ? sh : ch == 9 ? vec3(.05,.04,.07) : ch == 10 ? vec3(.3,.3,.33) : ch == 11 ? vec3(.05,.04,.05) : ch == 12 ? vec3(.6,.08,.08) : ch == 13 ? vec3(.05,.04,.05) : ch == 14 ? vec3(.12,.08,.06) : vec3(.85,.1,.1);
       if (dR(g,-5.,0.,5.,9.)) r = vec4(.22,.18,.16,1.); if (dR(g,-5.,0.,5.,3.)) r = vec4(sh,1.); if (dR(g,-1.,2.,1.,3.)) r = vec4(sk,1.); if (dR(g,-3.,3.,3.,8.)) r = vec4(hair,1.);
       if (ch == 0 && dR(g,-1.,3.,1.,9.)) r = vec4(.95,.95,.92,1.);
       if (ch == 1 && (dR(g,-4.,6.,4.,7.) )) r = vec4(.2,.26,.13,1.); if (ch == 1 && dR(g,-3.,3.,3.,6.)) r = vec4(sk,1.);
@@ -460,7 +480,7 @@ const OBJ_FS = `
       else if (pat == 6.) { if ((side && P.x > -.2 && P.x < 1.05 && P.y < 1.23) || (P.y > 1.26 && P.x > 1.25 && az < .62)) pc = uPaintB.rgb; else if (side && P.y < .74) pc = uPaintC.rgb; }
       else if (pat == 7.) { if (P.y > 1.85 || (P.y > 1.26 && P.x > 1.22)) pc = uPaintB.rgb; else if (side && P.y < .72) pc = uPaintC.rgb; }
       c = pc * sh; m = 1.; }
-    if (uPaint.w > .5 && uPaintB.w >= 20. && m != 1.) c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 9), uPaintB.w >= 120.);
+    if (uPaint.w > .5 && uPaintB.w >= 20. && m != 1.) c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 15), uPaintB.w >= 120.);
     /* from the driver's seat the glass is see-through (the rain on it is painted later), and the inside of the shell is the cab's lining */
     if (uSeeThrough > .5) { if (m == 3.) discard; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 10.; o = vec4(c, m / 255.); return; } }
     /* mud on the tyres: packs into the tread, more at the bottom of the tread */
@@ -743,6 +763,7 @@ const POST_FS = `
       if (mat == 6.) col = mix(col, vec3(1.,.15,.1) * (.5 + uBrake), max(uLampsOn*.6, uBrake));
       if (mat == 37.) col = mix(alb * base * .6, vec3(1.,.72,.38) * (.75 + .1*h2(floor(P.xy*3.))), uNightL);
       if (mat == 38.) col = mix(col, vec3(1.,.9,.7) * 1.5, uNightL);
+      if (mat == 39.) col = alb * 1.7;   /* neon: lit on its own */
       if (mat == 5.) col = mix(col, vec3(1.,.6,.15), uLampsOn*.5);
       /* outlines: a dark line where this thing stands in front of something farther away */
       if (uOutline > 0.) { float far = 0.; for (int k = 0; k < 4; k++){ vec2 o2 = k==0?vec2(1,0):k==1?vec2(-1,0):k==2?vec2(0,1):vec2(0,-1); float dq = texture(uD, lbc(vUV + o2*px)).r; float dop = texture(uD, lbc(vUV - o2*px)).r;

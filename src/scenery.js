@@ -7,6 +7,23 @@ const SCEN = { key: '', lists: {} };
 function scPoly(b, X, Y, Z, a, s, pts, col, off) { const ca = Math.cos(a) * s, sa = Math.sin(a) * s, ox = off ? -Math.sin(a) * off * s : 0, oz = off ? Math.cos(a) * off * s : 0, id = pts.map(q => mbVert(b, [X + ox + q[0] * ca, Y + q[1] * s, Z + oz + q[0] * sa], col, 10));
   for (let k = 1; k + 1 < id.length; k++) b.i.push(id[0], id[k], id[k + 1]); }
 const SC_KINDS = {
+  /* hell: jagged flames, crossed planes, orange with a yellow heart; now and then a black spike */
+  hell(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h = 2.6 + R() * 3.2;
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; if (R() < .22) { scPoly(b, X, Y, Z, a, s, [[-.7, 0], [.7, 0], [.1, h * 1.9]], [26, 12, 14]); continue; }
+      const tip = (R() - .5) * .8; scPoly(b, X, Y, Z, a, s, [[-1.1, 0], [-.7, h * .55], [-.95, h * .75], [-.25, h * .62], [-.1 + tip, h * 1.25], [.3, h * .7], [.85, h * .95], [.75, h * .5], [1.1, 0]], C.a);
+      scPoly(b, X, Y, Z, a, s, [[-.6, 0], [-.35, h * .4], [0 + tip * .5, h * .78], [.4, h * .4], [.6, 0]], C.b, .05); } },
+  /* a catering level: big chafing dishes (a silver dome on a rack over two flames) and waiters in black vests and red bow ties */
+  catering(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14;
+    if (R() < .62) { for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, dome = []; for (let q = 0; q <= 10; q++) dome.push([Math.cos(q / 10 * 3.1416) * 1.3, 1 + Math.sin(q / 10 * 3.1416) * .95]);
+        scPoly(b, X, Y, Z, a, s, [[-1.4, .9], [1.4, .9], [1.4, 1.05], [-1.4, 1.05]], [120, 124, 134]); scPoly(b, X, Y, Z, a, s, dome, C.s); scPoly(b, X, Y, Z, a, s, [[-.5, 1.7], [-.1, 1.92], [-.3, 1.5]], [250, 252, 255], .04); scPoly(b, X, Y, Z, a, s, [[-.12, 1.95], [.12, 1.95], [.12, 2.12], [-.12, 2.12]], [120, 124, 134]);
+        for (const sd of [-1, 1]) { scPoly(b, X, Y, Z, a, s, [[sd * 1.15 - .06, 0], [sd * 1.15 + .06, 0], [sd * 1.15 + .06, .95], [sd * 1.15 - .06, .95]], [120, 124, 134]); scPoly(b, X, Y, Z, a, s, [[sd * .5 - .2, .3], [sd * .5 + .2, .3], [sd * .5, .85]], [255, 160, 30]); } } return; }
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, P = (pts, c, o) => scPoly(b, X, Y, Z, a, s, pts, c, o), hd = []; for (let q = 0; q < 10; q++) hd.push([Math.cos(q / 10 * 6.2832) * .28, 1.75 + Math.sin(q / 10 * 6.2832) * .32]);
+      P([[-.3, .08], [-.05, .08], [-.05, .95], [-.32, .95]], [24, 24, 28]); P([[.05, .08], [.3, .08], [.32, .95], [.05, .95]], [24, 24, 28]); P([[-.42, .9], [.42, .9], [.4, 1.55], [-.4, 1.55]], [248, 248, 246]); P([[-.4, .95], [-.1, .95], [-.05, 1.5], [-.38, 1.5]], [20, 20, 24], .03); P([[.1, .95], [.4, .95], [.38, 1.5], [.05, 1.5]], [20, 20, 24], .03);
+      P(hd, [244, 200, 168]); P([[-.3, 1.95], [.3, 1.95], [.28, 2.1], [-.28, 2.1]], [28, 20, 16]); P([[-.2, 1.5], [0, 1.58], [-.2, 1.66]], C.r, .05); P([[.2, 1.5], [0, 1.58], [.2, 1.66]], C.r, .05); P([[-.7, 1.1], [-.44, 1.4], [-.44, 1.1]], [248, 248, 246]); P([[.7, 1.5], [.44, 1.4], [.44, 1.1]], [248, 248, 246]); P([[.44, 1.45], [.95, 1.7], [.95, 1.5]], [248, 248, 246]); P([[.7, 1.62], [1.2, 1.62], [1.2, 1.7], [.7, 1.7]], [210, 214, 222]); } },
+  /* Romania: dark pines, and now and then a fairy-tale tower with a red cone roof */
+  romania(b, X, Y, Z, s, R, C) { if (R() > .17) { SC_KINDS.pine(b, X, Y, Z, s, R, C); return; } const a0 = R() * 3.14;
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, P = (pts, c, o) => scPoly(b, X, Y, Z, a, s * 1.9, pts, c, o);
+      P([[-.9, 0], [.9, 0], [.9, 5], [-.9, 5]], [168, 158, 146]); P([[-1.1, 5], [1.1, 5], [0, 8.4]], [172, 44, 34]); P([[-.2, 3], [.2, 3], [.2, 3.9], [-.2, 3.9]], [40, 34, 36], .04); P([[-.2, 1.4], [.2, 1.4], [.2, 2.1], [-.2, 2.1]], [40, 34, 36], .04); P([[-.8, 4.7], [.8, 4.7], [.8, 5], [-.8, 5]], [120, 110, 104], .04); } },
   /* nightmare: twisted dead trees with glowing angry eyes, and now and then a tall pole with a huge bloodshot eye that watches the road */
   dead(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, circ = (cx, cy, r, n) => { const o = []; for (let q = 0; q < n; q++) o.push([cx + Math.cos(q / n * 6.2832) * r, cy + Math.sin(q / n * 6.2832) * r]); return o; };
     if (R() < .22) { for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, [[-.14, 0], [.14, 0], [.1, 5.6], [-.1, 5.6]], C.t); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, 1.7, 14), C.w, .03); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, .9, 12), C.r, .06); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, .42, 10), [8, 4, 10], .09); for (let v = 0; v < 5; v++) { const an = v * 1.26 + R(); scPoly(b, X, Y, Z, a, s, [[Math.cos(an) * 1.6, 6.6 + Math.sin(an) * 1.6], [Math.cos(an + .05) * 1.6, 6.6 + Math.sin(an + .05) * 1.6], [Math.cos(an) * 1, 6.6 + Math.sin(an) * 1], [Math.cos(an - .05) * 1, 6.6 + Math.sin(an - .05) * 1]], C.r, .05); } } return; }
@@ -71,21 +88,21 @@ function sceneryList(dense) { const nm = RALLY.course.name + (dense ? '+' : '');
    quad that follows the road, with painted-on window rows, a shop awning and a few lit windows. Where another part of the track crosses, the fronts stop, so a
    crossing becomes a street corner. Flat, hit-free, and about a dozen quads each. */
 function buildCity(b, C) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(9091), off = hw + 6, STEP = 10, cols = C.f || [[196, 92, 72], [226, 188, 96], [86, 132, 190], [150, 150, 160], [214, 120, 150], [92, 168, 120], [232, 226, 210]];
-  const Q = (A, B, y0, y1, col, o, side, pa, pb) => { const ax = A[0] - (o ? pa.n[0] * side * o : 0), az = A[1] - (o ? pa.n[1] * side * o : 0), bx = B[0] - (o ? pb.n[0] * side * o : 0), bz = B[1] - (o ? pb.n[1] * side * o : 0);
-    const i0 = mbVert(b, [ax, y0, az], col, 10), i1 = mbVert(b, [bx, y0, bz], col, 10), i2 = mbVert(b, [bx, y1, bz], col, 10), i3 = mbVert(b, [ax, y1, az], col, 10); b.i.push(i0, i1, i2, i0, i2, i3); };
+  const Q = (A, B, y0, y1, col, o, side, pa, pb, mt) => { const ax = A[0] - (o ? pa.n[0] * side * o : 0), az = A[1] - (o ? pa.n[1] * side * o : 0), bx = B[0] - (o ? pb.n[0] * side * o : 0), bz = B[1] - (o ? pb.n[1] * side * o : 0);
+    const i0 = mbVert(b, [ax, y0, az], col, mt || 10), i1 = mbVert(b, [bx, y0, bz], col, mt || 10), i2 = mbVert(b, [bx, y1, bz], col, mt || 10), i3 = mbVert(b, [ax, y1, az], col, mt || 10); b.i.push(i0, i1, i2, i0, i2, i3); };
   const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99, others = COURSES.filter(c => c !== RALLY.course);
   const blocked = (x, z, i) => { for (const c of others) if (rallyDistC(c, x, z) < hw + 7) return true; for (let j = 0; j < M; j += 2) { const d = Math.abs(j - i), dd = Math.min(d, M - d); if (dd > 40 && (P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (hw + 7) ** 2) return true; } return false; };
   for (let i = 0; i < M; i += STEP) { const pa = P[i], pb = P[(i + STEP) % M]; for (const sd of [-1, 1]) {
     const A = [pa.x + pa.n[0] * sd * off, pa.z + pa.n[1] * sd * off], B = [pb.x + pb.n[0] * sd * off, pb.z + pb.n[1] * sd * off], Mx = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
     if (Math.abs(A[0]) > 470 || Math.abs(A[1]) > 470 || Math.abs(B[0]) > 470 || Math.abs(B[1]) > 470 || blocked(A[0], A[1], i) || blocked(B[0], B[1], i) || blocked(Mx[0], Mx[1], i)) continue;
     const ya = groundH(A[0], A[1]), yb = groundH(B[0], B[1]), ym = groundH(Mx[0], Mx[1]), lo = Math.min(ya, yb, ym); if (lo < wl) continue;
-    const r = rng(i * 131 + (sd > 0 ? 7 : 3)), H = 20 + r() * 34, y0 = lo - 3, base = lo, wall = cols[Math.floor(r() * cols.length)], dk = wall.map(v => v * .62), ld = wall.map(v => Math.min(255, v * 1.12));
+    const r = rng(i * 131 + (sd > 0 ? 7 : 3)), H = (C.H0 || 20) + r() * (C.H1 || 34), y0 = lo - 3, base = lo, wall = cols[Math.floor(r() * cols.length)], dk = wall.map(v => v * .62), ld = wall.map(v => Math.min(255, v * 1.12));
     const side = sd;
     /* the wall itself, then a darker roof ledge, a shop awning, rows of window ribbons, and a few lit windows; each sits a hair nearer the road */
-    Q(A, B, y0, base + H, wall, 0, side, pa, pb); Q(A, B, base + H - 1.4, base + H + .6, dk, .12, side, pa, pb);
+    Q(A, B, y0, base + H, wall, 0, side, pa, pb); Q(A, B, base + H - 1.4, base + H + .6, C.neon ? NE[(i >> 1) % 4] : dk, .12, side, pa, pb, C.neon ? 39 : 0);
     Q(A, B, base + 3.2, base + 4.2, r() < .5 ? [220, 50, 50] : [40, 90, 200], .3, side, pa, pb); Q(A, B, base + .2, base + 3, [58, 52, 60], .15, side, pa, pb);
-    const rows = Math.min(7, Math.floor((H - 7) / 4.2)); for (let k = 0; k < rows; k++) { const v = base + 5.6 + k * 4.2; Q(A, B, v, v + 2, [44, 62, 94], .2, side, pa, pb); }
-    for (let k = 0; k < 3; k++) { const v = base + 5.6 + Math.floor(r() * Math.max(1, rows)) * 4.2, u = .1 + r() * .7, w = .08; const a2 = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u], b2 = [A[0] + (B[0] - A[0]) * (u + w), A[1] + (B[1] - A[1]) * (u + w)]; Q(a2, b2, v, v + 2, [255, 226, 120], .3, side, pa, pb); }
+    const rows = Math.min(C.rows || 7, Math.floor((H - 7) / 4.2)), NE = [[255, 60, 200], [60, 240, 255], [255, 230, 60], [255, 90, 60]]; for (let k = 0; k < rows; k++) { const v = base + 5.6 + k * 4.2; Q(A, B, v, v + 2, C.neon ? NE[(k + i) % 4] : [44, 62, 94], .2, side, pa, pb, C.neon ? 39 : 0); }
+    for (let k = 0; k < 3; k++) { const v = base + 5.6 + Math.floor(r() * Math.max(1, rows)) * 4.2, u = .1 + r() * .7, w = .08; const a2 = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u], b2 = [A[0] + (B[0] - A[0]) * (u + w), A[1] + (B[1] - A[1]) * (u + w)]; Q(a2, b2, v, v + 2, [255, 226, 120], .3, side, pa, pb, C.neon ? 39 : 0); }
   } } }
 /* the amusement park: big flat fairground fronts stand across the road with a hole for the road, so you drive through a giant gorilla's mouth, a shark, a snowy
    mountain tunnel or a rainbow gate. Nothing is solid: they are painted flats, you pass straight through. A few ferris wheels turn up beside the road. */
