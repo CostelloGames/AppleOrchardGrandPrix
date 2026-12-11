@@ -7,6 +7,11 @@ const SCEN = { key: '', lists: {} };
 function scPoly(b, X, Y, Z, a, s, pts, col, off) { const ca = Math.cos(a) * s, sa = Math.sin(a) * s, ox = off ? -Math.sin(a) * off * s : 0, oz = off ? Math.cos(a) * off * s : 0, id = pts.map(q => mbVert(b, [X + ox + q[0] * ca, Y + q[1] * s, Z + oz + q[0] * sa], col, 10));
   for (let k = 1; k + 1 < id.length; k++) b.i.push(id[0], id[k], id[k + 1]); }
 const SC_KINDS = {
+  /* a toxic drum: two crossed upright planes of a barrel, black bands, a glowing green rim and skull dot, and a green puddle at its foot */
+  drum(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h = 1.1 * s, w = .42 * s;
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), Q = (u0, u1, y0, y1, col) => { const v = [[u0, y0], [u1, y0], [u1, y1], [u0, y1]].map(q => mbVert(b, [X + q[0] * ca, Y + q[1], Z + q[0] * sa], col, 10)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); };
+      Q(-w, w, 0, h, C.a); Q(-w, w, h * .38, h * .5, C.b); Q(-w, w, h * .72, h * .8, C.b); Q(-w * .9, w * .9, h, h * 1.04, C.g); Q(-w * .22, w * .22, h * .52, h * .7, C.g); }
+    const p = [0, 1, 2, 3, 4, 5].map(k => mbVert(b, [X + Math.cos(k * 1.047) * w * 2.4, Y + .03, Z + Math.sin(k * 1.047) * w * 2.4], C.g, 10)); for (let k = 1; k < 5; k++) b.i.push(p[0], p[k], p[k + 1]); },
   /* a leaning trunk and drooping fronds, two planes at right angles */
   palm(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14;
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, lean = (R() - .5) * 1.2, h = 4.8 + R() * 1.4;
@@ -54,10 +59,62 @@ function sceneryList(dense) { const nm = RALLY.course.name + (dense ? '+' : '');
     const cnt = dense ? 3 : dens > .55 ? 2 : 1; for (let t = 0; t < cnt; t++) { if (R() > .8) continue; const o = hw + 10 + R() * 34; add(p.x + p.n[0] * sd * o + (R() - .5) * 4, p.z + p.n[1] * sd * o + (R() - .5) * 4); } } }
   for (let n = 0; n < 900 && out.length < (dense ? 300 : 170); n++) { const p = P[Math.floor(R() * P.length)], sd = R() < .5 ? -1 : 1, o = hw + 46 + R() * 150; add(p.x + p.n[0] * sd * o, p.z + p.n[1] * sd * o); }
   return SCEN.lists[nm] = out; }
+/* a city block: tall flat fronts stand along both sides of the road, close in, so you drive down a canyon of buildings. Each front is one big upright
+   quad that follows the road, with painted-on window rows, a shop awning and a few lit windows. Where another part of the track crosses, the fronts stop, so a
+   crossing becomes a street corner. Flat, hit-free, and about a dozen quads each. */
+function buildCity(b, C) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(9091), off = hw + 6, STEP = 10, cols = C.f || [[196, 92, 72], [226, 188, 96], [86, 132, 190], [150, 150, 160], [214, 120, 150], [92, 168, 120], [232, 226, 210]];
+  const Q = (A, B, y0, y1, col, o, side, pa, pb) => { const ax = A[0] - (o ? pa.n[0] * side * o : 0), az = A[1] - (o ? pa.n[1] * side * o : 0), bx = B[0] - (o ? pb.n[0] * side * o : 0), bz = B[1] - (o ? pb.n[1] * side * o : 0);
+    const i0 = mbVert(b, [ax, y0, az], col, 10), i1 = mbVert(b, [bx, y0, bz], col, 10), i2 = mbVert(b, [bx, y1, bz], col, 10), i3 = mbVert(b, [ax, y1, az], col, 10); b.i.push(i0, i1, i2, i0, i2, i3); };
+  const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99, others = COURSES.filter(c => c !== RALLY.course);
+  const blocked = (x, z, i) => { for (const c of others) if (rallyDistC(c, x, z) < hw + 7) return true; for (let j = 0; j < M; j += 2) { const d = Math.abs(j - i), dd = Math.min(d, M - d); if (dd > 40 && (P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (hw + 7) ** 2) return true; } return false; };
+  for (let i = 0; i < M; i += STEP) { const pa = P[i], pb = P[(i + STEP) % M]; for (const sd of [-1, 1]) {
+    const A = [pa.x + pa.n[0] * sd * off, pa.z + pa.n[1] * sd * off], B = [pb.x + pb.n[0] * sd * off, pb.z + pb.n[1] * sd * off], Mx = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    if (Math.abs(A[0]) > 470 || Math.abs(A[1]) > 470 || Math.abs(B[0]) > 470 || Math.abs(B[1]) > 470 || blocked(A[0], A[1], i) || blocked(B[0], B[1], i) || blocked(Mx[0], Mx[1], i)) continue;
+    const ya = groundH(A[0], A[1]), yb = groundH(B[0], B[1]), ym = groundH(Mx[0], Mx[1]), lo = Math.min(ya, yb, ym); if (lo < wl) continue;
+    const r = rng(i * 131 + (sd > 0 ? 7 : 3)), H = 20 + r() * 34, y0 = lo - 3, base = lo, wall = cols[Math.floor(r() * cols.length)], dk = wall.map(v => v * .62), ld = wall.map(v => Math.min(255, v * 1.12));
+    const side = sd;
+    /* the wall itself, then a darker roof ledge, a shop awning, rows of window ribbons, and a few lit windows; each sits a hair nearer the road */
+    Q(A, B, y0, base + H, wall, 0, side, pa, pb); Q(A, B, base + H - 1.4, base + H + .6, dk, .12, side, pa, pb);
+    Q(A, B, base + 3.2, base + 4.2, r() < .5 ? [220, 50, 50] : [40, 90, 200], .3, side, pa, pb); Q(A, B, base + .2, base + 3, [58, 52, 60], .15, side, pa, pb);
+    const rows = Math.min(7, Math.floor((H - 7) / 4.2)); for (let k = 0; k < rows; k++) { const v = base + 5.6 + k * 4.2; Q(A, B, v, v + 2, [44, 62, 94], .2, side, pa, pb); }
+    for (let k = 0; k < 3; k++) { const v = base + 5.6 + Math.floor(r() * Math.max(1, rows)) * 4.2, u = .1 + r() * .7, w = .08; const a2 = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u], b2 = [A[0] + (B[0] - A[0]) * (u + w), A[1] + (B[1] - A[1]) * (u + w)]; Q(a2, b2, v, v + 2, [255, 226, 120], .3, side, pa, pb); }
+  } } }
+/* the amusement park: big flat fairground fronts stand across the road with a hole for the road, so you drive through a giant gorilla's mouth, a shark, a snowy
+   mountain tunnel or a rainbow gate. Nothing is solid: they are painted flats, you pass straight through. A few ferris wheels turn up beside the road. */
+function buildPark(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, others = COURSES.filter(c => c !== RALLY.course), ow = hw + 3.2, OH = 7.5, W = ow + 17, wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99;
+  const bl = (x, z, i) => { for (const c of others) if (rallyDistC(c, x, z) < hw + 7) return true; for (let j = 0; j < M; j += 2) { const d = Math.abs(j - i), dd = Math.min(d, M - d); if (dd > 40 && (P[j].x - x) ** 2 + (P[j].z - z) ** 2 < (hw + 8) ** 2) return true; } return false; };
+  const Q = (a, c, d, e, col) => { const i0 = mbVert(b, a, col, 10), i1 = mbVert(b, c, col, 10), i2 = mbVert(b, d, col, 10), i3 = mbVert(b, e, col, 10); b.i.push(i0, i1, i2, i0, i2, i3); }, T = (a, c, d, col) => { b.i.push(mbVert(b, a, col, 10), mbVert(b, c, col, 10), mbVert(b, d, col, 10)); };
+  const RB = [[226, 40, 40], [250, 140, 30], [252, 214, 40], [60, 180, 70], [50, 110, 230], [150, 70, 210]];
+  for (let i = 24, g = 0; i < M - 12; i += 56, g++) { const p = P[i], t = p.t, n = p.n, kind = g % 4, gc = groundH(p.x, p.z), R = rng(777 + g * 53);
+    let bad = gc < wl; for (const u of [-W, -W / 2, 0, W / 2, W]) if (bl(p.x + n[0] * u, p.z + n[1] * u, i)) bad = true; if (bad || Math.abs(p.x) > 440 || Math.abs(p.z) > 440) continue;
+    const X = (u, y, o) => [p.x + n[0] * u - t[0] * (o || 0), y, p.z + n[1] * u - t[1] * (o || 0)], H = kind === 1 ? 32 : 24, au = u => Math.abs(u) / W;
+    const top = u => kind === 0 ? H * Math.sqrt(Math.max(0, 1 - au(u) ** 2 * .85)) : kind === 1 ? H * Math.pow(Math.max(0, 1 - au(u)), 1.05) * (1 + .1 * Math.sin(u * 1.9)) : kind === 2 ? H * .8 * Math.sqrt(Math.max(0, 1 - au(u) ** 2)) + 9 * Math.max(0, 1 - Math.abs(u - 7) / 5) : 15 + 6 * Math.sqrt(Math.max(0, 1 - au(u) ** 2));
+    for (let u = -W; u < W - .01; u += 2) { const um = u + 1, inO = Math.abs(um) < ow, y0 = inO ? gc + OH : groundH(p.x + n[0] * um, p.z + n[1] * um) - 2.5, yt = gc + top(um); if (yt <= y0 + .4) continue;
+      const fr = [R() * 14 - 7], j = fr[0]; let bands;
+      if (kind === 0) { const face = Math.abs(um) < ow + 4.5, lip = Math.abs(um) < ow + 1.7; const fur = [76 + j, 54 + j, 42 + j], sk = [150 + j, 112 + j, 84 + j]; bands = lip && !inO ? [[y0, gc + OH + 1.6, [176, 30, 44]], [gc + OH + 1.6, yt, sk]] : inO ? [[y0, y0 + 1.6, [176, 30, 44]], [y0 + 1.6, yt, sk]] : [[y0, yt, face ? sk : fur]]; }
+      else if (kind === 1) { const sn = gc + H * .62, rk = [118 + j, 106 + j, 100 + j]; bands = inO ? (yt > sn ? [[y0, sn, rk], [sn, yt, [244, 246, 250]]] : [[y0, yt, rk]]) : yt > sn ? [[y0, sn, rk], [sn, yt, [244, 246, 250]]] : [[y0, yt, rk]]; if (!inO && Math.abs(um) < ow + 1.4) bands = [[y0, gc + OH + 1.4, [40, 34, 40]], [gc + OH + 1.4, yt, rk]]; }
+      else if (kind === 2) { bands = inO ? [[y0, y0 + 1.6, [190, 40, 56]], [y0 + 1.6, yt, [96 + j, 128 + j, 168 + j]]] : [[y0, Math.min(yt, gc + 7), [236, 240, 244]], [Math.min(yt, gc + 7), yt, [96 + j, 128 + j, 168 + j]]]; if (yt <= gc + 7) bands = [[y0, yt, [236, 240, 244]]]; }
+      else { bands = []; for (let y = y0, k = Math.floor((y0 - gc) / 2.5); y < yt - .01; k++) { const ya = Math.max(y0, gc + k * 2.5), yb = Math.min(yt, gc + (k + 1) * 2.5); if (yb > ya) bands.push([ya, yb, RB[((k % 6) + 6) % 6]]); y = gc + (k + 1) * 2.5; } }
+      for (const [ya, yb, col] of bands) if (yb > ya) Q(X(u, ya), X(u + 2, ya), X(u + 2, yb), X(u, yb), col); }
+    /* faces and features, set a little toward the oncoming side */
+    const O = .3, ey = gc + OH;
+    if (kind === 0) { for (const sd of [-1, 1]) { Q(X(sd * 7 - 2.4, ey + 8, O), X(sd * 7 + 2.4, ey + 8, O), X(sd * 7 + 2.4, ey + 11, O), X(sd * 7 - 2.4, ey + 11, O), [250, 250, 245]); Q(X(sd * 7 - 1.1, ey + 8.4, O + .1), X(sd * 7 + 1.1, ey + 8.4, O + .1), X(sd * 7 + 1.1, ey + 10.2, O + .1), X(sd * 7 - 1.1, ey + 10.2, O + .1), [20, 16, 16]); Q(X(sd * 2.6 - .9, ey + 2.4, O), X(sd * 2.6 + .9, ey + 2.4, O), X(sd * 2.6 + .9, ey + 4, O), X(sd * 2.6 - .9, ey + 4, O), [40, 30, 26]); }
+      Q(X(-12, ey + 11, O), X(12, ey + 11, O), X(12, ey + 12.8, O), X(-12, ey + 12.8, O), [44, 30, 24]); for (const sd of [-1, 1]) T(X(sd * (ow - .2), ey, O), X(sd * (ow - 2), ey, O), X(sd * (ow - 1.1), ey - 3.2, O), [250, 250, 240]); }
+    else if (kind === 1) { T(X(-1.2, gc + H * 1.0 - 1, O), X(1.2, gc + H * 1.0 - 1, O), X(0, gc + H * 1.0 + 5, O), [226, 40, 40]); for (const sd of [-1, 1]) T(X(sd * 9 - 2.5, gc + 4, O), X(sd * 9 + 2.5, gc + 4, O), X(sd * 9, gc + 12, O), [40, 140, 60]); }
+    else if (kind === 2) { for (const sd of [-1, 1]) { Q(X(sd * 9 - 1.4, ey + 4, O), X(sd * 9 + 1.4, ey + 4, O), X(sd * 9 + 1.4, ey + 6.8, O), X(sd * 9 - 1.4, ey + 6.8, O), [250, 250, 245]); Q(X(sd * 9 - .7, ey + 4.4, O + .1), X(sd * 9 + .7, ey + 4.4, O + .1), X(sd * 9 + .7, ey + 6, O + .1), X(sd * 9 - .7, ey + 6, O + .1), [10, 10, 12]); }
+      for (let k = -ow + 1.2; k < ow - 1; k += 2.6) T(X(k, ey, O), X(k + 2.2, ey, O), X(k + 1.1, ey - 3.4, O), [252, 252, 248]); }
+    else { T(X(-4, gc + 17, O), X(4, gc + 17, O), X(0, gc + 25, O), [252, 214, 40]); T(X(-4, gc + 20.5, O), X(4, gc + 20.5, O), X(0, gc + 13, O), [252, 214, 40]); }
+    /* every other gate gets a ferris wheel beside the road */
+    if (g % 2 === 1) { const sd = (g & 2) ? 1 : -1, cx = p.x + n[0] * sd * (hw + 38) + t[0] * 18, cz = p.z + n[1] * sd * (hw + 38) + t[1] * 18; if (rallyDist(cx, cz) > hw + 24 && groundH(cx, cz) > wl) { const cy = groundH(cx, cz) + 21, r = 16, A = (a, rr, o) => [cx + t[0] * Math.cos(a) * rr - n[0] * sd * (o || 0), cy + Math.sin(a) * rr, cz + t[1] * Math.cos(a) * rr - n[1] * sd * (o || 0)], gy = groundH(cx, cz) - 2;
+        for (let k = 0; k < 28; k++) { const a0 = k / 28 * 6.2832, a1 = (k + 1) / 28 * 6.2832; Q(A(a0, r), A(a1, r), A(a1, r - 1), A(a0, r - 1), [235, 235, 240]); }
+        for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832; Q(A(a - .02, 0, .2), A(a + .02, 0, .2), A(a + .02, r, .2), A(a - .02, r, .2), [200, 200, 210]); }
+        for (let k = 0; k < 14; k++) { const a = k / 14 * 6.2832, c0 = A(a, r + .6, .3); const px = c0[0], py = c0[1] - 3.2, pz = c0[2]; Q([px - t[0] * 1.5, py, pz - t[1] * 1.5], [px + t[0] * 1.5, py, pz + t[1] * 1.5], [px + t[0] * 1.5, py + 3, pz + t[1] * 1.5], [px - t[0] * 1.5, py + 3, pz - t[1] * 1.5], RB[k % 6]); }
+        for (const q of [-1, 1]) Q([cx + t[0] * q * 11, gy, cz + t[1] * q * 11], [cx + t[0] * (q * 11 + 1.6), gy, cz + t[1] * (q * 11 + 1.6)], [cx + t[0] * .8, cy, cz + t[1] * .8], [cx - t[0] * .8, cy, cz - t[1] * .8], [150, 60, 60]); } }
+  } }
 /* make (or drop) the scenery for the current course and map look; checked once a frame, rebuilt only when either changes */
 function sceneryCheck() { const K = rtMap(), kind = S.raceScenery === false || !K.scen ? '' : K.scen.k, key = (RALLY.course ? RALLY.course.name : '') + '|' + RT_MAPS.indexOf(K) + '|' + kind + '|' + (S.raceWater !== false ? +(S.raceWaterY ?? 1.3) : 'dry');
   if (key === SCEN.key) return; SCEN.key = key; MESH.scen = null; if (!kind || !RALLY.course) return;
-  try { const b = MB(), L = sceneryList(K.scen.dense), f = SC_KINDS[kind], C = K.scen.c; const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99; for (const T of L) if (T.y > wl) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
+  try { const b = MB(); if (kind === 'city' || kind === 'park') { if (kind === 'city') buildCity(b, K.scen.c); else buildPark(b); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; return; } const L = sceneryList(K.scen.dense), f = SC_KINDS[kind], C = K.scen.c; const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99; for (const T of L) if (T.y > wl) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
 /* the sea: no surface is drawn. The lighting step shades any ground lower than the water level as seen through water (see "the sea" in gl.js), so the
    shore is set by height alone, the shallows show the sand, and a road that dips below the level goes under (a ford). waterCheck works out the sea's two colours
    from the map look and builds the island out in the water. */

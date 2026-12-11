@@ -39,7 +39,7 @@ function raceMenuInit() {
   JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
   TRAILER.body = null; TRAILER.hitched = false; MESH.trailer = null; CARGO.length = 0;   /* no trailer and no cargo: nothing to simulate or draw */
   try { if (UI.help) UI.help.style.display = 'none'; if (UI.dev) UI.dev.style.display = 'none'; } catch (e) {}
-  MENU.qual = S.raceHigh ? 'High' : 'Baseline'; MENU.skin = String(clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7) + 1); MENU.map = String(clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1) + 1); MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
+  MENU.qual = S.raceHigh ? 'High' : 'Baseline'; MENU.skin = String(clamp(Math.round(+(S.raceSkin ?? 0)), 0, 8) + 1); MENU.map = String(clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1) + 1); MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
   { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
   const m = document.createElement('div'); m.id = 'racemenu'; MENU.el = m; document.body.append(m);
   const back = document.createElement('button'); back.id = 'racemenuback'; back.textContent = '☰ Courses'; back.onclick = () => stopRallyRace(); document.body.append(back); MENU.back = back;
