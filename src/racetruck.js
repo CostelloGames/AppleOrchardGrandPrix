@@ -125,3 +125,18 @@ function buildSquareWheel() { const b = MB(), RO = .476, HW = .158, n = 8, TYRE 
     for (const s of [-1, 1]) { rtQuad(b, [P(RO, a0, s * HW), P(RO, a1, s * HW), P(.3, a1, s * HW), P(.3, a0, s * HW)], [0, 0, s], TYRE, 8);
       rtTri(b, [P(.3, a0, s * HW), P(.3, a1, s * HW), [0, 0, s * (HW - .04)]], [0, 0, s], k % 2 ? RIM : CHROME, k % 2 ? 9 : 2); } }
   const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
+
+/* ===== map skins: the same land and the same three courses, repainted =====
+   pal = eight colours for the ground program: open ground (two tones), woods, road, wheel ruts, mud / water, rock, far hills.
+   zen / hor = the sky overhead and at the horizon; fog = the haze. mode 0 = the original look, 1 = flat cartoon colours, 2 = the same with a rainbow road.
+   Skins other than the first are cartoon-shaded: three flat steps of light, hard shadow edges, bolder outlines. They change the look only, not the grip. */
+const RT_MAPS = [
+  { name: 'Orchard (original)', mode: 0 },
+  { name: 'Beach', mode: 1, pal: [.95, .87, .62, .90, .80, .54, .52, .76, .40, .80, .70, .48, .70, .60, .40, .22, .78, .82, .82, .80, .76, .93, .87, .68], zen: [.14, .50, .94], hor: [.68, .90, 1], fog: [.76, .92, .98] },
+  { name: 'Snow', mode: 1, pal: [.95, .97, 1, .86, .90, .97, .70, .79, .88, .72, .79, .88, .58, .66, .79, .60, .83, .94, .55, .58, .65, .91, .94, .98], zen: [.34, .55, .84], hor: [.87, .93, .98], fog: [.89, .94, .98] },
+  { name: 'Desert', mode: 1, pal: [.94, .62, .30, .86, .52, .24, .64, .52, .24, .99, .83, .56, .88, .70, .44, .56, .32, .18, .72, .34, .20, .93, .62, .36], zen: [.18, .48, .88], hor: [.99, .87, .62], fog: [.97, .85, .64] },
+  { name: 'Autumn', mode: 1, pal: [.88, .62, .18, .80, .40, .14, .56, .26, .12, .64, .47, .30, .50, .36, .24, .34, .24, .16, .52, .50, .47, .82, .54, .22], zen: [.28, .50, .82], hor: [.99, .85, .66], fog: [.95, .83, .68] },
+  { name: 'Red planet', mode: 1, pal: [.74, .34, .20, .63, .28, .16, .50, .22, .14, .88, .53, .32, .75, .42, .26, .40, .18, .12, .44, .20, .14, .72, .37, .22], zen: [.62, .42, .28], hor: [.92, .71, .48], fog: [.87, .65, .44] },
+  { name: 'Starlight run', mode: 2, night: true, pal: [.05, .05, .13, .08, .06, .18, .04, .04, .10, 1, 1, 1, 1, 1, 1, .10, .30, .62, .15, .12, .26, .05, .05, .13], zen: [.02, .02, .08], hor: [.11, .06, .24], fog: [.07, .05, .16] }];
+for (const K of RT_MAPS) if (K.pal) K.pal = new Float32Array(K.pal);
+function rtMap() { return RT_MAPS[clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1)]; }

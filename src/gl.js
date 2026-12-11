@@ -394,9 +394,10 @@ const OBJ_FS = `
 
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
-  in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform vec3 uCam;
+  in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+  vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
   void main(){
     vec2 uv = (vW.xz + uHalf) / uSize; vec4 g = texture(uGF, uv); float sl = texture(uGS, uv).r; vec4 rr = texture(uGR, uv);
@@ -427,7 +428,15 @@ const GROUND_FS = `
     float rk = smoothstep(.4, .7, sl + (n3-.5)*.3); if (rk > .5) { c = mix(vec3(.3,.3,.29), vec3(.4,.39,.36), n3) * (.85+.3*n); if (fine > .8) c *= .75; m = 25.; }
     if (pud + (n3-.5)*.25 > .42) { c = vec3(.1,.11,.13); m = 23.; }
     if (uSnow > .5 && m != 23.) { float sn = smoothstep(.2,.6, n2 + .3 - (m == 21. ? .3 : 0.) * (.5+n3)); c = mix(c, vec3(.8,.83,.88) * (.92+.1*n), sn); if (sn > .5 && m == 40.) m = 22.; }
-    { float fp = smoothstep(220., 520., dist); c = mix(c, vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain green, left for the haze to tint */
+    /* map skins (the racing game): the same land, repainted in a few flat colours with hard-edged patches, cartoon style.
+       uSk = open ground (two tones), woods, road, wheel ruts, mud / water, rock, far hills. Skin 2 paints the road as rainbow lanes */
+    if (uSkin > .5) { float two = step(.5, n5 + (n2 - .5) * .35); vec3 sc = mix(uSk[0], uSk[1], two);
+      if (m == 24.) sc = mix(uSk[2], uSk[2] * .86, step(.5, n3));
+      if (m == 21.) { if (uSkin > 1.5) { float t = clamp(d / max(edge, .01), 0., .999), k = floor(t * 4.); sc = hue3(k / 4. * .8 + (vW.x + vW.z) * .004) * (k == 3. ? 1.15 : .95) + .08; }
+        else { sc = uSk[3]; if (abs(d - .86) < .26) sc = uSk[4]; } }
+      if (m == 22. || m == 40.) sc = uSk[5]; if (m == 23.) sc = min(uSk[5] * 1.18, vec3(1.)); if (m == 25.) sc = uSk[6] * (two > .5 ? 1. : .9);
+      c = sc; }
+    { float fp = smoothstep(220., 520., dist); c = mix(c, uSkin > .5 ? uSk[7] : vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain colour, left for the haze to tint */
     o = vec4(c, m / 255.); }`;
 
 /* the 2D lighting pass */
@@ -437,7 +446,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uShadowDark; uniform float uSBias;
+  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -456,7 +465,7 @@ const POST_FS = `
     float m = max(0., dot(v, uMoon)); float nm = 1. - uDay*.75;
     c += (vec3(.22,.24,.3) * pow(m, 6.) * uMoonGlow*.35 + vec3(.35,.37,.42) * pow(m, 40.) * uMoonGlow*.5) * nm;
     if (m > 1. - .0006*uMoonSize && uMoon.y > -.02) c = mix(c, vec3(.92,.92,.86) * (h2(floor(v.xy*900.))*.08 + .92), .35 + .65*nm);
-    vec2 sp = floor(v.xz / max(v.y,.05) * 120.); float st = h2(sp); if (v.y > .05 && st > 1. - .004*uStars) c += vec3(.5) * (st - 1. + .004*uStars) / (.004*uStars+1e-5) * smoothstep(.05,.3,v.y) * (1. - uDay);
+    vec2 sp = floor(v.xz / max(v.y,.05) * 120.); float st = h2(sp); if (v.y > .05 && st > 1. - .004*uStars) c += vec3(.5) * (st - 1. + .004*uStars) / (.004*uStars+1e-5) * smoothstep(.05,.3,v.y) * max(1. - uDay, uSkyNight);
     /* clouds: soft bands, and overcast greys it all */
     float cl = vn2(v.xz / max(v.y, .06) * 1.3 + vec2(uTime*.004, 0.)); float cv = smoothstep(.45, .75, cl) * smoothstep(.0,.25,v.y) * min(1., uCloud*1.4);
     c = mix(c, mix(vec3(.05,.055,.07), vec3(.62,.64,.68), uDay) * (1. + uSunGlowC.r * .3), cv * .7);
@@ -542,8 +551,8 @@ const POST_FS = `
       /* flat light: the sky's fill, the sun or moon unless something blocks it, the headlights and lamps; no shading by surface angle */
       float vis = lightVis(P);
       float wk = whK(P), ind = max(indoor(P), 1. - wk); float nsh = 1.;   /* the racing game: trucks, signs and people are brighter on the faces turned to the sun and darker on the ones turned away (the ground keeps its flat light) */
-      if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); } }
-      vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * nsh * mix(1. - uShadowDark, 1., vis) * (1. - .6 * indoor(P))) * wk;
+      if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); if (uCel > .5) nsh = nsh > .93 ? 1.14 : nsh > .74 ? .9 : .62; } }   /* cartoon shading: three flat steps of light */
+      vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * nsh * mix(1. - uShadowDark, 1., uCel > .5 ? step(.5, vis) : vis) * (1. - .6 * indoor(P))) * wk;
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
