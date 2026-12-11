@@ -4,7 +4,7 @@
    The kind comes from the map look (RT_MAPS[..].scen); the list of spots is made once per course. Switch: Settings > Graphics > Scenery. */
 const SCEN = { key: '', lists: {} };
 /* one flat shape standing in a vertical plane turned by yaw a; pts are [across, up] in tree units, drawn from the tree's foot (X,Y,Z) */
-function scPoly(b, X, Y, Z, a, s, pts, col) { const ca = Math.cos(a) * s, sa = Math.sin(a) * s, id = pts.map(q => mbVert(b, [X + q[0] * ca, Y + q[1] * s, Z + q[0] * sa], col, 10));
+function scPoly(b, X, Y, Z, a, s, pts, col, off) { const ca = Math.cos(a) * s, sa = Math.sin(a) * s, ox = off ? -Math.sin(a) * off * s : 0, oz = off ? Math.cos(a) * off * s : 0, id = pts.map(q => mbVert(b, [X + ox + q[0] * ca, Y + q[1] * s, Z + oz + q[0] * sa], col, 10));
   for (let k = 1; k + 1 < id.length; k++) b.i.push(id[0], id[k], id[k + 1]); }
 const SC_KINDS = {
   /* a leaning trunk and drooping fronds, two planes at right angles */
@@ -30,6 +30,11 @@ const SC_KINDS = {
   round(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, col = [C.a, C.b, C.c][Math.floor(R() * 3)], rr = 1.4 + R() * .5;
     for (let k = 0; k < 3; k++) { const a = a0 + k * Math.PI / 3; scPoly(b, X, Y, Z, a, s, [[-.16, 0], [.16, 0], [.12, 2.4], [-.12, 2.4]], C.t);
       const pts = []; for (let q = 0; q < 8; q++) pts.push([Math.cos(q * Math.PI / 4 + .39) * rr, 3.2 + Math.sin(q * Math.PI / 4 + .39) * rr * .9]); scPoly(b, X, Y, Z, a, s, pts, col); } },
+  /* an apple tree: a short trunk under a wide round crown, with red apples stuck on both faces of each plane */
+  apple(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, rr = 1.7 + R() * .4;
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, [[-.2, 0], [.2, 0], [.16, 1.9], [-.16, 1.9]], C.t);
+      const pts = []; for (let q = 0; q < 8; q++) pts.push([Math.cos(q * Math.PI / 4 + .39) * rr * 1.1, 3 + Math.sin(q * Math.PI / 4 + .39) * rr * .85]); scPoly(b, X, Y, Z, a, s, pts, k ? C.a : C.b);
+      for (let n = 0; n < 4; n++) { const ax = (R() - .5) * rr * 1.5, ay = 2.4 + R() * 1.3, ap = [[ax - .2, ay - .17], [ax + .2, ay - .17], [ax, ay + .24]]; for (const o of [-.04, .04]) scPoly(b, X, Y, Z, a, s, ap, C.c, o); } } },
   /* a tall rock spire */
   spire(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h = 3.6 + R() * 3;
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, [[-1.1, 0], [1.1, 0], [.62, h * .55], [.18, h], [-.3, h * .86], [-.7, h * .5]], k ? C.b : C.a); } },
@@ -42,17 +47,17 @@ const SC_KINDS = {
       for (let q = 0; q < 8; q++) { const t0 = q * Math.PI / 4, t1 = t0 + Math.PI / 4; scPoly(b, X, Y, Z, a, s, [[0, cy], [Math.cos(t0) * r, cy + Math.sin(t0) * r], [Math.cos(t1) * r, cy + Math.sin(t1) * r]], q % 2 ? C.a : C.b); } } }
 };
 /* where they stand: clumps along both sides of the course, set back from every course, and a few farther out to make the world feel big */
-function sceneryList() { const nm = RALLY.course.name; if (SCEN.lists[nm]) return SCEN.lists[nm];
+function sceneryList(dense) { const nm = RALLY.course.name + (dense ? '+' : ''); if (SCEN.lists[nm]) return SCEN.lists[nm];
   const hw = RALLY.hw, P = RALLY.path, R = rng(4242 + nm.length * 31), out = [], taken = new Set(), kx = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5);
-  const add = (x, z) => { if (out.length >= 240 || Math.abs(x) > 465 || Math.abs(z) > 465 || rallyDist(x, z) < hw + 9 || taken.has(kx(x, z))) return; taken.add(kx(x, z)); out.push({ x, z, y: groundH(x, z), s: .85 + R() * .6, seed: Math.floor(R() * 1e6) }); };
-  for (let n = 0; n < P.length; n += 2) { const p = P[n]; for (const sd of [-1, 1]) { const dens = fbm(p.s * .012 + (sd > 0 ? 7 : 57), 3.3, 2); if (dens < .42) continue;
-    const cnt = dens > .55 ? 2 : 1; for (let t = 0; t < cnt; t++) { if (R() > .8) continue; const o = hw + 10 + R() * 34; add(p.x + p.n[0] * sd * o + (R() - .5) * 4, p.z + p.n[1] * sd * o + (R() - .5) * 4); } } }
-  for (let n = 0; n < 700 && out.length < 170; n++) { const p = P[Math.floor(R() * P.length)], sd = R() < .5 ? -1 : 1, o = hw + 46 + R() * 150; add(p.x + p.n[0] * sd * o, p.z + p.n[1] * sd * o); }
+  const add = (x, z) => { if (out.length >= (dense ? 380 : 240) || Math.abs(x) > 465 || Math.abs(z) > 465 || rallyDist(x, z) < hw + 9 || taken.has(kx(x, z))) return; taken.add(kx(x, z)); out.push({ x, z, y: groundH(x, z), s: .85 + R() * .6, seed: Math.floor(R() * 1e6) }); };
+  for (let n = 0; n < P.length; n += 2) { const p = P[n]; for (const sd of [-1, 1]) { const dens = fbm(p.s * .012 + (sd > 0 ? 7 : 57), 3.3, 2); if (dens < (dense ? .3 : .42)) continue;
+    const cnt = dense ? 3 : dens > .55 ? 2 : 1; for (let t = 0; t < cnt; t++) { if (R() > .8) continue; const o = hw + 10 + R() * 34; add(p.x + p.n[0] * sd * o + (R() - .5) * 4, p.z + p.n[1] * sd * o + (R() - .5) * 4); } } }
+  for (let n = 0; n < 900 && out.length < (dense ? 300 : 170); n++) { const p = P[Math.floor(R() * P.length)], sd = R() < .5 ? -1 : 1, o = hw + 46 + R() * 150; add(p.x + p.n[0] * sd * o, p.z + p.n[1] * sd * o); }
   return SCEN.lists[nm] = out; }
 /* make (or drop) the scenery for the current course and map look; checked once a frame, rebuilt only when either changes */
 function sceneryCheck() { const K = rtMap(), kind = S.raceScenery === false || !K.scen ? '' : K.scen.k, key = (RALLY.course ? RALLY.course.name : '') + '|' + RT_MAPS.indexOf(K) + '|' + kind + '|' + (S.raceWater !== false ? +(S.raceWaterY ?? 1.3) : 'dry');
   if (key === SCEN.key) return; SCEN.key = key; MESH.scen = null; if (!kind || !RALLY.course) return;
-  try { const b = MB(), L = sceneryList(), f = SC_KINDS[kind], C = K.scen.c; const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99; for (const T of L) if (T.y > wl) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
+  try { const b = MB(), L = sceneryList(K.scen.dense), f = SC_KINDS[kind], C = K.scen.c; const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99; for (const T of L) if (T.y > wl) f(b, T.x, T.y - .1, T.z, T.s, rng(T.seed), C); MESH.scen = b.i.length ? mbFinishChunked(b, 48) : null; if (MESH.scen) MESH.scen.tris = b.i.length / 3; } catch (e) { MESH.scen = null; } }
 /* the sea: no surface is drawn. The lighting step shades any ground lower than the water level as seen through water (see "the sea" in gl.js), so the
    shore is set by height alone, the shallows show the sand, and a road that dips below the level goes under (a ford). waterCheck works out the sea's two colours
    from the map look and builds the island out in the water. */
