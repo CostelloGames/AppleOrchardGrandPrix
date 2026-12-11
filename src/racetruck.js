@@ -82,7 +82,7 @@ const RT_SKINS = [
 /* which paint job a truck wears: yours is the one picked on the menu; the others take the rest in turn. The race number goes with the paint job */
 function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7); return mine ? me : (me + 1 + ((k || 0) % 7)) % 8; }
 function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
-  if (RACE.truckStyle === 'square') { const i = rtSkinOf(mine, k), K = RT_SKINS[i]; gl.uniform4f(U.uPaint, K.a[0] / 255, K.a[1] / 255, K.a[2] / 255, 1); gl.uniform4f(U.uPaintB, K.b[0] / 255, K.b[1] / 255, K.b[2] / 255, K.pat); gl.uniform4f(U.uPaintC, K.c[0] / 255, K.c[1] / 255, K.c[2] / 255, 1); if (U.uNum) gl.uniform1f(U.uNum, i + 1); return; }
+  if (RACE.truckStyle === 'square') { const i = rtSkinOf(mine, k), K = RT_SKINS[i]; gl.uniform4f(U.uPaint, K.a[0] / 255, K.a[1] / 255, K.a[2] / 255, 1); gl.uniform4f(U.uPaintB, K.b[0] / 255, K.b[1] / 255, K.b[2] / 255, K.pat + (S.raceHigh ? 100 : 0)); gl.uniform4f(U.uPaintC, K.c[0] / 255, K.c[1] / 255, K.c[2] / 255, 1); if (U.uNum) gl.uniform1f(U.uNum, i + 1); return; }
   let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RT_BLUE;
   gl.uniform4f(U.uPaint, c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.uniform4f(U.uPaintB, c[0] / 255, c[1] / 255, c[2] / 255, 0); gl.uniform4f(U.uPaintC, c[0] / 255, c[1] / 255, c[2] / 255, 1); }
 
@@ -96,7 +96,7 @@ function rtBox(b, c, h, rgb, mat, skip) { const F = [['px', [1, 0, 0], [0, 0, -1
   for (const [k, n, u, v] of F) { if (skip && skip.includes(k)) continue; const base = b.p.length / 3;
     for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mbVert(b, [c[0] + (n[0] + u[0] * su + v[0] * sv) * h[0], c[1] + (n[1] + u[1] * su + v[1] * sv) * h[1], c[2] + (n[2] + u[2] * su + v[2] * sv) * h[2]], rgb, mat);
     b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); } }
-function buildSquareTruck() { const b = MB(), PAINT = [214, 204, 182], DARK = [30, 30, 32], LID = [44, 44, 48], CHROME = [200, 202, 206], GLASS = [26, 36, 48], LENS = [236, 232, 214], TAIL = [170, 30, 26];
+function buildSquareTruck(hi) { const b = MB(), PAINT = [214, 204, 182], DARK = [30, 30, 32], LID = [44, 44, 48], CHROME = [200, 202, 206], GLASS = [26, 36, 48], LENS = [236, 232, 214], TAIL = [170, 30, 26];
   const fx = TRUCK_BASE.wheelX[0], rx = TRUCK_BASE.wheelX[1], AW = .58, AT = 1.02, X0 = -2.65, X1 = 2.55, HW = .92, BELT = 1.24, CB = -.5, CF = .92;   /* arch half-width and top; body ends; half-width; belt line; cab back and screen base */
   /* skip = faces left out because another part always covers them (px front, nx back, py top, ny bottom, pz / nz the sides) */
   const bx = (c, h, col, mat, skip) => rtBox(b, c, h, col, mat, skip), box = (x0, x1, y0, y1, hw, col, mat, skip) => rtBox(b, [(x0 + x1) / 2, (y0 + y1) / 2, 0], [(x1 - x0) / 2, (y1 - y0) / 2, hw], col, mat, skip);
@@ -116,6 +116,13 @@ function buildSquareTruck() { const b = MB(), PAINT = [214, 204, 182], DARK = [3
   bx([X1 + .01, 1.04, 0], [.01, .17, .86], CHROME, 2, 'nx'); bx([X1 + .022, 1.04, 0], [.004, .13, .6], DARK, 10, 'nx');
   for (const s of [-1, 1]) { for (const y of [1.11, .97]) bx([X1 + .024, y, s * .72], [.004, .055, .1], LENS, 4, 'nx'); bx([X0 - .008, 1.02, s * .83], [.008, .16, .07], TAIL, 5, 'px'); }
   mbBox(b, [X1 + .07, .72, 0], [.05, .09, .94], CHROME, 2); mbBox(b, [X0 - .07, .72, 0], [.05, .09, .94], CHROME, 2);
+  /* high quality: a cab with seats, a dash and a wheel to look at through the see-through glass, and the driver himself: two flat cut-outs crossed in the driver's seat
+     (one seen from the side, one from the front or back), drawn from the same pixel art as the baseline's painted-on driver (rtDrv in gl.js) */
+  if (hi) { const SEAT = [58, 42, 36], DASH = [40, 40, 46];
+    for (const z of [-.36, .36]) { bx([-.18, 1.2, z], [.27, .07, .27], SEAT, 10); bx([-.42, 1.5, z], [.06, .3, .27], SEAT, 10); }
+    bx([.74, 1.36, 0], [.18, .1, .84], DASH, 10); bx([.44, 1.4, -.36], [.025, .12, .12], [22, 22, 24], 10); bx([.1, 1.1, 0], [.55, .02, .84], [34, 30, 28], 10);
+    rtQuad(b, [[-.37, 1.31, -.36], [.38, 1.31, -.36], [.38, 1.79, -.36], [-.37, 1.79, -.36]], [0, 0, 1], [255, 255, 255], 91);
+    rtQuad(b, [[-.1, 1.34, -.62], [-.1, 1.34, -.18], [-.1, 1.82, -.18], [-.1, 1.82, -.62]], [1, 0, 0], [255, 255, 255], 92); }
   for (let i = 1; i < b.p.length; i += 3) b.p[i] += RT_LIFT;   /* the whole body sits a little high on its wheels, 4x4 style, and is narrower than the tyres' outer edges: the wheels show from behind */
   const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
 /* its wheel: eight flat sides, a steel rim and a chrome centre */

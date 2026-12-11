@@ -319,7 +319,10 @@ const OBJ_FS = `
     else if (P.y > 1.3) { pc *= 1.07; if (rtStar(vec2(P.x - 1.75, P.z - (P.z > 0. ? .5 : -.5)), .17) > .5 && P.x > 1.0) pc = vec3(1.); if (P.y > 1.95 && rtStar(vec2(P.x + .05, abs(P.z) - .3), .14) > .5) pc = vec3(1.); }
     return pc; }
   /* the lamps, chrome and grille of a racing truck */
-  vec3 rtDetail(vec3 c, float m, vec3 P, int ch){ float y = P.y - .12;
+  vec3 rtDetail(vec3 c, float m, vec3 P, int ch, bool hi){ float y = P.y - .12;
+    if (m == 91.) { vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), ch, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
+    if (m == 92.) { vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1) : rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
+    if (m == 3. && hi) { if (((int(gl_FragCoord.x) + int(gl_FragCoord.y)) & 1) == 0) discard; float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
     if (m == 3.) return rtGlass(P, ch);
     if (m == 4. && P.x > 2.4) { vec2 q = vec2((abs(P.z) - .72) / .1, (P.y - (P.y > 1.16 ? 1.23 : 1.09)) / .055); float e = max(abs(q.x), abs(q.y)); c = vec3(1.,.96,.8);
       if (e > .78) c = vec3(.5,.52,.56); else if (e > .6) c = vec3(.95,.8,.48); else if (q.x > -.45 && q.x < -.05 && q.y > .05 && q.y < .55) c = vec3(1.); else if (q.x > .1 && q.x < .3 && q.y > -.5 && q.y < -.3) c = vec3(1.,1.,.92); }
@@ -442,7 +445,7 @@ const OBJ_FS = `
     if (uPaint.w > .5 && uPaintC.w > 1.5 && m == 2.) c = vec3(.80, .81, .83);
     if (uPaint.w > .5 && (m == 1. || (m == 7. && uPaintC.w > .5))) { float sh = (m == 7. || uPaintC.w > 1.5) ? 1. : clamp(dot(vCol.rgb * t.rgb, vec3(.3,.59,.11)) / .79, .55, 1.15);
       vec3 pc = uPaint.rgb, P = vO; float az = abs(P.z), pat = uPaintB.w; bool side = az > .9;
-      if (pat >= 20.) pc = rtFx(rtSkin(P, pat, uPaint.rgb, uPaintB.rgb, uPaintC.rgb), P);
+      if (pat >= 20.) pc = rtFx(rtSkin(P, pat >= 100. ? pat - 100. : pat, uPaint.rgb, uPaintB.rgb, uPaintC.rgb), P);
       else if (pat == 1.) { if (P.y < .9) pc = uPaintB.rgb; }
       else if (pat == 2.) { if (az > .1 && az < .28 && (P.y > 1.25 || P.x < -2.6)) pc = uPaintB.rgb; else if (az >= .28 && az < .33 && (P.y > 1.25 || P.x < -2.6)) pc = uPaintC.rgb; }
       else if (pat == 3.) { if (side && P.y > .84 && P.y < .97) pc = uPaintB.rgb; else if (side && P.y >= .97 && P.y < 1.01) pc = uPaintC.rgb; }
@@ -451,7 +454,7 @@ const OBJ_FS = `
       else if (pat == 6.) { if ((side && P.x > -.2 && P.x < 1.05 && P.y < 1.23) || (P.y > 1.26 && P.x > 1.25 && az < .62)) pc = uPaintB.rgb; else if (side && P.y < .74) pc = uPaintC.rgb; }
       else if (pat == 7.) { if (P.y > 1.85 || (P.y > 1.26 && P.x > 1.22)) pc = uPaintB.rgb; else if (side && P.y < .72) pc = uPaintC.rgb; }
       c = pc * sh; m = 1.; }
-    if (uPaint.w > .5 && uPaintB.w >= 20. && m != 1.) c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 7));
+    if (uPaint.w > .5 && uPaintB.w >= 20. && m != 1.) c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 7), uPaintB.w >= 120.);
     /* from the driver's seat the glass is see-through (the rain on it is painted later), and the inside of the shell is the cab's lining */
     if (uSeeThrough > .5) { if (m == 3.) discard; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 10.; o = vec4(c, m / 255.); return; } }
     /* mud on the tyres: packs into the tread, more at the bottom of the tread */

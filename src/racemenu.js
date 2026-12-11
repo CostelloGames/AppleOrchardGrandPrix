@@ -16,24 +16,30 @@ function raceMenuInit() {
   for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
   const st = document.createElement('style');
   st.textContent = '#job,#rallystart,#qbWeather{display:none!important}'
-    + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;padding:10px 16px;box-sizing:border-box;background:linear-gradient(rgba(8,10,14,.82),rgba(8,10,14,.55));color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace;text-align:center;overflow:auto}'
-    + '#racemenu::before,#racemenu::after{content:"";flex:1 0 0}'
-    + '#racemenu h1{margin:0;font-size:clamp(24px,5vw,44px);letter-spacing:.04em;color:#ffe24a}'
-    + '#racemenu .courses{display:flex;flex-direction:column;gap:6px;width:min(440px,100%)}'
+    + '#racemenu{position:fixed;inset:0;z-index:20;display:flex;align-items:stretch;justify-content:flex-start;pointer-events:none;color:#f2ead8;font:15px ui-monospace,Menlo,Consolas,monospace}'
+    + '#racemenu .panel{pointer-events:auto;width:min(470px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:12px 16px 18px;display:flex;flex-direction:column;gap:8px;text-align:center;background:linear-gradient(90deg,rgba(8,10,14,.93),rgba(8,10,14,.8))}'
+    + '#racemenu .cap{position:fixed;right:14px;bottom:12px;max-width:min(520px,60vw);text-align:right;font-size:15px;line-height:1.5;padding:8px 12px;background:rgba(8,10,14,.62);border-radius:10px;pointer-events:none}'
+    + '#racemenu .cap b{color:#ffe24a}'
+    + '#racemenu h1{margin:0;font-size:clamp(18px,2.6vw,25px);letter-spacing:.03em;color:#ffe24a}'
+    + '#racemenu h2{margin:6px 0 0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.7;text-align:left}'
+    + '#racemenu .courses{display:flex;flex-direction:column;gap:6px;width:100%}'
     + '#racemenu button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}'
     + '#racemenu button.on{border-color:#ffe24a;background:rgba(255,226,74,.16)}'
     + '#racemenu .courses button{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px;text-align:left}'
     + '#racemenu .courses small{opacity:.7;font-size:13px;text-align:right}'
     + '#racemenu .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}'
     + '#racemenu .row button{padding:6px 10px;min-width:42px}'
-    + '#racemenu .go{font-size:20px;background:#ffe24a;color:#16130a;border-color:#ffe24a;width:min(440px,100%);font-weight:700}'
+    + '#racemenu .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;width:100%}'
+    + '#racemenu .grid button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px;min-height:0;font-size:12px;line-height:1.2}'
+    + '#racemenu .grid .sw{display:flex;height:16px;border-radius:5px;overflow:hidden}#racemenu .grid .sw i{flex:1}'
+    + '#racemenu .go{font-size:20px;background:#ffe24a;color:#16130a;border-color:#ffe24a;width:100%;font-weight:700;position:sticky;bottom:0;box-shadow:0 -10px 14px rgba(8,10,14,.9)}'
     + '#racemenu .hint{opacity:.65;font-size:12px;max-width:520px;line-height:1.5}'
     + '#racemenuback{position:fixed;right:10px;top:46px;z-index:7;font:13px ui-monospace,Menlo,Consolas,monospace;color:#f2ead8;background:rgba(10,12,16,.7);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}';
   document.head.append(st);
   JOB.cur = null; newJob = function () {};                       /* no delivery jobs here */
   TRAILER.body = null; TRAILER.hitched = false; MESH.trailer = null; CARGO.length = 0;   /* no trailer and no cargo: nothing to simulate or draw */
   try { if (UI.help) UI.help.style.display = 'none'; if (UI.dev) UI.dev.style.display = 'none'; } catch (e) {}
-  MENU.skin = String(clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7) + 1); MENU.map = String(clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1) + 1); MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
+  MENU.qual = S.raceHigh ? 'High' : 'Baseline'; MENU.skin = String(clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7) + 1); MENU.map = String(clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1) + 1); MENU.laps = String(S.rallyLaps || '3'); MENU.ai = S.aiOn === false ? '0' : String(S.aiCount || '3'); MENU.i = Math.max(0, COURSES.findIndex(c => c.name === (S.rallyCourse || 'Figure eight')));
   { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
   const m = document.createElement('div'); m.id = 'racemenu'; MENU.el = m; document.body.append(m);
   const back = document.createElement('button'); back.id = 'racemenuback'; back.textContent = '☰ Courses'; back.onclick = () => stopRallyRace(); document.body.append(back); MENU.back = back;
@@ -43,21 +49,35 @@ function raceMenuInit() {
   raceMenuShow(); }
 function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   const add = (p, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; p.append(e); return e; };
-  add(m, 'h1', 'Apple Orchard Grand Prix');
-  const cs = add(m, 'div', '', 'courses');
+  const P = add(m, 'div', '', 'panel'), rgb = c => 'rgb(' + c.map(v => Math.round(v)).join(',') + ')', sk = RT_SKINS[+MENU.skin - 1], mk = RT_MAPS[+MENU.map - 1], C0 = COURSES[MENU.i];
+  add(P, 'h1', 'Apple Orchard Grand Prix');
+  add(P, 'h2', 'Level');
+  const cs = add(P, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
-  const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'skin') setS('raceSkin', +o - 1); if (key === 'map') setS('raceMap', +o - 1); raceMenuDraw(); }; } };
-  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai'); row('Paint', ['1', '2', '3', '4', '5', '6', '7', '8'], 'skin'); add(m, 'div', RT_SKINS[+MENU.skin - 1].name + ' - driver: ' + RT_SKINS[+MENU.skin - 1].who, 'hint').style.opacity = '1';
-  row('Map look', RT_MAPS.map((_, i) => String(i + 1)), 'map'); add(m, 'div', RT_MAPS[+MENU.map - 1].name, 'hint').style.opacity = '1';
-  add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
-  { const sb = add(m, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
-  if (MENU.bench) { const t = add(m, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:min(440px,100%);box-sizing:border-box'; t.textContent = MENU.bench; }
-  add(m, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint'); }
+  const row = (label, opts, key) => { const r = add(P, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'qual') setS('raceHigh', o === 'High'); raceMenuDraw(); }; } };
+  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
+  /* the map looks: a strip of its ground, road, water and sky colours on each */
+  add(P, 'h2', 'Map look'); { const g = add(P, 'div', '', 'grid');
+    RT_MAPS.forEach((K, i) => { const b = add(g, 'button', '', MENU.map === String(i + 1) ? 'on' : ''), sw = add(b, 'div', '', 'sw'), p = K.pal, col = p ? [[p[0], p[1], p[2]], [p[9], p[10], p[11]], [p[15], p[16], p[17]], K.zen] : [[.4, .55, .25], [.5, .45, .35], [.3, .8, .8], [.3, .5, .85]];
+      for (const c of col) add(sw, 'i').style.background = rgb(c.map(v => v * 255)); add(b, 'span', K.name.replace(' (original)', '')); b.onclick = () => { MENU.map = String(i + 1); setS('raceMap', i); raceMenuDraw(); }; }); }
+  /* the trucks: the paint colours, and who is driving */
+  add(P, 'h2', 'Truck'); { const g = add(P, 'div', '', 'grid');
+    RT_SKINS.forEach((K, i) => { const b = add(g, 'button', '', MENU.skin === String(i + 1) ? 'on' : ''), sw = add(b, 'div', '', 'sw'); for (const c of [K.a, K.b, K.c]) add(sw, 'i').style.background = rgb(c); add(b, 'span', (i + 1) + ' ' + K.who); b.onclick = () => { MENU.skin = String(i + 1); setS('raceSkin', i); raceMenuDraw(); }; }); }
+  row('Quality', ['Baseline', 'High'], 'qual'); add(P, 'div', MENU.qual === 'High' ? 'High: see-through windows, a cab, and a driver you can see' : 'Baseline: fastest, the driver is painted on the glass', 'hint');
+  add(P, 'button', 'Race', 'go').onclick = () => raceMenuGo();
+  { const sb = add(P, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
+  if (MENU.bench) { const t = add(P, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:100%;box-sizing:border-box'; t.textContent = MENU.bench; }
+  add(P, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint');
+  /* what you are looking at, over the live picture of your truck on the start line */
+  const cap = add(m, 'div', '', 'cap'); cap.innerHTML = '<b>' + C0.name + '</b> · ' + mk.name.replace(' (original)', '') + '<br>' + sk.name + ' · driver: <b>' + sk.who + '</b>'; }
+/* behind the menu the camera slowly circles your truck on the start line, so you see the paint, the driver and the level you've picked */
+function menuCam() { const B = TRUCK.body; if (!B || !MENU.open) return; const t = performance.now() / 1000, a = t * .32, r = S.raceHigh ? 6.8 : 7.8, c = B.x, ca = Math.cos(a), sa = Math.sin(a), pos = [c[0] + ca * r, c[1] + 2.5 + Math.sin(t * .4) * .4, c[2] + sa * r];
+  const rt = V.norm(V.cross(V.norm(V.sub([c[0], c[1] + .9, c[2]], pos)), [0, 1, 0])), W = innerWidth, sh = W > 760 ? 2.1 : 0; CAM.force = { pos, at: [c[0] - rt[0] * sh, c[1] + .9, c[2] - rt[2] * sh], menu: true }; }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
 function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); if (MESH.rallyBy) MESH.rally = MESH.rallyBy[C.name]; try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
 function raceMenuShow() { MENU.open = true; MENU.el.style.display = 'flex'; MENU.back.style.display = 'none'; raceMenuPick(MENU.i);
   clearInterval(MENU.timer); MENU.timer = setInterval(raceMenuPad, 100); }
-function raceMenuGo() { if (!MENU.open) return; MENU.open = false; MENU.busy = true; clearInterval(MENU.timer); MENU.el.style.display = 'none'; MENU.back.style.display = '';
+function raceMenuGo() { if (!MENU.open) return; MENU.open = false; MENU.busy = true; clearInterval(MENU.timer); MENU.el.style.display = 'none'; MENU.back.style.display = ''; if (CAM.force && CAM.force.menu) CAM.force = null;
   try { audioStart(); } catch (e) {}
   setS('rallyLaps', MENU.laps); setS('aiOn', MENU.ai !== '0'); if (MENU.ai !== '0') setS('aiCount', MENU.ai);
   try { startRallyRace(); } finally { MENU.busy = false; } }
@@ -100,4 +120,7 @@ ghostTick = function () {}; ghostDraw = function () {};
 /* tyre tracks can be switched off (Settings, Graphics): then none are laid down and the ones on the ground are cleared */
 { const a = addTrack; addTrack = function () { if (S.raceTracks === false) return; return a.apply(this, arguments); }; }
 /* the map skin's sky, haze and cartoon look, applied after the game has worked out the day's own sky */
-{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); sceneryCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
+{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); raceQuality(); if (MENU.open) menuCam(); else if (CAM.force && CAM.force.menu) CAM.force = null; sceneryCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
+
+/* the truck's body mesh: the baseline one, or the high-quality one with a cab and a flat-cut driver in it */
+function raceQuality() { const T = MESH.truck; if (!T || !T.bodyHi) return; if (!T.bodyLo) T.bodyLo = T.body; const want = S.raceHigh ? T.bodyHi : T.bodyLo; if (T.body !== want && T.body) T.body = want; }
