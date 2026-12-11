@@ -89,9 +89,10 @@ const RT_SKINS = [
   { name: 'Lifeguard', who: 'Lifeguard', a: [214, 36, 32], b: [250, 238, 214], c: [250, 210, 30], pat: 35 },
   { name: 'Storm chaser', who: 'Chaser', a: [72, 88, 106], b: [250, 212, 30], c: [24, 28, 34], pat: 36 },
   { name: 'Lunar rover', who: 'Astronaut', a: [214, 216, 222], b: [232, 178, 52], c: [44, 48, 58], pat: 37 },
-  { name: 'Old pickup', who: 'Teen couple', a: [86, 142, 130], b: [150, 72, 38], c: [214, 204, 172], pat: 38 }];
+  { name: 'Old pickup', who: 'Teen couple', a: [86, 142, 130], b: [150, 72, 38], c: [214, 204, 172], pat: 38 },
+  { name: 'Hansom cab', who: 'Gentleman', a: [28, 26, 30], b: [198, 160, 62], c: [112, 20, 36], pat: 39 }];
 /* which paint job a truck wears: yours is the one picked on the menu; the others take the rest in turn. The race number goes with the paint job */
-function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 18); return mine ? me : (me + 1 + ((k || 0) % 18)) % 19; }
+function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 19); return mine ? me : (me + 1 + ((k || 0) % 19)) % 20; }
 function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
   if (RACE.truckStyle === 'square') { const i = rtSkinOf(mine, k), K = RT_SKINS[i]; gl.uniform4f(U.uPaint, K.a[0] / 255, K.a[1] / 255, K.a[2] / 255, 1); gl.uniform4f(U.uPaintB, K.b[0] / 255, K.b[1] / 255, K.b[2] / 255, K.pat + (S.raceHigh ? 100 : 0)); gl.uniform4f(U.uPaintC, K.c[0] / 255, K.c[1] / 255, K.c[2] / 255, 1); if (U.uNum) gl.uniform1f(U.uNum, i + 1); return; }
   let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RT_BLUE;
@@ -171,6 +172,7 @@ const RT_MAPS = [
   { name: 'Romania', mode: 1, scen: { k: 'romania', dense: true, c: { t: [60, 42, 30], a: [20, 62, 44], b: [34, 88, 56] } }, pal: [.14,.28,.14, .18,.32,.16, .06,.16,.08, .42,.32,.24, .30,.22,.16, .20,.32,.42, .46,.46,.52, .20,.26,.36], zen: [.20,.24,.46], hor: [.80,.72,.78], fog: [.60,.60,.70] },
   { name: 'Hurricane', mode: 1, wat: [[.42,.56,.52],[.07,.16,.18]], scen: { k: 'storm', dense: true, c: { t: [70, 52, 36], a: [34, 62, 40], b: [54, 86, 52], d: [150, 156, 166] } }, pal: [.18,.30,.22, .22,.34,.26, .10,.20,.14, .24,.26,.30, .16,.18,.22, .36,.50,.48, .40,.44,.46, .30,.36,.38], zen: [.08,.11,.14], hor: [.50,.57,.55], fog: [.38,.44,.44] },
   { name: 'The Moon', mode: 1, night: true, dry: true, scen: { k: 'moon', dense: true, c: {} }, pal: [.66,.66,.68, .56,.56,.60, .34,.34,.38, .42,.42,.47, .30,.30,.34, .46,.46,.52, .50,.50,.55, .40,.40,.46], zen: [0,0,.01], hor: [.04,.04,.07], fog: [.05,.05,.08] },
-  { name: 'Spooky forest', mode: 1, night: true, wat: [[.22,.34,.16],[.03,.08,.05]], scen: { k: 'spooky', dense: true, c: { t: [24, 18, 28], a: [14, 28, 26], b: [24, 44, 36] } }, pal: [.10,.16,.14, .08,.13,.12, .05,.09,.08, .26,.20,.18, .17,.13,.12, .16,.26,.14, .22,.22,.28, .08,.08,.16], zen: [.02,.02,.09], hor: [.20,.17,.34], fog: [.12,.14,.22] }];
+  { name: 'Spooky forest', mode: 1, night: true, wat: [[.22,.34,.16],[.03,.08,.05]], scen: { k: 'spooky', dense: true, c: { t: [24, 18, 28], a: [14, 28, 26], b: [24, 44, 36] } }, pal: [.10,.16,.14, .08,.13,.12, .05,.09,.08, .26,.20,.18, .17,.13,.12, .16,.26,.14, .22,.22,.28, .08,.08,.16], zen: [.02,.02,.09], hor: [.20,.17,.34], fog: [.12,.14,.22] },
+  { name: 'London 1890s', mode: 1, night: true, wat: [[.22,.26,.22],[.04,.06,.05]], scen: { k: 'london', c: { f: [[120,56,44],[92,72,62],[150,118,88],[104,64,56],[132,96,70]], H0: 12, H1: 6, rows: 3 } }, pal: [.30,.28,.26, .26,.25,.24, .20,.22,.20, .40,.36,.32, .28,.25,.22, .16,.20,.18, .36,.34,.34, .20,.22,.26], zen: [.03,.04,.07], hor: [.34,.32,.24], fog: [.26,.26,.22] }];
 for (const K of RT_MAPS) if (K.pal) K.pal = new Float32Array(K.pal);
 function rtMap() { return RT_MAPS[clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1)]; }
