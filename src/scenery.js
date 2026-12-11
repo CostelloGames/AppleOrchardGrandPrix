@@ -7,6 +7,14 @@ const SCEN = { key: '', lists: {} };
 function scPoly(b, X, Y, Z, a, s, pts, col, off) { const ca = Math.cos(a) * s, sa = Math.sin(a) * s, ox = off ? -Math.sin(a) * off * s : 0, oz = off ? Math.cos(a) * off * s : 0, id = pts.map(q => mbVert(b, [X + ox + q[0] * ca, Y + q[1] * s, Z + oz + q[0] * sa], col, 10));
   for (let k = 1; k + 1 < id.length; k++) b.i.push(id[0], id[k], id[k + 1]); }
 const SC_KINDS = {
+  /* nightmare: twisted dead trees with glowing angry eyes, and now and then a tall pole with a huge bloodshot eye that watches the road */
+  dead(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, circ = (cx, cy, r, n) => { const o = []; for (let q = 0; q < n; q++) o.push([cx + Math.cos(q / n * 6.2832) * r, cy + Math.sin(q / n * 6.2832) * r]); return o; };
+    if (R() < .22) { for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, [[-.14, 0], [.14, 0], [.1, 5.6], [-.1, 5.6]], C.t); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, 1.7, 14), C.w, .03); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, .9, 12), C.r, .06); scPoly(b, X, Y, Z, a, s, circ(0, 6.6, .42, 10), [8, 4, 10], .09); for (let v = 0; v < 5; v++) { const an = v * 1.26 + R(); scPoly(b, X, Y, Z, a, s, [[Math.cos(an) * 1.6, 6.6 + Math.sin(an) * 1.6], [Math.cos(an + .05) * 1.6, 6.6 + Math.sin(an + .05) * 1.6], [Math.cos(an) * 1, 6.6 + Math.sin(an) * 1], [Math.cos(an - .05) * 1, 6.6 + Math.sin(an - .05) * 1]], C.r, .05); } } return; }
+    const h = 4.6 + R() * 2;
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, lean = (R() - .5) * 1.4; scPoly(b, X, Y, Z, a, s, [[-.4, 0], [.4, 0], [.2 + lean, h], [-.2 + lean, h + .2]], C.t);
+      for (let q = 0; q < 4; q++) { const sd = q % 2 ? -1 : 1, y0 = 1.4 + q * 1.0 + R() * .5, len = 1.2 + R() * 1.8, ty = y0 + .9 + R() * 1.8; scPoly(b, X, Y, Z, a, s, [[sd * .12 + lean * y0 / h, y0], [sd * .12 + lean * y0 / h, y0 + .45], [sd * (.12 + len) + lean * y0 / h, ty]], C.t); } }
+    for (const sd of [-1, 1]) scPoly(b, X, Y, Z, a0, s, [[sd * .32, 2.1], [sd * .08, 2.0], [sd * .1, 2.45], [sd * .34, 2.7]], C.e, .05), scPoly(b, X, Y, Z, a0, s, [[sd * .2, 2.15], [sd * .14, 2.15], [sd * .15, 2.4]], [20, 4, 8], .08);
+    scPoly(b, X, Y, Z, a0, s, [[-.3, 1.3], [-.15, 1.5], [0, 1.25], [.15, 1.5], [.3, 1.3], [.15, 1.1], [0, 1.3], [-.15, 1.1]], [200, 20, 30], .05); },
   /* a toxic drum: two crossed upright planes of a barrel, black bands, a glowing green rim and skull dot, and a green puddle at its foot */
   drum(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h = 1.1 * s, w = .42 * s;
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), Q = (u0, u1, y0, y1, col) => { const v = [[u0, y0], [u1, y0], [u1, y1], [u0, y1]].map(q => mbVert(b, [X + q[0] * ca, Y + q[1], Z + q[0] * sa], col, 10)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); };
