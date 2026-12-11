@@ -47,7 +47,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   const cs = add(m, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
   const row = (label, opts, key) => { const r = add(m, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'skin') setS('raceSkin', +o - 1); if (key === 'map') setS('raceMap', +o - 1); raceMenuDraw(); }; } };
-  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai'); row('Paint', ['1', '2', '3', '4', '5', '6', '7', '8'], 'skin'); add(m, 'div', RT_SKINS[+MENU.skin - 1].name, 'hint').style.opacity = '1';
+  row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai'); row('Paint', ['1', '2', '3', '4', '5', '6', '7', '8'], 'skin'); add(m, 'div', RT_SKINS[+MENU.skin - 1].name + ' - driver: ' + RT_SKINS[+MENU.skin - 1].who, 'hint').style.opacity = '1';
   row('Map look', RT_MAPS.map((_, i) => String(i + 1)), 'map'); add(m, 'div', RT_MAPS[+MENU.map - 1].name, 'hint').style.opacity = '1';
   add(m, 'button', 'Race', 'go').onclick = () => raceMenuGo();
   { const sb = add(m, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
@@ -100,4 +100,4 @@ ghostTick = function () {}; ghostDraw = function () {};
 /* tyre tracks can be switched off (Settings, Graphics): then none are laid down and the ones on the ground are cleared */
 { const a = addTrack; addTrack = function () { if (S.raceTracks === false) return; return a.apply(this, arguments); }; }
 /* the map skin's sky, haze and cartoon look, applied after the game has worked out the day's own sky */
-{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
+{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); sceneryCheck(); RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }

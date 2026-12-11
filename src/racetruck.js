@@ -71,14 +71,14 @@ function buildClassicWheel() { const b = MB(), RO = .476, HW = .158, RR = .3, n 
 /* one even coat of the truck's colour: no stripes, no rust. Your own truck is blue unless you pick another paint */
 /* the square truck's eight paint jobs: a = main colour, b = second, c = accent, pat = which pattern the shader paints (rtSkin in gl.js) */
 const RT_SKINS = [
-  { name: 'Two-tone red', a: [192, 40, 34], b: [234, 226, 204], c: [30, 30, 32], pat: 20 },
-  { name: 'Rally stripes', a: [34, 76, 162], b: [240, 240, 236], c: [30, 30, 32], pat: 21 },
-  { name: 'Sunset stripes', a: [238, 232, 216], b: [236, 130, 36], c: [200, 50, 34], pat: 22 },
-  { name: 'Chequers', a: [238, 198, 40], b: [240, 240, 236], c: [24, 24, 26], pat: 23 },
-  { name: 'Black and gold', a: [30, 30, 32], b: [226, 176, 58], c: [196, 44, 36], pat: 24 },
-  { name: 'Flames', a: [34, 28, 38], b: [232, 110, 28], c: [248, 208, 60], pat: 25 },
-  { name: 'Works team', a: [238, 238, 234], b: [28, 120, 70], c: [20, 60, 110], pat: 26 },
-  { name: 'Forest pinstripe', a: [36, 84, 58], b: [232, 224, 200], c: [26, 26, 28], pat: 27 }];
+  { name: 'Two-tone red', who: 'Racer', a: [192, 40, 34], b: [234, 226, 204], c: [30, 30, 32], pat: 20 },
+  { name: 'Rally stripes', who: 'Soldier', a: [34, 76, 162], b: [240, 240, 236], c: [30, 30, 32], pat: 21 },
+  { name: 'Sunset stripes', who: 'Mummy', a: [238, 232, 216], b: [236, 130, 36], c: [200, 50, 34], pat: 22 },
+  { name: 'Chequers', who: 'Chef', a: [238, 198, 40], b: [240, 240, 236], c: [24, 24, 26], pat: 23 },
+  { name: 'Black and gold', who: 'Dracula', a: [30, 30, 32], b: [226, 176, 58], c: [196, 44, 36], pat: 24 },
+  { name: 'Flames', who: 'Skull', a: [34, 28, 38], b: [232, 110, 28], c: [248, 208, 60], pat: 25 },
+  { name: 'Works team', who: 'Skeleton', a: [238, 238, 234], b: [28, 120, 70], c: [20, 60, 110], pat: 26 },
+  { name: 'Forest pinstripe', who: 'Werewolf', a: [36, 84, 58], b: [232, 224, 200], c: [26, 26, 28], pat: 27 }];
 /* which paint job a truck wears: yours is the one picked on the menu; the others take the rest in turn. The race number goes with the paint job */
 function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 7); return mine ? me : (me + 1 + ((k || 0) % 7)) % 8; }
 function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
@@ -132,11 +132,15 @@ function buildSquareWheel() { const b = MB(), RO = .476, HW = .158, n = 8, TYRE 
    Skins other than the first are cartoon-shaded: three flat steps of light, hard shadow edges, bolder outlines. They change the look only, not the grip. */
 const RT_MAPS = [
   { name: 'Orchard (original)', mode: 0 },
-  { name: 'Beach', mode: 1, pal: [.95, .87, .62, .90, .80, .54, .52, .76, .40, .80, .70, .48, .70, .60, .40, .22, .78, .82, .82, .80, .76, .93, .87, .68], zen: [.14, .50, .94], hor: [.68, .90, 1], fog: [.76, .92, .98] },
-  { name: 'Snow', mode: 1, pal: [.95, .97, 1, .86, .90, .97, .70, .79, .88, .72, .79, .88, .58, .66, .79, .60, .83, .94, .55, .58, .65, .91, .94, .98], zen: [.34, .55, .84], hor: [.87, .93, .98], fog: [.89, .94, .98] },
-  { name: 'Desert', mode: 1, pal: [.94, .62, .30, .86, .52, .24, .64, .52, .24, .99, .83, .56, .88, .70, .44, .56, .32, .18, .72, .34, .20, .93, .62, .36], zen: [.18, .48, .88], hor: [.99, .87, .62], fog: [.97, .85, .64] },
-  { name: 'Autumn', mode: 1, pal: [.88, .62, .18, .80, .40, .14, .56, .26, .12, .64, .47, .30, .50, .36, .24, .34, .24, .16, .52, .50, .47, .82, .54, .22], zen: [.28, .50, .82], hor: [.99, .85, .66], fog: [.95, .83, .68] },
-  { name: 'Red planet', mode: 1, pal: [.74, .34, .20, .63, .28, .16, .50, .22, .14, .88, .53, .32, .75, .42, .26, .40, .18, .12, .44, .20, .14, .72, .37, .22], zen: [.62, .42, .28], hor: [.92, .71, .48], fog: [.87, .65, .44] },
-  { name: 'Starlight run', mode: 2, night: true, pal: [.05, .05, .13, .08, .06, .18, .04, .04, .10, 1, 1, 1, 1, 1, 1, .10, .30, .62, .15, .12, .26, .05, .05, .13], zen: [.02, .02, .08], hor: [.11, .06, .24], fog: [.07, .05, .16] }];
+  { name: 'Beach', mode: 1, scen: { k: 'palm', c: { t: [128, 96, 56], a: [38, 160, 60], b: [74, 192, 72] } }, pal: [.99, .93, .76, .97, .89, .70, .66, .84, .50, .90, .80, .58, .82, .70, .48, .08, .84, .86, .90, .87, .80, .80, .95, .92], zen: [.10, .52, .96], hor: [.66, .92, 1], fog: [.80, .96, .99] },
+  { name: 'Snow', mode: 1, scen: { k: 'pine', c: { t: [90, 64, 44], a: [34, 104, 70], b: [250, 252, 255] } },  pal: [.95, .97, 1, .86, .90, .97, .70, .79, .88, .72, .79, .88, .58, .66, .79, .60, .83, .94, .55, .58, .65, .91, .94, .98], zen: [.34, .55, .84], hor: [.87, .93, .98], fog: [.89, .94, .98] },
+  { name: 'Desert', mode: 1, scen: { k: 'cactus', c: { a: [60, 140, 70], b: [84, 164, 84] } },  pal: [.94, .62, .30, .86, .52, .24, .64, .52, .24, .99, .83, .56, .88, .70, .44, .56, .32, .18, .72, .34, .20, .93, .62, .36], zen: [.18, .48, .88], hor: [.99, .87, .62], fog: [.97, .85, .64] },
+  { name: 'Autumn', mode: 1, scen: { k: 'round', c: { t: [96, 64, 40], a: [226, 120, 30], b: [200, 60, 30], c: [238, 176, 40] } },  pal: [.88, .62, .18, .80, .40, .14, .56, .26, .12, .64, .47, .30, .50, .36, .24, .34, .24, .16, .52, .50, .47, .82, .54, .22], zen: [.28, .50, .82], hor: [.99, .85, .66], fog: [.95, .83, .68] },
+  { name: 'Red planet', mode: 1, scen: { k: 'spire', c: { a: [150, 60, 36], b: [180, 86, 48] } },  pal: [.74, .34, .20, .63, .28, .16, .50, .22, .14, .88, .53, .32, .75, .42, .26, .40, .18, .12, .44, .20, .14, .72, .37, .22], zen: [.62, .42, .28], hor: [.92, .71, .48], fog: [.87, .65, .44] },
+  { name: 'Starlight run', mode: 2, night: true, scen: { k: 'crystal', c: { a: [90, 230, 255], b: [255, 110, 210], c: [170, 120, 255] } },  pal: [.05, .05, .13, .08, .06, .18, .04, .04, .10, 1, 1, 1, 1, 1, 1, .10, .30, .62, .15, .12, .26, .05, .05, .13], zen: [.02, .02, .08], hor: [.11, .06, .24], fog: [.07, .05, .16] },
+  { name: 'Candy land', mode: 1, scen: { k: 'candy', c: { t: [250, 240, 220], a: [255, 90, 150], b: [255, 255, 255] } }, pal: [.99, .76, .88, .97, .68, .82, .62, .95, .78, 1, .94, .78, .92, .80, .60, .56, .32, .20, .80, .70, .98, .88, .74, .96], zen: [.52, .68, 1], hor: [1, .84, .94], fog: [1, .88, .95] },
+  { name: 'Volcano', mode: 1, scen: { k: 'spire', c: { a: [44, 36, 38], b: [96, 42, 30] } }, pal: [.20, .17, .17, .28, .20, .18, .36, .13, .08, .46, .41, .38, .30, .25, .24, 1, .45, .04, .13, .12, .13, .34, .14, .10], zen: [.20, .07, .10], hor: [.95, .42, .14], fog: [.56, .22, .12] },
+  { name: 'Glacier', mode: 1, scen: { k: 'crystal', c: { a: [170, 225, 255], b: [120, 190, 250], c: [220, 245, 255] } }, pal: [.72, .93, 1, .62, .87, .98, .80, .95, 1, .30, .55, .84, .24, .46, .76, .08, .42, .86, .56, .70, .90, .62, .82, .96], zen: [.10, .30, .72], hor: [.62, .90, 1], fog: [.72, .92, 1] },
+  { name: 'Jungle', mode: 1, scen: { k: 'palm', c: { t: [96, 70, 44], a: [18, 110, 40], b: [40, 140, 50] } }, pal: [.20, .66, .20, .14, .54, .22, .05, .34, .12, .80, .56, .28, .62, .40, .20, .20, .58, .48, .46, .50, .40, .10, .42, .26], zen: [.18, .58, .88], hor: [.78, .95, .84], fog: [.64, .88, .74] }];
 for (const K of RT_MAPS) if (K.pal) K.pal = new Float32Array(K.pal);
 function rtMap() { return RT_MAPS[clamp(Math.round(+(S.raceMap ?? 0)), 0, RT_MAPS.length - 1)]; }
