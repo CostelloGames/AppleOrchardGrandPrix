@@ -240,6 +240,7 @@ const OBJ_FS = `
   vec3 rtPlate(vec3 col, vec2 q){ if (uNum < .5 || q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return col; vec2 e = min(q, 1. - q); if (e.x + e.y < .1) return col; col = vec3(.93,.92,.88); if (rtDigit((q - vec2(.3,.14)) / vec2(.4,.72), int(uNum + .5) % 10) > .5) col = vec3(.07,.07,.08); return col; }
   /* A = main colour, B = second colour, C = accent. P is the spot on the truck: x forward, y up, z across */
   vec3 rtSkin(vec3 P, float pat, vec3 A, vec3 B, vec3 C){ float y = P.y - .12, az = abs(P.z); bool side = az > .915, lid = !side && y > 1.28 && P.x < -.52, hood = !side && y > 1.2 && P.x > .92, roof = y > 1.8;
+    if (uPaint.w > 1.5) { vec3 Nn = cross(dFdx(P), dFdy(P)); Nn /= max(length(Nn), 1e-9); side = abs(Nn.z) > .5 && az > .7 && y < 1.27; lid = false; hood = !side && P.x > .98 && y > .95 && abs(Nn.y) > .45; roof = y > 1.8 && abs(Nn.y) > .5; }   /* the rally truck's sides curve, so they are told by which way they face */
     vec3 pc = A; if (lid) pc = vec3(.15,.15,.17);
     if (pat == 20.) { if ((side && y > .8 && y < 1.02) || roof) pc = B; }                                                              /* two-tone: a band down the side and the roof */
     else if (pat == 21.) { if (lid) pc = A; if (!side && az > .12 && az < .36 && y > 1.0) pc = B; }                                    /* twin stripes nose to tail */
@@ -262,7 +263,8 @@ const OBJ_FS = `
     else if (pat == 37.) { float sp = fract(sin(dot(floor(P.xz * 14. + y * 11.), vec2(12.9,78.2))) * 4375.5); if (hood || roof) pc = mix(B, B * .72, step(.55, sp)); else if (side && y < .5) pc = B * (.8 + .2 * sp); else if (side && y > 1.0 && y < 1.06) pc = C; else if (lid) pc = C; }   /* a lunar rover: crinkled gold foil on the bonnet and roof and along the sills */
     else if (pat == 27.) { if (side && y < .74) pc = C; else if (side && y > 1.12 && y < 1.14) pc = B; }                              /* dark sills and a pinstripe */
     if (side && y > .72 && y < 1.2) pc = rtPlate(pc, vec2((P.x - .2) * (P.z > 0. ? 1. : -1.) / .5 + .5, (y - .74) / .46));          /* the number on each door */
-    if (lid) pc = rtPlate(pc, vec2(P.z / .62 + .5, (P.x + 2.05) / .95));                                                              /* and on the lid, read from behind */
+    if (lid) pc = rtPlate(pc, vec2(P.z / .62 + .5, (P.x + 2.05) / .95));
+    if (uPaint.w > 1.5 && roof) pc = rtPlate(pc, vec2(P.z / .62 + .5, (P.x + .46) / .66));   /* the rally truck carries it on the roof */                                                              /* and on the lid, read from behind */
     return pc; }
   /* ---- the racing trucks' extra art: panel shading and glints on the paint, detailed lamps, bright chrome, a grille, and a pixel driver behind the glass ---- */
   bool dR(vec2 g, float a, float b, float c, float d){ return g.x >= a && g.x < c && g.y >= b && g.y < d; }
@@ -352,6 +354,7 @@ const OBJ_FS = `
   float rtStar(vec2 s, float k){ return (abs(s.x) < k && abs(s.y) < k && abs(s.x) * abs(s.y) < k * k * .045) ? 1. : 0.; }
   /* shade and shine on the paint: darker toward the sills, lighter on top, door seams and handles, a bright line along the belt, glints */
   vec3 rtFx(vec3 pc, vec3 P){ float y = P.y - .12, az = abs(P.z); bool side = az > .9;
+    if (uPaint.w > 1.5) { vec3 Nn = cross(dFdx(P), dFdy(P)); Nn /= max(length(Nn), 1e-9); side = abs(Nn.z) > .5 && az > .7 && y < 1.27; if (!side && abs(Nn.y) < .5) return pc; }
     if (side) { pc *= mix(.74, 1.04, smoothstep(.5, 1.12, y));
       if (y > .56 && y < 1.24) { if (abs(P.x + .47) < .012 || abs(P.x - .47) < .012) pc *= .5; if (P.x > -.34 && P.x < -.2 && y > 1.0 && y < 1.045) pc = vec3(.85,.87,.92); }
       if (y > 1.13 && y < 1.17) pc = mix(pc, vec3(1.), .3); if (y > .56 && y < .6) pc *= .7;
@@ -366,6 +369,7 @@ const OBJ_FS = `
     if (m == 92.) { vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1) : rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 3. && hi) { if (((int(gl_FragCoord.x) + int(gl_FragCoord.y)) & 1) == 0) discard; float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
     if (m == 3.) return rtGlass(P, ch);
+    if (uPaint.w > 1.5) { if (m == 10. && P.x > 2.6 && abs(P.z) < .46 && P.y > .88 && P.y < 1.16) c = mix(c, vec3(.5,.52,.56), step(.55, fract(P.y * 24.)) * step(.2, fract(P.z * 9.))); return c; }
     if (m == 4. && P.x > 2.4) { vec2 q = vec2((abs(P.z) - .72) / .1, (P.y - (P.y > 1.16 ? 1.23 : 1.09)) / .055); float e = max(abs(q.x), abs(q.y)); c = vec3(1.,.96,.8);
       if (e > .78) c = vec3(.5,.52,.56); else if (e > .6) c = vec3(.95,.8,.48); else if (q.x > -.45 && q.x < -.05 && q.y > .05 && q.y < .55) c = vec3(1.); else if (q.x > .1 && q.x < .3 && q.y > -.5 && q.y < -.3) c = vec3(1.,1.,.92); }
     else if (m == 5. && P.x < -2.5) { vec2 q = vec2((abs(P.z) - .83) / .07, (P.y - 1.14) / .16); float e = max(abs(q.x), abs(q.y)); c = q.y < -.35 ? vec3(.93,.93,.88) : q.y < .3 ? vec3(.98,.55,.1) : vec3(.88,.1,.08);

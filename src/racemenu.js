@@ -54,7 +54,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   add(P, 'h2', 'Level');
   const cs = add(P, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
-  const row = (label, opts, key) => { const r = add(P, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'qual') setS('raceHigh', o === 'High'); raceMenuDraw(); }; } };
+  const row = (label, opts, key) => { const r = add(P, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'qual') setS('raceHigh', o === 'High'); if (key === 'body') setS('raceBody', o === 'Rally' ? 'rally' : 'block'); raceMenuDraw(); }; } };
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
   /* the map looks: a strip of its ground, road, water and sky colours on each */
   add(P, 'h2', 'Map look'); { const g = add(P, 'div', '', 'grid');
@@ -63,6 +63,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   /* the trucks: the paint colours, and who is driving */
   add(P, 'h2', 'Truck'); { const g = add(P, 'div', '', 'grid');
     RT_SKINS.forEach((K, i) => { const b = add(g, 'button', '', MENU.skin === String(i + 1) ? 'on' : ''), sw = add(b, 'div', '', 'sw'); for (const c of [K.a, K.b, K.c]) add(sw, 'i').style.background = rgb(c); add(b, 'span', (i + 1) + ' ' + K.who); b.onclick = () => { MENU.skin = String(i + 1); setS('raceSkin', i); raceMenuDraw(); }; }); }
+  MENU.body = S.raceBody === 'rally' ? 'Rally' : 'Block'; row('Body', ['Block', 'Rally'], 'body'); add(P, 'div', MENU.body === 'Rally' ? 'Rally: the detailed rally truck, about 3,000 triangles. Same wheels, same hit box.' : 'Block: the light block truck, fastest', 'hint');
   row('Quality', ['Baseline', 'High'], 'qual'); add(P, 'div', MENU.qual === 'High' ? 'High: see-through windows, a cab, and a driver you can see' : 'Baseline: fastest, the driver is painted on the glass', 'hint');
   add(P, 'button', 'Race', 'go').onclick = () => raceMenuGo();
   { const sb = add(P, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
@@ -123,4 +124,4 @@ ghostTick = function () {}; ghostDraw = function () {};
 { const u = updateSky; updateSky = function () { u(); const K = rtMap(); raceQuality(); if (MENU.open) menuCam(); else if (CAM.force && CAM.force.menu) CAM.force = null; sceneryCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
 
 /* the truck's body mesh: the baseline one, or the high-quality one with a cab and a flat-cut driver in it */
-function raceQuality() { const T = MESH.truck; if (!T || !T.bodyHi) return; if (!T.bodyLo) T.bodyLo = T.body; const want = S.raceHigh ? T.bodyHi : T.bodyLo; if (T.body !== want && T.body) T.body = want; }
+function raceQuality() { const T = MESH.truck; if (!T || !T.sq) return; const K = S.raceBody === 'rally' && T.rl ? T.rl : T.sq, want = S.raceHigh ? K.hi : K.lo; if (T.body !== want) T.body = want; if (T.wheel !== K.wheel) T.wheel = K.wheel; const f = K.far || null; if ((T.far && T.far.body) !== f) T.far = f ? { body: f } : null; }
