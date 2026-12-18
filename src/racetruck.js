@@ -132,9 +132,9 @@ function buildSquareTruck(hi) { const b = MB(), PAINT = [214, 204, 182], DARK = 
      (one seen from the side, one from the front or back), drawn from the same pixel art as the baseline's painted-on driver (rtDrv in gl.js) */
   if (hi) { const SEAT = [58, 42, 36], DASH = [40, 40, 46];
     for (const z of [-.36, .36]) { bx([-.18, 1.2, z], [.27, .07, .27], SEAT, 10); bx([-.42, 1.5, z], [.06, .3, .27], SEAT, 10); }
-    bx([.74, 1.36, 0], [.18, .1, .84], DASH, 10); bx([.44, 1.4, -.36], [.025, .12, .12], [22, 22, 24], 10); bx([.1, 1.1, 0], [.55, .02, .84], [34, 30, 28], 10);
-    rtQuad(b, [[-.37, 1.31, -.36], [.38, 1.31, -.36], [.38, 1.79, -.36], [-.37, 1.79, -.36]], [0, 0, 1], [255, 255, 255], 91);
-    rtQuad(b, [[-.1, 1.34, -.62], [-.1, 1.34, -.18], [-.1, 1.82, -.18], [-.1, 1.82, -.62]], [1, 0, 0], [255, 255, 255], 92); }
+    bx([.74, 1.36, 0], [.18, .1, .84], DASH, 10); bx([.62, 1.4, -.36], [.06, .03, .03], [22, 22, 24], 10); bx([.1, 1.1, 0], [.55, .02, .84], [34, 30, 28], 10);
+    if (S.raceDrivers === false) rtQuad(b, [[-.37, 1.31, -.36], [.38, 1.31, -.36], [.38, 1.79, -.36], [-.37, 1.79, -.36]], [0, 0, 1], [255, 255, 255], 91);
+    if (S.raceDrivers === false) rtQuad(b, [[-.1, 1.34, -.62], [-.1, 1.34, -.18], [-.1, 1.82, -.18], [-.1, 1.82, -.62]], [1, 0, 0], [255, 255, 255], 92); }
   for (let i = 1; i < b.p.length; i += 3) b.p[i] += RT_LIFT;   /* the whole body sits a little high on its wheels, 4x4 style, and is narrower than the tyres' outer edges: the wheels show from behind */
   const m = mbFinish(b); m.tris = b.i.length / 3; return m; }
 /* its wheel: eight flat sides, a steel rim and a chrome centre */

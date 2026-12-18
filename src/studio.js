@@ -1,0 +1,375 @@
+/* ===== the replay studio: cameras, a live broadcast desk and a cut-by-cut editor, built on a recorded race =====
+   A camera is a setup, never an animation: where it stands or what it is fixed to, what it follows, how steady it is, its lens. Everything it does
+   at any moment is worked out from that setup and the recording, so a camera made halfway through works from the first second, and moving it
+   moves it for the whole race. Anything that needs time to settle (lag, gimbal smoothing, focus pulls, ground clearance recovery, shake) is
+   worked out again from the recording over the few seconds before the moment shown, so it comes out the same playing, reversed, or scrubbed. */
+const KEYS36 = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP',
+  'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM'], KEYLAB = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM';
+const STUDIO = { cams: [], cuts: [], presets: [], nextId: 1, bank: 0, active: 0, sub: -1, mode: 'live', recBc: false, recBuf: null, selCut: -1, selCar: 0, edit: -1, keys: new Set(), view: null, prevView: null,
+  showUI: true, fine: false, moveSpd: 8, rotSpd: 60, dofQ: 24, standings: true, waitKey: null, auto: new Map(), ui: null, recId: null, dirty: 0, pad: {} };
+const CAM_TYPES = [['tripod', 'Tripod'], ['tracking', 'Tracking'], ['rigid', 'Rigid mount'], ['gimbal', 'Gimbal mount'], ['chase', 'Floating chase'], ['orbit', 'Orbit'], ['cluster', 'Cluster cam']];
+const TRACK_MODES = [['manual', 'Manual aim'], ['lead', 'Follow lead car'], ['last', 'Follow last car'], ['car', 'Follow this car'], ['nearest', 'Follow nearest car']];
+const STAB_MODES = [['rigid', 'Fully rigid'], ['horizon', 'Horizon lock'], ['partial', 'Partial'], ['gimbal', 'Smooth gimbal']];
+
+/* ---------- small maths ---------- */
+const lerpV = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+const dirFrom = (y, p) => [Math.cos(p) * Math.cos(y), Math.sin(p), Math.cos(p) * Math.sin(y)];
+const yawOfQ = q => { const f = Q.rot(q, [1, 0, 0]); return Math.atan2(f[2], f[0]); };
+const yawQ = h => Q.axis([0, 1, 0], -h);
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+function upFor(f, roll) { let r = V.cross(f, [0, 1, 0]); if (V.len(r) < 1e-4) r = [0, 0, 1]; r = V.norm(r); const u = V.cross(r, f); return roll ? V.add(V.mul(u, Math.cos(roll)), V.mul(r, -Math.sin(roll))) : u; }
+function rotAbout(v, ax, a) { const c = Math.cos(a), s = Math.sin(a), d = V.dot(ax, v); return V.add(V.add(V.mul(v, c), V.mul(V.cross(ax, v), s)), V.mul(ax, d * (1 - c))); }
+const noiseS = (t, s) => Math.sin(t * 13.1 + s) * .5 + Math.sin(t * 23.7 + s * 2.1) * .3 + Math.sin(t * 41.3 + s * 3.7) * .2;
+const hash1 = x => { const s = Math.sin(x * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+/* the ground (and the bridge deck) under a point */
+function studioGround(x, z, y) { let g = groundH(x, z); if (typeof rallyDeckAt === 'function') { const d = rallyDeckAt(x, z, y); if (d !== null && d > g) g = d; } return g; }
+
+/* ---------- the recorded trucks ---------- */
+/* a truck's place, turn and speed at t (light: no wheels), remembered for the frame */
+const POSE = { key: '', m: new Map() };
+function carPose(k, t) { const rec = REPLAY.rec; k = clamp(k | 0, 0, rec.n - 1); const key = rec.id + k + ':' + t; const h = POSE.m.get(key); if (h) return h; if (POSE.m.size > 4000) POSE.m.clear();
+  const r = recAt(rec, t), [i, j, u] = r, A = rec.frames[i], B = rec.frames[j], o0 = 1 + k * RF, L = n => A[o0 + n] + (B[o0 + n] - A[o0 + n]) * u, q = nlerpQ([A[o0 + 3], A[o0 + 4], A[o0 + 5], A[o0 + 6]], [B[o0 + 3], B[o0 + 4], B[o0 + 5], B[o0 + 6]], u), p = [L(0), L(1), L(2)];
+  const o = V.sub(p, Q.rot(q, rec.head.com || truckCom())), out = { o, q, p, v: [L(7), L(8), L(9)], c: V.add(o, Q.rot(q, [0, 1.05, 0])) }; POSE.m.set(key, out); return out; }
+function carAccel(k, t, h) { const a = carPose(k, t + h).v, b = carPose(k, t - h).v; return V.mul(V.sub(a, b), 1 / (2 * h)); }
+function carName(k) { const c = REPLAY.rec && REPLAY.rec.cars[k]; return c ? (c.name + (c.who ? ' · ' + c.who : '')) : 'Truck ' + (k + 1); }
+function nearestCar(pos, t) { const rec = REPLAY.rec; let best = 0, bd = 1e9; for (let k = 0; k < rec.n; k++) { if (rec.cars[k].me && rec.race && rec.race.spectate) continue; const d = V.len(V.sub(carPose(k, t).c, pos)); if (d < bd) { bd = d; best = k; } } return best; }
+function trackCar(tr, pos, t) { const rec = REPLAY.rec; if (!tr || tr.mode === 'manual') return -1; if (tr.mode === 'car') return clamp(tr.car | 0, 0, rec.n - 1);
+  if (tr.mode === 'nearest') return nearestCar(pos, t); const s = recStandings(rec, t); if (!s.length) return 0; return tr.mode === 'lead' ? s[0] : s[s.length - 1]; }
+
+/* a value that eases toward a moving goal with time constant tau, worked out afresh from the recording over the seconds before t (so it can be scrubbed) */
+function easeSim(t, tau, goal, ang) { if (!(tau > .01)) return goal(t); const h = 1 / 30, t0 = Math.max(0, t - tau * 5); let s = goal(t0), last = t0;
+  const step = (tt) => { const x = goal(tt), a = 1 - Math.exp(-(tt - last) / tau); last = tt;
+    if (ang) s += wrapA(x - s) * a; else if (Array.isArray(s)) s = s.map((v, i) => v + (x[i] - v) * a); else s += (x - s) * a; };
+  for (let tt = t0 + h; tt < t; tt += h) step(tt); step(t); return s; }
+
+/* ---------- a camera: its setup ---------- */
+function camDefaults(type) { return { id: STUDIO.nextId++, name: '', slot: -1, locked: false, type, car: 0, pos: [0, 2, 0], yaw: 0, pitch: 0, roll: 0,
+  stab: { mode: type === 'gimbal' ? 'gimbal' : type === 'rigid' ? 'rigid' : 'horizon', amt: .7, resp: .35 },
+  track: { mode: type === 'tracking' ? 'nearest' : 'manual', car: 0, offYaw: 0, offPitch: 0 },
+  chase: { dist: 8, height: 2.6, side: 0, lagPos: .35, lagRot: .5, smooth: .15 }, orbit: { r: 9, h: 2.2, speed: 25, dir: 1, phase: 0 },
+  lens: { fov: type === 'cluster' ? 8 : 50, focusMode: 'tracked', focusDist: 20, dof: type === 'cluster', dofAmt: 1.2, focusSpeed: .4 },
+  fx: { shake: type === 'rigid', shakeAmt: 1, shakeSens: 1, blur: type === 'rigid' || type === 'chase', blurAmt: 1, shutter: 180 },
+  ground: { clear: .35, recover: 1 }, subs: [], sel: 'auto', subIdx: 0, adjustSub: false }; }
+function camFree() { const used = new Set(STUDIO.cams.map(c => c.slot)); let s = 0; while (used.has(s)) s++; return s; }
+function camAdd(c, name) { c.slot = camFree(); c.name = name || (CAM_TYPES.find(x => x[0] === c.type) || [0, 'Camera'])[1] + ' ' + (c.slot + 1); STUDIO.cams.push(c); studioDirty(); return c; }
+function camById(id) { return STUDIO.cams.find(c => c.id === id) || null; }
+function camKey(c) { return c.slot < 0 ? '' : (Math.floor(c.slot / 36) > 0 ? 'B' + (Math.floor(c.slot / 36) + 1) + '·' : '') + KEYLAB[c.slot % 36]; }
+function camIsCar(c) { return c.type === 'rigid' || c.type === 'gimbal'; }
+
+/* ---------- a camera: what it sees at time t ---------- */
+function camEval(cam, t, o) { o = o || {}; const base = o.base || null, st = cam.stab || { mode: 'rigid' }, sL = st.mode === 'rigid' ? 0 : st.mode === 'partial' ? clamp(+st.amt, 0, 1) : 1;
+  let pos, f, up = [0, 1, 0], subject = -1, mount = -1, aimed = false;
+  if (cam.type === 'tripod' || cam.type === 'tracking' || cam.type === 'sub') { pos = base ? V.add(base, cam.pos) : cam.pos.slice(); f = dirFrom(cam.yaw, cam.pitch); }
+  else if (camIsCar(cam)) { const c = carPose(cam.car, t); mount = subject = cam.car; let h = yawOfQ(c.q);
+    if (st.mode === 'gimbal' && st.resp > .01 && !o.fast) h = easeSim(t, st.resp, tt => yawOfQ(carPose(cam.car, tt).q), true);
+    const hq = yawQ(h), pr = Q.rot(c.q, cam.pos), pl = Q.rot(hq, cam.pos); pos = V.add(c.o, lerpV(pr, pl, sL));
+    const fl = dirFrom(cam.yaw, cam.pitch), ul = upFor(fl, cam.roll), fL = Q.rot(hq, fl); f = V.norm(lerpV(Q.rot(c.q, fl), fL, sL)); up = V.norm(lerpV(Q.rot(c.q, ul), upFor(fL, 0), sL)); }
+  else if (cam.type === 'chase') { const C = cam.chase; mount = subject = cam.car; const T0 = o.fast ? 0 : Math.max(C.lagPos, C.lagRot, C.smooth) * 5, h0 = 1 / 30, t0 = Math.max(0, t - T0);
+    const want = (cp, hh) => V.add(cp.o, Q.rot(yawQ(hh), [-C.dist, C.height, C.side])), look = (cp, hh) => V.add(cp.o, Q.rot(yawQ(hh), [1.2, 1.1, 0]));
+    let c = carPose(cam.car, t0), hs = yawOfQ(c.q), ps = want(c, hs), ls = look(c, hs), last = t0;
+    const step = tt => { c = carPose(cam.car, tt); const dt = tt - last; last = tt; hs += wrapA(yawOfQ(c.q) - hs) * (C.lagRot > .01 ? 1 - Math.exp(-dt / C.lagRot) : 1);
+      ps = lerpV(ps, want(c, hs), C.lagPos > .01 ? 1 - Math.exp(-dt / C.lagPos) : 1); ls = lerpV(ls, look(c, hs), C.smooth > .01 ? 1 - Math.exp(-dt / C.smooth) : 1); };
+    for (let tt = t0 + h0; tt < t; tt += h0) step(tt); step(t); pos = ps; f = V.norm(V.sub(ls, ps)); aimed = true; }
+  else if (cam.type === 'orbit') { const O = cam.orbit, c = carPose(cam.car, t), a = (O.phase + O.dir * O.speed * t) * Math.PI / 180; mount = subject = cam.car;
+    pos = V.add(c.o, [Math.cos(a) * O.r, O.h, Math.sin(a) * O.r]); f = V.norm(V.sub(c.c, pos)); aimed = true; }
+  else { pos = (cam.pos || [0, 2, 0]).slice(); f = dirFrom(cam.yaw || 0, cam.pitch || 0); }
+  /* shake: bumps, knocks and suspension for a mounted camera; the ground rumble of passing trucks for one on a stand */
+  const fx = cam.fx || {}; let shk = 0;
+  if (fx.shake && !o.noShake) { let e = 0;
+    if (mount >= 0) { const a1 = carAccel(mount, t, 1 / 60), a2 = carAccel(mount, t, .2); e = V.len(V.sub(a1, a2)) + recCar(REPLAY.rec, mount, t).imp * 3; }
+    else { const rec = REPLAY.rec; for (let k = 0; k < rec.n; k++) { const cp = carPose(k, t), d = V.len(V.sub(cp.c, pos)); e += Math.max(0, 1 - d / 30) * V.len(cp.v) * .7; } }
+    shk = (+fx.shakeAmt || 0) * clamp(e * (+fx.shakeSens || 1) / 22, 0, 3) * (1 - .75 * (camIsCar(cam) ? sL : 0));
+    if (shk > .001) { const r = V.norm(V.cross(f, up)); f = V.norm(V.add(f, V.add(V.mul(r, shk * .022 * noiseS(t, 1.3)), V.mul(up, shk * .022 * noiseS(t, 2.9))))); up = V.norm(V.add(up, V.mul(r, shk * .009 * noiseS(t, 4.1))));
+      pos = V.add(pos, [shk * .03 * noiseS(t, 5.3), shk * .03 * noiseS(t, 6.7), shk * .03 * noiseS(t, 7.1)]); } }
+  /* never in the ground: rise at once to clear it, sink back smoothly when the ground falls away (the moments before t are looked at again, so it scrubs) */
+  const G = cam.ground || { clear: .35, recover: 1 }, clr = Math.max(.05, +G.clear || .35);
+  if (!o.noGround) { const need = (p) => Math.max(0, studioGround(p[0], p[2], p[1]) + clr - p[1]); let r = need(pos);
+    const moving = mount >= 0 || cam.type === 'chase' || cam.type === 'orbit', rc = Math.max(.05, +G.recover || 1);
+    if (moving) for (let k = 1; k <= 12; k++) { const tt = t - k * rc / 12; if (tt < 0) break; const q = camEval(cam, tt, { base, noGround: true, noShake: true, noTrack: true, noFocus: true, fast: true }).pos, w = 1 - k / 12; r = Math.max(r, need(q) * w * w); }
+    if (r > 0) { const at0 = V.add(pos, V.mul(f, 12)); pos = [pos[0], pos[1] + r, pos[2]]; if (!aimed) f = V.norm(V.sub(at0, pos)); } }
+  /* following a truck: only the aim turns, never the place; a change of target is a quick pan, not a jump */
+  const tr = cam.track; if (!o.noTrack && tr && tr.mode !== 'manual') { const tk = trackCar(tr, pos, t);
+    if (tk >= 0) { let P = carPose(tk, t).c; subject = tk;
+      if (tr.mode !== 'car') { let k = 1; for (; k <= 16; k++) if (trackCar(tr, pos, t - k * .05) !== tk) break; if (k <= 16) { const old = trackCar(tr, pos, t - k * .05), w = smooth(clamp(((k - .5) * .05) / .8, 0, 1)); P = lerpV(carPose(old, t).c, P, w); } }
+      f = V.norm(V.sub(P, pos)); if (!camIsCar(cam) || sL > .5) up = [0, 1, 0]; aimed = true; } }
+  if (aimed && tr && (tr.offYaw || tr.offPitch)) { f = V.norm(rotAbout(f, up, -(tr.offYaw || 0))); const r = V.norm(V.cross(f, up)); f = V.norm(rotAbout(f, r, tr.offPitch || 0)); }
+  up = V.norm(V.sub(up, V.mul(f, V.dot(up, f))));
+  /* the lens: focus on the truck it follows, on the nearest truck, or at a set distance, pulling over focusSpeed seconds */
+  const L = cam.lens || { fov: 50 }; let focus = +L.focusDist || 20;
+  if (!o.noFocus && L.dof) { const raw = tt => { if (L.focusMode === 'manual') return +L.focusDist || 20; const k = L.focusMode === 'nearest' ? nearestCar(pos, tt) : (subject >= 0 ? subject : nearestCar(pos, tt)); return Math.max(1, V.len(V.sub(carPose(k, tt).c, pos))); };
+    focus = easeSim(t, +L.focusSpeed || 0, raw); }
+  return { pos, f, up, fov: clamp(+L.fov || 50, 1, 120), focus, dof: !!L.dof, dofAmt: +L.dofAmt || 0, blur: !!fx.blur, blurAmt: +fx.blurAmt || 0, shutter: +fx.shutter || 180, subject, mount, cam }; }
+
+/* ---------- the cluster: several cameras on one stand ---------- */
+function clusterSubCam(cl, i) { const s = cl.subs[i]; return s ? Object.assign({ type: 'sub', ground: cl.ground, stab: { mode: 'horizon' } }, s) : null; }
+function clusterScore(cl, i, t, pos) { const s = cl.subs[i], tk = trackCar(s.track, pos, t), rec = REPLAY.rec; if (tk < 0) return .05;
+  const cp = carPose(tk, t), d = V.len(V.sub(cp.c, pos)), fovH = (s.lens.fov || 10) * Math.PI / 180 * 1.6, size = 5.4 / Math.max(.5, 2 * d * Math.tan(fovH / 2));
+  let sc = Math.exp(-Math.pow(Math.log(size / .35), 2) / .9);
+  for (let k = 1; k < 10; k++) { const p = lerpV(pos, cp.c, k / 10); if (groundH(p[0], p[2]) > p[1] + .25) { sc *= .04; break; } }   /* hidden by a hill */
+  for (let j = 0; j < rec.n; j++) { if (j === tk) continue; const q = carPose(j, t).c, toT = V.sub(cp.c, pos), toJ = V.sub(q, pos), dj = V.len(toJ); if (dj < d - 3 && V.dot(V.norm(toT), V.norm(toJ)) > Math.cos(Math.atan2(1.4, dj))) sc *= .45; }   /* another truck in front of it */
+  if (V.dot(cp.v, V.norm(V.sub(pos, cp.c))) > 2) sc *= 1.2;   /* coming toward the camera */
+  const c2 = carPose(tk, t + .2).c, a1 = V.norm(V.sub(cp.c, pos)), a2 = V.norm(V.sub(c2, pos)), ang = Math.acos(clamp(V.dot(a1, a2), -1, 1)) / .2 * 180 / Math.PI; if (ang > 35) sc *= .55;   /* whipping across the frame */
+  if (s.lens.dof && s.lens.focusMode === 'manual' && Math.abs(d - s.lens.focusDist) / Math.max(1, s.lens.focusDist) > .35) sc *= .5;   /* out of its set focus */
+  return sc; }
+/* the auto-director's picks for the whole race, worked out once per setup: hold each shot at least two and a half seconds, change only for a clearly better one */
+function clusterAuto(cl) { const key = JSON.stringify([cl.pos, cl.subs]) + REPLAY.rec.id, have = STUDIO.auto.get(cl.id); if (have && have.key === key) return have.cuts;
+  const D = recDur(REPLAY.rec), cuts = []; let cur = -1, since = -99, curS = 0;
+  for (let t = 0; t <= D + 1e-6; t += .1) { const sc = cl.subs.map((s, i) => clusterScore(cl, i, t, V.add(cl.pos, s.pos))); let b = 0; sc.forEach((v, i) => { if (v > sc[b]) b = i; }); if (cur >= 0) curS = sc[cur];
+    if (cur < 0 || (b !== cur && ((t - since >= 2.5 && sc[b] > curS * 1.3) || (curS < .08 && t - since >= .6)))) { cur = b; since = t; cuts.push([t, b]); } }
+  STUDIO.auto.set(cl.id, { key, cuts }); return cuts; }
+function clusterPick(cl, t) { if (!cl.subs.length) return -1; if (cl.sel === 'manual') return clamp(cl.subIdx | 0, 0, cl.subs.length - 1); const c = clusterAuto(cl); let k = 0; for (const [ct, i] of c) { if (ct <= t) k = i; else break; } return k; }
+function clusterMake(n) { const c = camAdd(camDefaults('cluster'), 'Cluster ' + n); const v = STUDIO.view || viewNow(REPLAY.t); c.pos = v.pos.slice(); c.yaw = Math.atan2(v.f[2], v.f[0]);
+  const r = [-Math.sin(c.yaw), 0, Math.cos(c.yaw)], rec = REPLAY.rec;
+  for (let i = 0; i < n; i++) { const s = camDefaults('sub'); s.pos = V.mul(r, (i - (n - 1) / 2) * .7); s.pos[1] = (i % 2) * .35; s.yaw = c.yaw; s.pitch = 0; s.track = { mode: 'car', car: i % rec.n, offYaw: 0, offPitch: 0 }; s.lens = { fov: 8, focusMode: 'tracked', focusDist: 60, dof: true, dofAmt: 1.4, focusSpeed: .3 };
+    s.fx = { shake: false, shakeAmt: .5, shakeSens: 1, blur: false, blurAmt: .6, shutter: 180 }; delete s.subs; delete s.slot; s.name = 'Lens ' + (i + 1); c.subs.push(s); } return c; }
+
+/* ---------- which camera is on air ---------- */
+function cutAt(t) { const C = STUDIO.cuts; let r = null; for (const c of C) { if (c.t <= t + 1e-6) r = c; else break; } return r || C[0] || null; }
+function onAir(t) { let id = STUDIO.active, sub = STUDIO.sub; if (STUDIO.mode === 'program' && STUDIO.cuts.length && !STUDIO.recBc) { const c = cutAt(t); id = c.cam; sub = c.sub; }
+  const cam = camById(id) || STUDIO.cams[0]; if (!cam) return null; let k = -1; if (cam.type === 'cluster') k = sub >= 0 ? sub : clusterPick(cam, t); return { cam, k }; }
+function viewNow(t, air) { air = air || onAir(t); if (!air) return null; const { cam, k } = air;
+  if (cam.type === 'cluster') { const s = clusterSubCam(cam, k); if (!s) return camEval(cam, t); const v = camEval(s, t, { base: cam.pos }); v.cam = cam; v.k = k; return v; } return camEval(cam, t); }
+
+/* ---------- direct control: whichever camera is on screen is the one you drive ---------- */
+function camControl(dt) { const air = onAir(REPLAY.t); if (!air) return; let cam = air.cam; if (cam.locked) return;
+  const K = STUDIO.keys, sh = K.has('ShiftLeft') || K.has('ShiftRight'), fine = STUDIO.fine || K.has('ControlLeft') || K.has('ControlRight') ? .1 : 1, P = STUDIO.pad;
+  let mx = 0, my = 0, mh = 0, rx = 0, ry = 0;
+  if (!sh) { if (K.has('ArrowUp')) my += 1; if (K.has('ArrowDown')) my -= 1; if (K.has('ArrowLeft')) mx -= 1; if (K.has('ArrowRight')) mx += 1; }
+  else { if (K.has('ArrowUp')) ry += 1; if (K.has('ArrowDown')) ry -= 1; if (K.has('ArrowLeft')) rx -= 1; if (K.has('ArrowRight')) rx += 1; }
+  if (K.has('PageUp')) mh += 1; if (K.has('PageDown')) mh -= 1;
+  mx += P.lx || 0; my += -(P.ly || 0); rx += P.rx || 0; ry += -(P.ry || 0); mh += (P.r1 ? 1 : 0) - (P.l1 ? 1 : 0); rx += STUDIO.mdx || 0; ry += STUDIO.mdy || 0; STUDIO.mdx = STUDIO.mdy = 0;
+  if (!mx && !my && !mh && !rx && !ry) return;
+  const v = STUDIO.view; if (!v) return; const mv = STUDIO.moveSpd * fine * dt, rv = STUDIO.rotSpd * Math.PI / 180 * fine * dt;
+  const fh = V.norm([v.f[0], 0, v.f[2]]), rt = V.norm(V.cross(fh, [0, 1, 0])), d = V.add(V.add(V.mul(fh, my * mv), V.mul(rt, mx * mv)), [0, mh * mv, 0]);
+  const sub = cam.type === 'cluster' && cam.adjustSub && air.k >= 0 ? cam.subs[air.k] : null, tgt = sub || cam;
+  if (tgt === cam && cam.type === 'cluster') cam.pos = V.add(cam.pos, d);
+  else if (tgt.type === 'tripod' || tgt.type === 'tracking' || tgt.type === 'sub') tgt.pos = V.add(tgt.pos, d);
+  else if (camIsCar(tgt)) { const c = carPose(tgt.car, REPLAY.t), sL = tgt.stab.mode === 'rigid' ? 0 : tgt.stab.mode === 'partial' ? tgt.stab.amt : 1, qr = sL > .5 ? yawQ(yawOfQ(c.q)) : c.q; tgt.pos = V.add(tgt.pos, Q.rot(Q.inv(qr), d)); }
+  else if (tgt.type === 'chase') { tgt.chase.dist = Math.max(.5, tgt.chase.dist - my * mv); tgt.chase.side += mx * mv; tgt.chase.height += mh * mv; }
+  else if (tgt.type === 'orbit') { tgt.orbit.r = Math.max(.5, tgt.orbit.r - my * mv); tgt.orbit.phase += mx * mv * 6; tgt.orbit.h += mh * mv; }
+  if (rx || ry) { const aimed = tgt.type === 'chase' || tgt.type === 'orbit' || (tgt.track && tgt.track.mode !== 'manual');
+    if (aimed) { tgt.track.offYaw = (tgt.track.offYaw || 0) + rx * rv; tgt.track.offPitch = clamp((tgt.track.offPitch || 0) + ry * rv, -1.4, 1.4); }
+    else if (camIsCar(tgt)) { tgt.yaw += rx * rv; tgt.pitch = clamp(tgt.pitch + ry * rv, -1.5, 1.5); }
+    else { tgt.yaw += rx * rv; tgt.pitch = clamp(tgt.pitch + ry * rv, -1.5, 1.5); } }
+  studioDirty(); }
+/* fix a camera where it is now: to a truck (it then rides along exactly as placed) or to the world */
+function camAnchor(cam, k, t) { const v = camEval(cam, t, { noShake: true }); if (k < 0) { cam.type = cam.track.mode !== 'manual' ? 'tracking' : 'tripod'; cam.pos = v.pos.slice(); cam.yaw = Math.atan2(v.f[2], v.f[0]); cam.pitch = Math.asin(clamp(v.f[1], -1, 1)); cam.roll = 0; studioDirty(); return; }
+  const c = carPose(k, t), qi = Q.inv(c.q), fl = Q.rot(qi, v.f), ul = Q.rot(qi, v.up); cam.type = camIsCar(cam) ? cam.type : 'rigid'; cam.car = k; cam.stab.mode = cam.type === 'gimbal' ? cam.stab.mode : 'rigid';
+  cam.pos = Q.rot(qi, V.sub(v.pos, c.o)); cam.yaw = Math.atan2(fl[2], fl[0]); cam.pitch = Math.asin(clamp(fl[1], -1, 1)); const u0 = upFor(fl, 0), r0 = V.norm(V.cross(fl, u0)); cam.roll = -Math.atan2(V.dot(ul, r0), V.dot(ul, u0));
+  if (cam.track.mode !== 'manual' && cam.track.mode !== 'car') cam.track.mode = 'manual'; studioDirty(); }
+/* change a camera's kind and keep the shot as close as it can */
+function camSetType(cam, type, t) { if (type === cam.type) return; const v = camEval(cam, t, { noShake: true }), car = cam.car ?? 0; const D = camDefaults(type);
+  if (type === 'cluster') { say('Make a cluster with the Cluster button: it needs its lenses.', 2.5); return; }
+  cam.type = type; if (type === 'tripod' || type === 'tracking') { cam.pos = v.pos.slice(); cam.yaw = Math.atan2(v.f[2], v.f[0]); cam.pitch = Math.asin(clamp(v.f[1], -1, 1)); if (type === 'tracking' && cam.track.mode === 'manual') cam.track.mode = 'nearest'; if (type === 'tripod') cam.track.mode = 'manual'; }
+  else if (camIsCar(cam)) { cam.stab = Object.assign({}, D.stab); camAnchor(cam, v.subject >= 0 ? v.subject : nearestCar(v.pos, t), t); cam.type = type; cam.stab.mode = D.stab.mode; }
+  else { cam.car = v.subject >= 0 ? v.subject : nearestCar(v.pos, t); cam.track.mode = 'manual'; cam.track.offYaw = cam.track.offPitch = 0; }
+  studioDirty(); }
+/* a mounting saved as a preset, in units of the truck's size, so it fits any truck in the race */
+function presetSave(cam) { if (!camIsCar(cam)) { say('Mount the camera on a truck first (Anchor), then save it as a preset.', 3); return; } const d = TRUCK_BASE.dims, h = [d[0] / 2, d[1], d[2] / 2];
+  const p = { name: cam.name + ' mount', type: cam.type, pos: cam.pos.map((v, i) => v / h[i]), yaw: cam.yaw, pitch: cam.pitch, roll: cam.roll, stab: Object.assign({}, cam.stab), lens: Object.assign({}, cam.lens), fx: Object.assign({}, cam.fx) };
+  STUDIO.presets.push(p); studioDirty(); say('Saved the mounting "' + p.name + '".', 2); return p; }
+function presetApplyAll(p) { if (!p) return; const d = TRUCK_BASE.dims, h = [d[0] / 2, d[1], d[2] / 2], rec = REPLAY.rec; let made = 0;
+  for (let k = 0; k < rec.n; k++) { const c = camDefaults(p.type); Object.assign(c, { car: k, pos: p.pos.map((v, i) => v * h[i]), yaw: p.yaw, pitch: p.pitch, roll: p.roll, stab: Object.assign({}, p.stab), lens: Object.assign({}, p.lens), fx: Object.assign({}, p.fx) }); camAdd(c, p.name.replace(/ mount$/, '') + ' · ' + rec.cars[k].name); made++; }
+  say(made + ' cameras made, one on each truck, with keys ' + STUDIO.cams.slice(-made).map(camKey).join(' '), 3.5); studioDraw(); }
+
+/* ---------- cutting ---------- */
+function camCut(id, sub) { STUDIO.active = id; STUDIO.sub = sub === undefined ? -1 : sub; STUDIO.edit = -1;
+  if (STUDIO.recBc && STUDIO.recBuf) STUDIO.recBuf.cuts.push({ t: REPLAY.t, cam: id, sub: STUDIO.sub }); else if (STUDIO.mode === 'program') STUDIO.mode = 'live'; studioDraw(); }
+function bcRecord(on) { if (on === STUDIO.recBc) return; if (on) { STUDIO.recBc = true; STUDIO.mode = 'live'; STUDIO.recBuf = { t0: REPLAY.t, cuts: [{ t: REPLAY.t, cam: STUDIO.active, sub: STUDIO.sub }] }; if (!REPLAY.playing) { REPLAY.playing = true; if (REPLAY.speed <= 0) REPLAY.speed = 1; } }
+  else { const B = STUDIO.recBuf, t1 = Math.max(REPLAY.t, B.t0); STUDIO.recBc = false; STUDIO.recBuf = null; const after = cutAt(t1 + 1e-4), keep = STUDIO.cuts.filter(c => c.t < B.t0 - 1e-6 || c.t > t1 + 1e-6);
+    const add = B.cuts.filter(c => c.t <= t1 + 1e-6); if (after && !keep.some(c => Math.abs(c.t - t1) < 1e-3) && t1 < recDur(REPLAY.rec) - .05) add.push({ t: t1 + 1e-3, cam: after.cam, sub: after.sub });
+    STUDIO.cuts = keep.concat(add).sort((a, b) => a.t - b.t); STUDIO.cuts = STUDIO.cuts.filter((c, i, A) => i === 0 || !(c.cam === A[i - 1].cam && c.sub === A[i - 1].sub)); STUDIO.mode = 'program'; say('Broadcast recorded: ' + add.length + ' cut' + (add.length === 1 ? '' : 's') + '. Playing it back in Program.', 2.5); studioDirty(); }
+  studioDraw(); }
+function cutInsert() { const t = REPLAY.t, i = STUDIO.cuts.findIndex(c => Math.abs(c.t - t) < .02), c = { t, cam: STUDIO.active, sub: STUDIO.sub }; if (i >= 0) STUDIO.cuts[i] = c; else STUDIO.cuts.push(c); STUDIO.cuts.sort((a, b) => a.t - b.t); STUDIO.selCut = STUDIO.cuts.indexOf(c); studioDirty(); studioDraw(); }
+function cutDelete() { if (STUDIO.selCut < 0) return; STUDIO.cuts.splice(STUDIO.selCut, 1); STUDIO.selCut = -1; studioDirty(); studioDraw(); }
+
+/* ---------- each frame in the studio ---------- */
+function studioFrame(dt) { studioPad(); camControl(dt); const t = REPLAY.t, air = onAir(t), v = viewNow(t, air);
+  if (!v) { CAM.pos = [0, 30, 0]; CAM.at = [1, 30, 0]; CAM.up = [0, 1, 0]; CAM.fov = 50; return; }
+  STUDIO.view = v; CAM.pos = v.pos; CAM.at = V.add(v.pos, V.mul(v.f, 10)); CAM.up = v.up; CAM.fov = v.fov;
+  /* the same camera a shutter-time earlier, for motion blur: how far the picture moved while the shutter was open */
+  if (v.blur && v.blurAmt > 0) { const ex = v.shutter / 360 / 30, pv = air.cam.type === 'cluster' ? camEval(clusterSubCam(air.cam, air.k), t - ex, { base: air.cam.pos, noFocus: true }) : camEval(air.cam, t - ex, { noFocus: true }); STUDIO.prevView = pv; STUDIO.blurEx = ex; } else STUDIO.prevView = null;
+  if (STUDIO.recBc && (REPLAY.speed <= 0 || !REPLAY.playing)) bcRecord(false);
+  const now = performance.now(); if (!(now - (STUDIO.hudT || 0) < 60)) { STUDIO.hudT = now; studioHud(); } }
+function studioPad() { const P = STUDIO.pad; P.lx = P.ly = P.rx = P.ry = 0; P.l1 = P.r1 = false; const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected); if (!gp) return;
+  const dz = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86, a = gp.axes, b = i => gp.buttons[i] && gp.buttons[i].pressed, was = P.was || [];
+  P.lx = dz(a[0] || 0); P.ly = dz(a[1] || 0); P.rx = dz(a[2] || 0); P.ry = dz(a[3] || 0); P.l1 = b(4); P.r1 = b(5);
+  const edge = i => b(i) && !was[i];
+  if (edge(0)) REPLAY.playing = !REPLAY.playing; if (edge(3)) bcRecord(!STUDIO.recBc); if (edge(1)) cutInsert(); if (edge(2)) STUDIO.fine = !STUDIO.fine; if (edge(10)) STUDIO.fine = !STUDIO.fine;
+  if (edge(14) || edge(15)) { const L = studioBankCams(); const i = L.findIndex(c => c.id === STUDIO.active); const n = L[(i + (edge(15) ? 1 : -1) + L.length) % L.length]; if (n) camCut(n.id); }
+  if (edge(12) || edge(13)) { const c = camById(STUDIO.active); if (c && c.type === 'cluster' && c.subs.length) camCut(c.id, ((STUDIO.sub < 0 ? clusterPick(c, REPLAY.t) : STUDIO.sub) + (edge(13) ? 1 : -1) + c.subs.length) % c.subs.length); }
+  if (edge(9)) replayStop();
+  const lt = gp.buttons[6] ? gp.buttons[6].value : 0, rt = gp.buttons[7] ? gp.buttons[7].value : 0; if (lt > .1 || rt > .1) { REPLAY.playing = true; REPLAY.speed = rt > lt ? 1 + rt * 3 : -(lt * 4); P.trig = true; } else if (P.trig) { P.trig = false; REPLAY.speed = 1; }
+  P.was = gp.buttons.map(x => x.pressed); }
+function studioBankCams() { return STUDIO.cams.filter(c => Math.floor(c.slot / 36) === STUDIO.bank).sort((a, b) => a.slot - b.slot); }
+
+/* ---------- opening, closing, keeping ---------- */
+function studioOpen(rec) { if (STUDIO.recId !== rec.id) { const saved = store.get('studioProject', null); if (saved && saved.rec === rec.id) studioLoadProject(saved); else if (!STUDIO.cams.length || STUDIO.recId) studioStarterCams(rec); STUDIO.recId = rec.id; }
+  STUDIO.cuts.sort((a, b) => a.t - b.t); if (!camById(STUDIO.active)) STUDIO.active = STUDIO.cams[0] ? STUDIO.cams[0].id : 0; studioUI(); studioDraw(); say('Replay studio: number and letter keys cut between cameras · arrows move the camera on screen · Space plays · Esc leaves', 5); }
+function studioClose() { if (STUDIO.recBc) bcRecord(false); if (STUDIO.ui) STUDIO.ui.root.style.display = 'none'; STUDIO.view = STUDIO.prevView = null; }
+function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nextId = 1; STUDIO.auto.clear(); const t = Math.min(6, recDur(rec) * .2), P = RALLY.path, M = P.length;
+  { const c = camDefaults('chase'); c.car = 0; camAdd(c, 'Chase · ' + rec.cars[0].name); }
+  { const c = camDefaults('rigid'); c.car = 0; c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; camAdd(c, 'Hood cam'); }
+  { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .03)) % M]; c.pos = [p.x + p.n[0] * 14, groundH(p.x + p.n[0] * 14, p.z + p.n[1] * 14) + 3.5, p.z + p.n[1] * 14]; c.track.mode = 'lead'; c.lens.fov = 30; camAdd(c, 'Start straight · leader'); }
+  { const c = camDefaults('orbit'); c.car = 0; camAdd(c, 'Orbit · ' + rec.cars[0].name); }
+  { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; camAdd(c, 'Wheel cam'); }
+  { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .5)) % M]; c.pos = [p.x - p.n[0] * 22, groundH(p.x - p.n[0] * 22, p.z - p.n[1] * 22) + 9, p.z - p.n[1] * 22]; c.track.mode = 'nearest'; c.lens.fov = 22; c.lens.dof = true; c.lens.dofAmt = 1; camAdd(c, 'Halfway · nearest'); }
+  STUDIO.active = STUDIO.cams[0].id; STUDIO.sub = -1; }
+function studioProject() { return { v: 1, rec: STUDIO.recId, cams: STUDIO.cams, cuts: STUDIO.cuts, presets: STUDIO.presets, nextId: STUDIO.nextId, active: STUDIO.active }; }
+function studioLoadProject(p) { STUDIO.cams = p.cams || []; STUDIO.cuts = (p.cuts || []).sort((a, b) => a.t - b.t); STUDIO.presets = p.presets || []; STUDIO.nextId = p.nextId || (Math.max(0, ...STUDIO.cams.map(c => c.id)) + 1); STUDIO.active = p.active || (STUDIO.cams[0] && STUDIO.cams[0].id); STUDIO.auto.clear(); }
+function studioDirty() { STUDIO.dirty = performance.now(); }
+setInterval(() => { if (STUDIO.dirty && performance.now() - STUDIO.dirty > 800 && STUDIO.recId) { STUDIO.dirty = 0; store.set('studioProject', studioProject()); } }, 500);
+async function studioSaveRace() { const rec = REPLAY.rec; if (!rec) return; say('Saving the race…', 2); const blob = await recToBlob(rec), name = 'orchard-race-' + (rec.head.courseName || 'race').replace(/[^A-Za-z0-9]+/g, '-') + '-' + rec.id + '.aogp';
+  try { await IDB.put('races', rec.id, { name: (rec.head.courseName || 'Race') + ' · ' + new Date(rec.head.date || Date.now()).toLocaleString(), blob }); } catch (e) { }
+  downloadBlob(blob, name); say('Race saved: ' + (blob.size / 1048576).toFixed(1) + ' MB file, and kept in this browser.', 3); }
+async function studioLoadRace() { const f = await pickFile('.aogp,application/octet-stream'); if (!f) return; try { const rec = await recFromBuffer(await f.arrayBuffer()); REC.last = rec; replayStart(rec); } catch (e) { say('Could not open that file: ' + e.message, 4); } }
+async function studioKeptRaces() { try { const ks = await IDB.keys('races'), out = []; for (const k of ks) { const v = await IDB.get('races', k); out.push({ k, name: v.name, blob: v.blob }); } return out; } catch (e) { return []; } }
+function studioSaveProject() { const p = studioProject(); store.set('studioProject', p); downloadBlob(new Blob([JSON.stringify(p)], { type: 'application/json' }), 'orchard-broadcast-' + (p.rec || 'project') + '.json'); say('Broadcast project saved (cameras, cuts and presets).', 2.5); }
+async function studioOpenProject() { const f = await pickFile('.json,application/json'); if (!f) return; try { const p = JSON.parse(await f.text()); if (p.rec && REPLAY.rec && p.rec !== REPLAY.rec.id) say('That project was made on a different race; its cameras are loaded anyway.', 3.5); studioLoadProject(p); studioDraw(); } catch (e) { say('Could not open that project: ' + e.message, 4); } }
+
+/* ---------- keys and mouse while the studio is open ---------- */
+const STUDIO_KEYS = new Set(['Space', 'Comma', 'Period', 'Minus', 'Equal', 'Home', 'End', 'Tab', 'Enter', 'Backquote', 'Escape', 'Backslash', 'Delete', 'Insert', 'BracketLeft', 'BracketRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Slash', ...KEYS36]);
+const SPEEDS = [-4, -2, -1, -.5, -.25, .1, .25, .5, 1, 2, 4];
+addEventListener('keydown', e => { if (!REPLAY.on) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
+  STUDIO.keys.add(e.code); if (!STUDIO_KEYS.has(e.code) && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) { e.stopImmediatePropagation(); return; }
+  e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && !e.code.startsWith('Arrow') && !e.code.startsWith('Page') && e.code !== 'Comma' && e.code !== 'Period') return;
+  const c = e.code, sh = e.shiftKey, R = REPLAY;
+  if (STUDIO.waitKey) { const i = KEYS36.indexOf(c); if (i >= 0) { const cam = camById(STUDIO.waitKey), slot = STUDIO.bank * 36 + i, other = STUDIO.cams.find(x => x.slot === slot); if (other && other !== cam) other.slot = cam.slot; cam.slot = slot; studioDirty(); } STUDIO.waitKey = null; studioDraw(); return; }
+  const ki = KEYS36.indexOf(c);
+  if (ki >= 0 && sh && ki <= 9) { const cam = camById(STUDIO.active); if (cam && cam.type === 'cluster') { if (ki === 9) camCut(cam.id, -1); else if (ki < cam.subs.length) camCut(cam.id, ki); } return; }
+  if (ki >= 0) { const cam = STUDIO.cams.find(x => x.slot === STUDIO.bank * 36 + ki); if (cam) camCut(cam.id); return; }
+  if (c === 'Space') R.playing = !R.playing; else if (c === 'Comma' || c === 'Period') { R.playing = false; R.t = clamp(R.t + (c === 'Period' ? 1 : -1) / 60, 0, recDur(R.rec)); }
+  else if (c === 'Minus' || c === 'Equal') { let i = SPEEDS.findIndex(s => s >= R.speed - 1e-6); if (i < 0) i = SPEEDS.length - 1; R.speed = SPEEDS[clamp(i + (c === 'Equal' ? (SPEEDS[i] > R.speed + 1e-6 ? 0 : 1) : -1), 0, SPEEDS.length - 1)]; R.playing = true; }
+  else if (c === 'Home') R.t = 0; else if (c === 'End') R.t = recDur(R.rec); else if (c === 'Tab') { STUDIO.bank = (STUDIO.bank + 1) % Math.max(1, Math.ceil((Math.max(0, ...STUDIO.cams.map(x => x.slot)) + 1) / 36) + 1); }
+  else if (c === 'Enter') bcRecord(!STUDIO.recBc); else if (c === 'Backquote') STUDIO.mode = STUDIO.mode === 'program' ? 'live' : 'program';
+  else if (c === 'Escape') { replayStop(); return; } else if (c === 'Backslash') STUDIO.showUI = !STUDIO.showUI; else if (c === 'Delete') cutDelete(); else if (c === 'Insert') cutInsert();
+  else if (c === 'BracketLeft' || c === 'BracketRight') { const v = onAir(R.t); if (v) { const L = v.cam.type === 'cluster' && v.k >= 0 ? v.cam.subs[v.k].lens : v.cam.lens; L.fov = clamp(L.fov * (c === 'BracketRight' ? .85 : 1.18), 1, 120); studioDirty(); } }
+  else if (c === 'Slash') STUDIO.fine = !STUDIO.fine;
+  studioDraw(); }, true);
+addEventListener('keyup', e => { STUDIO.keys.delete(e.code); if (REPLAY.on) e.stopImmediatePropagation(); }, true);
+addEventListener('blur', () => STUDIO.keys.clear());
+addEventListener('pointerdown', e => { if (!REPLAY.on || e.target.id !== 'cv') return; STUDIO.drag = [e.clientX, e.clientY]; e.stopImmediatePropagation(); }, true);
+addEventListener('pointermove', e => { if (!REPLAY.on || !STUDIO.drag) return; const dx = e.clientX - STUDIO.drag[0], dy = e.clientY - STUDIO.drag[1]; STUDIO.drag = [e.clientX, e.clientY]; STUDIO.mdx = (STUDIO.mdx || 0) + dx * .9; STUDIO.mdy = (STUDIO.mdy || 0) - dy * .9; e.stopImmediatePropagation(); }, true);
+addEventListener('pointerup', e => { if (!REPLAY.on || !STUDIO.drag) return; STUDIO.drag = null; e.stopImmediatePropagation(); }, true);
+addEventListener('wheel', e => { if (!REPLAY.on || e.target.id !== 'cv') return; const v = onAir(REPLAY.t); if (v) { const L = v.cam.type === 'cluster' && v.k >= 0 ? v.cam.subs[v.k].lens : v.cam.lens; L.fov = clamp(L.fov * (e.deltaY > 0 ? 1.08 : .93), 1, 120); studioDirty(); } e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, passive: false });
+
+/* ---------- the panels ---------- */
+const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o), setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+function studioUI() { if (STUDIO.ui) { STUDIO.ui.root.style.display = ''; return; }
+  const css = document.createElement('style'); css.textContent = `body.replaying #ui > :not(#msg), body.replaying #camang, body.replaying #rallyhud, body.replaying #rallyboard, body.replaying #rallystart, body.replaying #quickbtns, body.replaying #racemenuback, body.replaying #aitele, body.replaying #paceedit, body.replaying #replaybtn { display: none !important }
+  #studio { position: fixed; inset: 0; z-index: 30; pointer-events: none; font: 12px ui-monospace, Menlo, Consolas, monospace; color: #f2ead8 }
+  #studio .sxpn { pointer-events: auto; background: rgba(10,12,16,.84); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; box-sizing: border-box }
+  #studio button { font: inherit; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.22); border-radius: 6px; padding: 3px 7px; cursor: pointer; margin: 1px }
+  #studio button.on { background: rgba(255,226,74,.22); border-color: #ffe24a } #studio button.rec { background: #b3121e; border-color: #ff5a5a }
+  #studio .sxtop { position: absolute; left: 6px; right: 6px; top: 6px; padding: 4px 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center }
+  #studio .sxtop b { color: #ffe24a } #studio .tc { min-width: 120px; text-align: center }
+  #studio .sxbank { position: absolute; left: 6px; top: 50px; width: 214px; max-height: calc(100% - 170px); overflow: auto; padding: 6px }
+  #studio .sxbank .cam { display: flex; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 5px; cursor: pointer } #studio .sxbank .cam.on { background: rgba(255,226,74,.2) }
+  #studio .kc { display: inline-block; min-width: 18px; text-align: center; background: #f2ead8; color: #111; border-radius: 3px; font-weight: 700; padding: 0 3px }
+  #studio .sxinsp { position: absolute; right: 6px; top: 50px; width: 300px; max-height: calc(100% - 170px); overflow: auto; padding: 6px }
+  #studio .sxinsp h4 { margin: 8px 0 3px; color: #ffe24a; font-size: 12px; letter-spacing: .05em } #studio .sxinsp .r { display: flex; align-items: center; gap: 6px; margin: 2px 0 } #studio .sxinsp .r > span:first-child { width: 92px; opacity: .8; flex: none }
+  #studio input[type=range] { flex: 1; min-width: 60px } #studio input[type=text], #studio select { font: inherit; background: #1b1f26; color: inherit; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; flex: 1; min-width: 0 }
+  #studio .vv { width: 44px; text-align: right; opacity: .9 }
+  #studio .sxtl { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 5px 8px } #studio .sxtl canvas { width: 100%; height: 58px; display: block; cursor: pointer }
+  #studio .sxstand { position: absolute; left: 228px; top: 50px; padding: 4px 8px; font-size: 12px; line-height: 1.45 } #studio .hint { opacity: .65; font-size: 11px }
+  #studio.hid .sxpn:not(.sxtop) { display: none } #studio.hid .sxtop > :not(.keep) { display: none }`;
+  document.head.append(css);
+  const root = document.createElement('div'); root.id = 'studio'; document.body.append(root);
+  const mk = (cls, parent) => { const d = document.createElement('div'); d.className = cls; (parent || root).append(d); return d; };
+  STUDIO.ui = { root, top: mk('sxpn sxtop'), bank: mk('sxpn sxbank'), insp: mk('sxpn sxinsp'), stand: mk('sxpn sxstand'), tl: mk('sxpn sxtl') };
+  const cv = document.createElement('canvas'); STUDIO.ui.tl.append(cv); STUDIO.ui.cv = cv; STUDIO.ui.tlb = document.createElement('div'); STUDIO.ui.tl.append(STUDIO.ui.tlb);
+  let drag = null; const tAt = x => { const r = cv.getBoundingClientRect(); return clamp((x - r.left) / r.width, 0, 1) * recDur(REPLAY.rec); }, xAt = t => t / Math.max(.001, recDur(REPLAY.rec)) * cv.getBoundingClientRect().width;
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; cv.setPointerCapture(e.pointerId);
+    if (y > 20) { const i = STUDIO.cuts.findIndex(c => Math.abs(xAt(c.t) - x) < 6); if (i >= 0) { STUDIO.selCut = i; drag = { cut: STUDIO.cuts[i] }; studioDraw(); return; }
+      let k = -1; STUDIO.cuts.forEach((c, j) => { if (xAt(c.t) <= x) k = j; }); STUDIO.selCut = k; }
+    if (STUDIO.recBc) bcRecord(false); drag = { seek: true }; REPLAY.t = tAt(e.clientX); studioDraw(); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; if (drag.seek) { REPLAY.t = tAt(e.clientX); return; } const C = STUDIO.cuts, i = C.indexOf(drag.cut), lo = i > 0 ? C[i - 1].t + .05 : 0, hi = i < C.length - 1 ? C[i + 1].t - .05 : recDur(REPLAY.rec); drag.cut.t = clamp(tAt(e.clientX), lo, hi); studioDirty(); });
+  cv.addEventListener('pointerup', () => { drag = null; studioDraw(); });
+  cv.addEventListener('dblclick', e => { if (STUDIO.selCut >= 0) { const c = STUDIO.cuts[STUDIO.selCut]; c.cam = STUDIO.active; c.sub = STUDIO.sub; studioDirty(); studioDraw(); } }); }
+function btn(p, label, fn, cls, title) { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; if (title) b.title = title; b.onclick = e => { fn(e); studioDraw(); }; p.append(b); return b; }
+function fmtTime(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
+function studioDraw() { if (!STUDIO.ui || !REPLAY.on) return; const U = STUDIO.ui, R = REPLAY, rec = R.rec; U.root.classList.toggle('hid', !STUDIO.showUI);
+  /* the transport bar */
+  U.top.textContent = ''; const tb = (l, f, c, t) => btn(U.top, l, f, c, t);
+  const ttl = document.createElement('b'); ttl.textContent = 'REPLAY STUDIO'; ttl.className = 'keep'; U.top.append(ttl);
+  tb('⏮', () => R.t = 0, '', 'Start (Home)'); tb('◀︎|', () => { R.playing = false; R.t = Math.max(0, R.t - 1 / 60); }, '', 'Back one frame ( , )');
+  tb(R.playing ? '❚❚' : '▶', () => R.playing = !R.playing, 'keep', 'Play / pause (Space)'); tb('|▶︎', () => { R.playing = false; R.t = Math.min(recDur(rec), R.t + 1 / 60); }, '', 'Forward one frame ( . )');
+  const tc = document.createElement('span'); tc.className = 'tc keep'; tc.id = 'stc'; U.top.append(tc);
+  tb('−', () => { const e = new KeyboardEvent('keydown', { code: 'Minus' }); dispatchEvent(e); }, '', 'Slower / reverse ( - )'); const sp = document.createElement('span'); sp.id = 'sspd'; U.top.append(sp); tb('+', () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Equal' })); }, '', 'Faster ( = )');
+  tb('Loop', () => R.loop = !R.loop, R.loop ? 'on' : ''); tb(STUDIO.recBc ? '● REC broadcast' : '● Record broadcast', () => bcRecord(!STUDIO.recBc), STUDIO.recBc ? 'rec keep' : 'keep', 'Record your cuts onto the broadcast (Enter)');
+  tb(STUDIO.mode === 'program' ? 'Program (edit plays)' : 'Live (you cut)', () => STUDIO.mode = STUDIO.mode === 'program' ? 'live' : 'program', STUDIO.mode === 'program' ? 'on keep' : 'keep', 'Program plays the edited broadcast; Live is you switching (` key)');
+  tb('Save race', () => studioSaveRace()); tb('Open race', () => studioLoadRace()); tb('Save project', () => studioSaveProject()); tb('Open project', () => studioOpenProject());
+  tb('Hide panels (\\)', () => STUDIO.showUI = !STUDIO.showUI, 'keep'); tb('Exit (Esc)', () => replayStop(), 'keep');
+  { const h = U.top.offsetHeight + 12 + 'px'; U.bank.style.top = U.insp.style.top = U.stand.style.top = h; const bh = U.tl.offsetHeight + U.top.offsetHeight + 30 + 'px'; U.bank.style.maxHeight = U.insp.style.maxHeight = 'calc(100% - ' + bh + ')'; }
+  /* the camera bank */
+  U.bank.textContent = ''; const bh = document.createElement('div'); bh.innerHTML = `<b style="color:#ffe24a">Cameras</b> · bank ${STUDIO.bank + 1} <span class="hint">(Tab: next bank)</span>`; U.bank.append(bh);
+  for (const c of studioBankCams()) { const d = document.createElement('div'), on = c.id === (onAir(R.t) || {}).cam?.id; d.className = 'cam' + (on ? ' on' : ''); d.innerHTML = `<span class="kc">${KEYLAB[c.slot % 36]}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.name.replace(/</g, '&lt;')}</span>${c.locked ? '🔒' : ''}`; d.title = (CAM_TYPES.find(x => x[0] === c.type) || [0, ''])[1]; d.onclick = () => camCut(c.id); U.bank.append(d); }
+  const nb = document.createElement('div'); nb.style.marginTop = '6px'; nb.innerHTML = '<span class="hint">New camera here:</span><br>'; U.bank.append(nb);
+  const newCam = type => { const v = STUDIO.view || viewNow(R.t), c = camDefaults(type); if (type === 'tripod' || type === 'tracking') { c.pos = v.pos.slice(); c.yaw = Math.atan2(v.f[2], v.f[0]); c.pitch = Math.asin(clamp(v.f[1], -1, 1)); }
+    else if (camIsCar(c)) { c.track.mode = 'manual'; const k = v.subject >= 0 ? v.subject : nearestCar(v.pos, R.t); c.type = 'tripod'; c.pos = v.pos.slice(); c.yaw = Math.atan2(v.f[2], v.f[0]); c.pitch = Math.asin(clamp(v.f[1], -1, 1)); camAnchor(c, k, R.t); c.type = type; c.stab.mode = type === 'gimbal' ? 'gimbal' : 'rigid'; }
+    else { c.car = v.subject >= 0 ? v.subject : nearestCar(v.pos, R.t); } camAdd(c); camCut(c.id); };
+  for (const [ty, nm] of CAM_TYPES) if (ty !== 'cluster') btn(nb, nm, () => newCam(ty)); btn(nb, 'Cluster ×5', () => camCut(clusterMake(5).id)); btn(nb, 'Cluster ×7', () => camCut(clusterMake(7).id));
+  btn(nb, 'Cluster ×…', () => { const n = clamp(parseInt(prompt('How many lenses in the cluster?', '10')) || 0, 1, 24); if (n) camCut(clusterMake(n).id); });
+  const hl = document.createElement('div'); hl.className = 'hint'; hl.style.marginTop = '6px'; hl.innerHTML = 'Keys: 1–0, Q–P, A–L, Z–M cut · Shift+1–9 a cluster lens (Shift+0 auto) · arrows move · Shift+arrows aim · PgUp/PgDn height · Ctrl or / fine · [ ] zoom · drag to aim · wheel zoom · Space play · , . frame · − = speed · Enter record · ` program/live · Ins add cut · Del remove cut<br>Pad: left stick move, right stick aim, R1/L1 up/down, A play, Y record, B add cut, X fine, D-pad cameras, triggers scrub'; U.bank.append(hl);
+  studioInspector(); studioTimeline(); studioHud(); }
+function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air = onAir(R.t); U.insp.textContent = ''; if (!air) return; const cam = air.cam, sub = cam.type === 'cluster' && air.k >= 0 ? cam.subs[air.k] : null;
+  const P = U.insp, sec = t => { const h = document.createElement('h4'); h.textContent = t; P.append(h); }, row = (label) => { const r = document.createElement('div'); r.className = 'r'; const s = document.createElement('span'); s.textContent = label; r.append(s); P.append(r); return r; };
+  const ch = () => { studioDirty(); }, carOpts = () => rec.cars.map((c, k) => [k, (k + 1) + ' ' + carName(k)]);
+  const num = (o, path, label, a, b, step, fmt, after) => { const r = row(label), i = document.createElement('input'); i.type = 'range'; i.min = a; i.max = b; i.step = step; i.value = getP(o, path); const v = document.createElement('span'); v.className = 'vv'; const sh = () => v.textContent = fmt ? fmt(+i.value) : (+i.value).toFixed(step < 1 ? 2 : 0); sh();
+    i.oninput = () => { if (cam.locked) { i.value = getP(o, path); return; } setP(o, path, +i.value); sh(); ch(); if (after) after(); }; r.append(i, v); return i; };
+  const sel = (o, path, label, opts, after) => { const r = row(label), s = document.createElement('select'); for (const [v, n] of opts) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = getP(o, path); s.onchange = () => { if (cam.locked) { s.value = getP(o, path); return; } const v = typeof getP(o, path) === 'number' ? +s.value : s.value; setP(o, path, v); ch(); if (after) after(v); studioDraw(); }; r.append(s); return s; };
+  const chk = (o, path, label) => { const r = row(label), i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!getP(o, path); i.onchange = () => { if (cam.locked) { i.checked = !!getP(o, path); return; } setP(o, path, i.checked); ch(); studioDraw(); }; r.append(i); return i; };
+  sec('ON AIR'); { const r = row('Name'), i = document.createElement('input'); i.type = 'text'; i.value = cam.name; i.onchange = () => { cam.name = i.value; ch(); studioDraw(); }; r.append(i); }
+  { const r = row('Key'); const k = document.createElement('span'); k.className = 'kc'; k.textContent = camKey(cam); r.append(k); btn(r, STUDIO.waitKey === cam.id ? 'press a key…' : 'Change', () => STUDIO.waitKey = cam.id); }
+  { const r = row('Kind'), s = document.createElement('select'); for (const [v, n] of CAM_TYPES) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = cam.type; s.disabled = cam.type === 'cluster'; s.onchange = () => { if (!cam.locked) camSetType(cam, s.value, R.t); studioDraw(); }; r.append(s); }
+  { const r = row(''); btn(r, cam.locked ? '🔒 Locked' : 'Lock', () => { cam.locked = !cam.locked; ch(); }, cam.locked ? 'on' : ''); btn(r, 'Copy', () => { const c = JSON.parse(JSON.stringify(cam)); c.id = STUDIO.nextId++; camAdd(c, cam.name + ' copy'); camCut(c.id); });
+    btn(r, 'Delete', () => { if (STUDIO.cams.length < 2) return; STUDIO.cams.splice(STUDIO.cams.indexOf(cam), 1); STUDIO.cuts = STUDIO.cuts.filter(c => c.cam !== cam.id); STUDIO.active = STUDIO.cams[0].id; ch(); });
+    btn(r, '▲', () => { const L = studioBankCams(), i = L.indexOf(cam); if (i > 0) { const s = L[i - 1].slot; L[i - 1].slot = cam.slot; cam.slot = s; ch(); } }, '', 'Earlier in the bank'); btn(r, '▼', () => { const L = studioBankCams(), i = L.indexOf(cam); if (i >= 0 && i < L.length - 1) { const s = L[i + 1].slot; L[i + 1].slot = cam.slot; cam.slot = s; ch(); } }, '', 'Later in the bank'); }
+  if (cam.type === 'cluster') { sec('CLUSTER'); sel(cam, 'sel', 'Choosing', [['auto', 'Automatic (best shot)'], ['manual', 'Manual']]);
+    { const r = row('Lens'); cam.subs.forEach((s, i) => btn(r, String(i + 1), () => { cam.subIdx = i; camCut(cam.id, i); }, air.k === i ? 'on' : '', s.name + ' → ' + (s.track.mode === 'car' ? carName(s.track.car) : s.track.mode))); btn(r, 'Auto', () => camCut(cam.id, -1), STUDIO.sub < 0 ? 'on' : ''); }
+    { const r = row(''); btn(r, 'Each lens on a different truck', () => { cam.subs.forEach((s, i) => { s.track.mode = 'car'; s.track.car = i % rec.n; }); ch(); }); }
+    { const r = row(''); btn(r, '+ lens', () => { const s = JSON.parse(JSON.stringify(cam.subs[cam.subs.length - 1] || camDefaults('sub'))); s.pos = V.add(s.pos, [.6, 0, 0]); s.name = 'Lens ' + (cam.subs.length + 1); cam.subs.push(s); ch(); }); btn(r, '− lens', () => { if (cam.subs.length > 1) cam.subs.pop(); ch(); }); }
+    chk(cam, 'adjustSub', 'Move one lens'); { const r = row(''); const h = document.createElement('span'); h.className = 'hint'; h.textContent = cam.adjustSub ? 'The controls move only the lens on screen' : 'The controls move the whole stand'; r.append(h); }
+    { const r = row(''); btn(r, 'Put the auto cuts on the broadcast', () => { const a = clusterAuto(cam); STUDIO.cuts = STUDIO.cuts.filter(c => c.cam !== cam.id); for (const [t, i] of a) STUDIO.cuts.push({ t, cam: cam.id, sub: i }); STUDIO.cuts.sort((x, y) => x.t - y.t); STUDIO.mode = 'program'; ch(); say(a.length + ' cuts from the auto-director are now on the timeline, to edit.', 3); }); } }
+  const T = sub || cam;
+  if (sub) { sec('THIS LENS · ' + sub.name); }
+  if (!sub && (camIsCar(cam) || cam.type === 'chase' || cam.type === 'orbit')) { sec('MOUNT'); sel(cam, 'car', 'Truck', carOpts()); }
+  if (!sub && camIsCar(cam)) { sel(cam, 'stab.mode', 'Steadying', STAB_MODES); if (cam.stab.mode === 'partial') num(cam, 'stab.amt', 'Absorbs', 0, 1, .05, v => Math.round(v * 100) + '%'); if (cam.stab.mode === 'gimbal') num(cam, 'stab.resp', 'Follow time', 0, 2, .05, v => v.toFixed(2) + 's');
+    { const r = row('Arm'); const s = document.createElement('span'); s.className = 'hint'; s.textContent = V.len(cam.pos).toFixed(1) + ' m (' + (V.len(cam.pos) * 3.281).toFixed(0) + ' ft) from the truck'; r.append(s); } }
+  if (!sub && cam.type !== 'cluster') { sec('ANCHOR'); { const r = row('Selected truck'), s = document.createElement('select'); for (const [v, n] of carOpts()) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = STUDIO.selCar; s.onchange = () => STUDIO.selCar = +s.value; r.append(s); }
+    { const r = row(''); btn(r, 'To nearest truck', () => !cam.locked && camAnchor(cam, nearestCar((STUDIO.view || {}).pos || [0, 0, 0], R.t), R.t)); btn(r, 'To selected truck', () => !cam.locked && camAnchor(cam, STUDIO.selCar, R.t)); btn(r, 'To the world', () => !cam.locked && camAnchor(cam, -1, R.t)); }
+    { const r = row('Presets'); btn(r, 'Save this mounting', () => presetSave(cam)); }
+    if (STUDIO.presets.length) { const r = row(''), s = document.createElement('select'); STUDIO.presets.forEach((p, i) => { const op = document.createElement('option'); op.value = i; op.textContent = p.name; s.append(op); }); r.append(s); btn(r, 'On every truck', () => presetApplyAll(STUDIO.presets[+s.value])); } }
+  if (!sub && cam.type === 'chase') { sec('CHASE'); num(cam, 'chase.dist', 'Distance', .5, 60, .1, v => v.toFixed(1) + 'm'); num(cam, 'chase.height', 'Height', -1, 30, .1, v => v.toFixed(1) + 'm'); num(cam, 'chase.side', 'Offset', -20, 20, .1, v => v.toFixed(1) + 'm');
+    num(cam, 'chase.lagPos', 'Move lag', 0, 3, .05, v => v.toFixed(2) + 's'); num(cam, 'chase.lagRot', 'Turn lag', 0, 3, .05, v => v.toFixed(2) + 's'); num(cam, 'chase.smooth', 'Smoothing', 0, 2, .05, v => v.toFixed(2) + 's'); }
+  if (!sub && cam.type === 'orbit') { sec('ORBIT'); num(cam, 'orbit.r', 'Radius', 1, 80, .1, v => v.toFixed(1) + 'm'); num(cam, 'orbit.h', 'Height', -1, 40, .1, v => v.toFixed(1) + 'm'); num(cam, 'orbit.speed', 'Speed', 0, 180, 1, v => v + '°/s'); sel(cam, 'orbit.dir', 'Direction', [[1, 'Anticlockwise'], [-1, 'Clockwise']]); num(cam, 'orbit.phase', 'Start angle', -360, 360, 1, v => v + '°'); }
+  if (cam.type !== 'orbit' && cam.type !== 'chase') { sec('TRACKING'); sel(T, 'track.mode', 'Follows', TRACK_MODES, v => { if (v !== 'manual' && !sub && cam.type === 'tripod') cam.type = 'tracking'; if (v === 'manual' && !sub && cam.type === 'tracking') cam.type = 'tripod'; });
+    if (T.track.mode === 'car') sel(T, 'track.car', 'Truck', carOpts()); }
+  if (T.track && (T.track.offYaw || T.track.offPitch)) { const r = row('Framing'); btn(r, 'Re-centre', () => { T.track.offYaw = T.track.offPitch = 0; ch(); }); }
+  sec('LENS'); num(T, 'lens.fov', 'Focal length', 1, 120, .5, v => Math.round(12 / Math.tan(v * Math.PI / 360)) + 'mm', null).oninput = function () { setP(T, 'lens.fov', +this.value); this.nextSibling.textContent = Math.round(12 / Math.tan(this.value * Math.PI / 360)) + 'mm'; ch(); };
+  chk(T, 'lens.dof', 'Depth of field'); if (T.lens.dof) { num(T, 'lens.dofAmt', 'Blur', 0, 3, .05); sel(T, 'lens.focusMode', 'Focus on', [['tracked', 'The truck it follows'], ['nearest', 'The nearest truck'], ['manual', 'A set distance']]); if (T.lens.focusMode === 'manual') num(T, 'lens.focusDist', 'Distance', 1, 400, .5, v => v.toFixed(1) + 'm'); num(T, 'lens.focusSpeed', 'Focus pull', 0, 3, .05, v => v.toFixed(2) + 's'); }
+  sec('SHAKE AND BLUR'); chk(T, 'fx.shake', 'Shake'); if (T.fx.shake) { num(T, 'fx.shakeAmt', 'Intensity', 0, 4, .05); num(T, 'fx.shakeSens', 'Sensitivity', 0, 4, .05); }
+  chk(T, 'fx.blur', 'Motion blur'); if (T.fx.blur) { num(T, 'fx.blurAmt', 'Intensity', 0, 3, .05); num(T, 'fx.shutter', 'Shutter', 10, 360, 5, v => v + '°'); }
+  sec('GROUND'); num(cam, 'ground.clear', 'Clearance', .05, 3, .05, v => v.toFixed(2) + 'm'); num(cam, 'ground.recover', 'Recovery', .1, 4, .05, v => v.toFixed(2) + 's');
+  sec('CONTROLS'); num(STUDIO, 'moveSpd', 'Move speed', .2, 60, .1, v => v.toFixed(1) + 'm/s'); num(STUDIO, 'rotSpd', 'Turn speed', 2, 180, 1, v => v + '°/s'); chk(STUDIO, 'fine', 'Fine (×0.1)');
+  sel(STUDIO, 'dofQ', 'DOF quality', [[12, 'Low'], [24, 'Medium'], [40, 'High']]); chk(STUDIO, 'standings', 'Race order'); }
+function studioTimeline() { const U = STUDIO.ui; U.tlb.textContent = ''; const b = (l, f, c, t) => btn(U.tlb, l, f, c, t);
+  b('Add cut here (Ins)', cutInsert); b('Remove cut (Del)', cutDelete, '', 'Remove the selected cut'); b('Cut uses on-air camera', () => { if (STUDIO.selCut >= 0) { const c = STUDIO.cuts[STUDIO.selCut]; c.cam = STUDIO.active; c.sub = STUDIO.sub; studioDirty(); } }, '', 'Or double-click the cut');
+  b('Clear all cuts', () => { if (confirm('Remove every cut from the broadcast?')) { STUDIO.cuts = []; STUDIO.selCut = -1; studioDirty(); } });
+  const h = document.createElement('span'); h.className = 'hint'; h.textContent = '  Click the strip to jump · drag a cut line to move it · the original race recording is never changed'; U.tlb.append(h); }
+function studioHud() { const U = STUDIO.ui; if (!U || !REPLAY.on) return; const R = REPLAY, rec = R.rec, D = recDur(rec), cv = U.cv;
+  const tc = document.getElementById('stc'); if (tc) tc.textContent = fmtTime(R.t) + ' / ' + fmtTime(D); const sp = document.getElementById('sspd'); if (sp) sp.textContent = (R.speed < 0 ? '◀ ' : '') + Math.abs(R.speed) + '×';
+  /* the timeline: a ruler, the cuts as coloured blocks, the playhead */
+  const w = Math.max(50, cv.clientWidth), h = 58; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.clearRect(0, 0, w, h); const X = t => t / Math.max(.001, D) * w;
+  g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 0, w, 18); g.fillStyle = '#c8bfa8'; g.font = '10px monospace'; const step = D > 240 ? 30 : D > 90 ? 10 : 5;
+  for (let s = 0; s <= D; s += step) { g.fillRect(X(s), 12, 1, 6); g.fillText(fmtTime(s).replace(/\.\d+$/, ''), X(s) + 2, 10); }
+  const C = STUDIO.cuts, col = id => `hsl(${(id * 67) % 360},55%,45%)`;
+  g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, 22, w, 34);
+  C.forEach((c, i) => { const x0 = X(c.t), x1 = i < C.length - 1 ? X(C[i + 1].t) : w, cam = camById(c.cam); g.fillStyle = cam ? col(cam.id) : '#555'; g.fillRect(x0, 22, x1 - x0, 34); g.fillStyle = i === STUDIO.selCut ? '#ffe24a' : 'rgba(0,0,0,.6)'; g.fillRect(x0, 22, i === STUDIO.selCut ? 3 : 1, 34);
+    g.fillStyle = '#fff'; if (x1 - x0 > 30) g.fillText((cam ? camKey(cam) + ' ' + cam.name : '?') + (c.sub >= 0 ? ' · lens ' + (c.sub + 1) : ''), x0 + 4, 42, x1 - x0 - 6); });
+  if (STUDIO.recBc && STUDIO.recBuf) { g.fillStyle = 'rgba(255,40,40,.5)'; g.fillRect(X(STUDIO.recBuf.t0), 22, X(R.t) - X(STUDIO.recBuf.t0), 34); }
+  g.fillStyle = '#ffe24a'; g.fillRect(X(R.t) - 1, 0, 2, h);
+  /* the running order, as at this moment of the race */
+  if (STUDIO.standings && STUDIO.showUI) { const s = recStandings(rec, R.t), air = onAir(R.t); U.stand.style.display = ''; U.stand.innerHTML = '<b style="color:#ffe24a">ORDER</b><br>' + s.map((k, i) => `${i + 1}. ${rec.cars[k].name}${STUDIO.view && STUDIO.view.subject === k ? ' ◀' : ''}`).join('<br>') + (air ? `<br><span class="hint">on air: ${camKey(air.cam)} ${air.cam.name}${air.k >= 0 ? ' · lens ' + (air.k + 1) : ''}</span>` : ''); }
+  else U.stand.style.display = 'none';
+  if (STUDIO.lastAir !== (onAir(R.t) || {}).cam) { STUDIO.lastAir = (onAir(R.t) || {}).cam; studioDraw(); } }

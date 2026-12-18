@@ -66,6 +66,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
   MENU.body = S.raceBody === 'rally' ? 'Rally' : 'Block'; row('Body', ['Block', 'Rally'], 'body'); add(P, 'div', MENU.body === 'Rally' ? 'Rally: the detailed rally truck, about 3,000 triangles. Same wheels, same hit box.' : 'Block: the light block truck, fastest', 'hint');
   row('Quality', ['Baseline', 'High'], 'qual'); add(P, 'div', MENU.qual === 'High' ? 'High: see-through windows, a cab, and a driver you can see' : 'Baseline: fastest, the driver is painted on the glass', 'hint');
   add(P, 'button', 'Race', 'go').onclick = () => raceMenuGo();
+  { const r = add(P, 'div', '', 'row'); if (REC.last) add(r, 'button', 'Replay studio: last race').onclick = () => replayStart(REC.last); add(r, 'button', 'Open a saved race').onclick = () => studioLoadRace(); }
   { const sb = add(P, 'button', 'Speed test (15 seconds)'); sb.onclick = () => { sb.textContent = 'Testing… hold on'; setTimeout(() => { try { raceBench(); } catch (e) { MENU.bench = 'The speed test could not run: ' + (e && e.message || e); raceMenuDraw(); } }, 60); }; }
   if (MENU.bench) { const t = add(P, 'div', '', 'hint'); t.style.cssText = 'opacity:1;font-size:13px;text-align:left;white-space:pre-wrap;background:rgba(0,0,0,.5);padding:10px 14px;border-radius:8px;width:100%;box-sizing:border-box'; t.textContent = MENU.bench; }
   add(P, 'div', 'W / S or the triggers: throttle and brake · A / D or the stick: steer · Space: handbrake · R or the touchpad button: back on the track · C: camera', 'hint');
@@ -125,3 +126,8 @@ ghostTick = function () {}; ghostDraw = function () {};
 
 /* the truck's body mesh: the baseline one, or the high-quality one with a cab and a flat-cut driver in it */
 function raceQuality() { const T = MESH.truck; if (!T || !T.sq) return; const K = S.raceBody === 'rally' && T.rl ? T.rl : T.sq, want = S.raceHigh ? K.hi : K.lo; if (T.body !== want) T.body = want; if (T.wheel !== K.wheel) T.wheel = K.wheel; const f = K.far || null; if ((T.far && T.far.body) !== f) T.far = f ? { body: f } : null; }
+
+/* a button to the replay studio whenever there is a race to watch (during a race it pauses and shows the race so far) */
+setInterval(() => { let b = document.getElementById('replaybtn'); const show = !REPLAY.on && (REC.last || (REC.cur && REC.cur.frames.length > 60)) && !(typeof MENU !== 'undefined' && MENU.open);
+  if (!b) { b = document.createElement('button'); b.id = 'replaybtn'; b.textContent = '🎬 Replay studio'; b.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:21;font:13px ui-monospace,monospace;color:#16130a;background:#ffe24a;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.5)'; b.onclick = () => replayStart(); document.body.append(b); }
+  b.style.display = show ? '' : 'none'; }, 400);

@@ -448,10 +448,16 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
     if (S.showContacts) gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.POINTS, 0, n); }
   gl.depthMask(true); gl.bindVertexArray(null);
   /* ---- up to the screen with hard pixel edges ---- */
-  let outFB = R.fPost; const lb = sv('lensBlur'); if (lb > .01 && R.pDof) { gl.bindFramebuffer(gl.FRAMEBUFFER, R.fDof); gl.disable(gl.DEPTH_TEST); gl.useProgram(R.pDof.p); const Ud = R.pDof.U;
+  let outFB = R.fPost; const SV = REPLAY.on && STUDIO.view, lb = SV ? (SV.dof ? SV.dofAmt : 0) : sv('lensBlur'); if (lb > .01 && R.pDof) { gl.bindFramebuffer(gl.FRAMEBUFFER, R.fDof); gl.disable(gl.DEPTH_TEST); gl.useProgram(R.pDof.p); const Ud = R.pDof.U;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tL); gl.uniform1i(Ud.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.tD); gl.uniform1i(Ud.uD, 1); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform2f(Ud.uRes, W, H); gl.uniform1f(Ud.uNear, near); gl.uniform1f(Ud.uFar, far); gl.uniform1f(Ud.uFocus, Math.max(1.5, V.len(V.sub(CAM.at, CAM.pos)))); gl.uniform1f(Ud.uAmt, lb); gl.uniform1f(Ud.uDep, .45 * sv('lensFocus') * clamp(CAM.zoom || 1, .3, 4));
+    gl.uniform2f(Ud.uRes, W, H); gl.uniform1f(Ud.uNear, near); gl.uniform1f(Ud.uFar, far); gl.uniform1f(Ud.uFocus, SV ? Math.max(1, SV.focus) : Math.max(1.5, V.len(V.sub(CAM.at, CAM.pos)))); gl.uniform1f(Ud.uAmt, lb); gl.uniform1f(Ud.uDep, SV ? clamp(.45 * Math.pow(SV.fov / 40, 2), .004, 1.2) : .45 * sv('lensFocus') * clamp(CAM.zoom || 1, .3, 4)); gl.uniform1i(Ud.uTaps, SV ? STUDIO.dofQ : 40);
     gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); outFB = R.fDof; }
+  /* motion blur in the studio: the picture smeared along how far the camera moved while its shutter was open */
+  if (REPLAY.on && STUDIO.view && STUDIO.prevView && STUDIO.view.blur && R.pMblur) { const pv = STUDIO.prevView, PV = M4.mul(P, M4.look(pv.pos, V.add(pv.pos, V.mul(pv.f, 10)), pv.up)), src = outFB === R.fDof ? R.tL2 : R.tL, dst = outFB === R.fDof ? R.fPost : R.fDof;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.disable(gl.DEPTH_TEST); gl.useProgram(R.pMblur.p); const Um = R.pMblur.U; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(Um.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.tD); gl.uniform1i(Um.uD, 1); gl.activeTexture(gl.TEXTURE0);
+    gl.uniformMatrix4fv(Um.uIVP, false, M4.inv(VP)); gl.uniformMatrix4fv(Um.uPVP, false, PV); gl.uniform1f(Um.uAmt, STUDIO.view.blurAmt); gl.uniform2f(Um.uRes, W, H);
+    const sj = STUDIO.view.mount >= 0 ? STUDIO.view.mount : STUDIO.view.subject; if (sj >= 0) { const a = carPose(sj, REPLAY.t), b = carPose(sj, REPLAY.t - (STUDIO.blurEx || .01)); gl.uniformMatrix4fv(Um.uCarInv, false, M4.inv(M4.trs(a.o, a.q))); gl.uniformMatrix4fv(Um.uCarPrev, false, M4.trs(b.o, b.q)); gl.uniform3f(Um.uCarH, 3.1, 2.4, 1.25); } else gl.uniform3f(Um.uCarH, 0, 0, 0);
+    gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); outFB = dst; }
   /* cars alone, chunkier: the 'Cars: pixel size' slider */
   if ((S.carPix ?? 1) > 0 && R.pVPix) { const src = outFB === R.fDof ? R.tL2 : R.tL, dst = outFB === R.fDof ? R.fPost : R.fDof; gl.bindFramebuffer(gl.FRAMEBUFFER, dst); gl.disable(gl.DEPTH_TEST); gl.useProgram(R.pVPix.p); const Uv = R.pVPix.U;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(Uv.uL, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R.tA); gl.uniform1i(Uv.uA, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.tD); gl.uniform1i(Uv.uD, 2); gl.activeTexture(gl.TEXTURE0);

@@ -1,0 +1,56 @@
+/* ===== the drivers, alive in their cabs (High quality) =====
+   Each driver is the same little 8-bit character that is painted on the Baseline glass, now standing on a flat card in the driver's seat that
+   turns about the truck's up axis to face the camera, and shows the drawing for the side it is seen from: face, three-quarter, profile, three-
+   quarter back, back of the head. The cab, dash and glass hide it as they would a real person. Its hands are on a wheel that turns with the real
+   steering; its body leans, pitches and bounces, and its head bobbles, on springs driven by the truck's own recorded motion. Faces blink, glance,
+   grin, gasp and laugh where the drawing has a face to do it with. Everything is worked out from the recording at the moment shown, so a
+   replay shows exactly the same thing at the same moment, forwards, backwards or scrubbed. */
+const DRV = { mesh: null, cache: new Map() };
+function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 12.4], [-11, 12.4]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
+/* velocity and rotation only, for the springs: no wheel objects made */
+function recVQ(rec, k, t) { const r = recAt(rec, t); if (!r) return null; const [i, j, u] = r, A = rec.frames[i], B = rec.frames[j], o = 1 + k * RF;
+  return { v: [A[o + 7] + (B[o + 7] - A[o + 7]) * u, A[o + 8] + (B[o + 8] - A[o + 8]) * u, A[o + 9] + (B[o + 9] - A[o + 9]) * u], q: nlerpQ([A[o + 3], A[o + 4], A[o + 5], A[o + 6]], [B[o + 3], B[o + 4], B[o + 5], B[o + 6]], u) }; }
+function recAir(rec, k, i) { const F = rec.frames[i], o = 1 + k * RF + 18; return F[o + 5] === 0 && F[o + RW + 5] === 0 && F[o + 2 * RW + 5] === 0 && F[o + 3 * RW + 5] === 0; }
+/* the driver at time t of recording rec: steering, body and head offsets (in the drawing's pixels, in the truck's frame), expression */
+function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
+  if (!rec || !rec.frames.length || k >= rec.n) return out; const key = rec.id + ':' + k + ':' + t.toFixed(4), c0 = DRV.cache.get(key); if (c0) return c0;
+  const c = recCar(rec, k, t); out.steer = c.steer;
+  /* springs: the body on the seat, the head on the body, pushed by the truck's acceleration (worked out over the last 1.6 seconds) */
+  const h = 1 / 60, t0 = Math.max(0, t - 1.6), kb = 100, cb = 7, kh = 260, chh = 5.8; let b = [0, 0, 0], bv = [0, 0, 0], hd = [0, 0, 0], hv = [0, 0, 0];
+  let prev = recVQ(rec, k, t0);
+  for (let tt = t0 + h; tt <= t + 1e-6; tt += h) { const cur = recVQ(rec, k, tt), aw = V.mul(V.sub(cur.v, prev.v), 1 / h), al = Q.rot(Q.inv(cur.q), aw); prev = cur;
+    for (let a = 0; a < 3; a++) { const in1 = -clamp(al[a], -60, 60), ab = -kb * b[a] - cb * bv[a] + in1; bv[a] += ab * h; b[a] = clamp(b[a] + bv[a] * h, -.14, .14);
+      const ah = -kh * hd[a] - chh * hv[a] - ab * .8; hv[a] += ah * h; hd[a] = clamp(hd[a] + hv[a] * h, -.1, .1); } }
+  out.b = [b[0] * 26, b[1] * 22, b[2] * 26]; out.h = [hd[0] * 24, hd[1] * 18, hd[2] * 24];
+  /* faces: a gasp in the air or after a knock, a laugh after landing a jump, a grin in a hard corner or out in front */
+  const r = recAt(rec, t), i = r[0], F = rec.frames; let air = recAir(rec, k, i), knock = 0, lastAir = -1, airLen = 0;
+  for (let j = i; j >= 0 && F[j][0] > t - 2.5; j--) { if (F[j][0] > t - .8) knock = Math.max(knock, F[j][1 + k * RF + 17]); if (recAir(rec, k, j)) { if (lastAir < 0) lastAir = F[j][0]; airLen = lastAir - F[j][0]; } else if (lastAir >= 0) break; }
+  const lat = (() => { const a = recVQ(rec, k, t), z = recVQ(rec, k, Math.max(0, t - .4)), aw = V.mul(V.sub(a.v, z.v), 1 / .4); return Q.rot(Q.inv(a.q), aw)[2]; })(), st = recStandings(rec, t);
+  if (air || knock > 3) out.ex = 1; else if (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) out.ex = Math.floor(t * 7) % 2 ? 1 : 2;
+  else if (Math.abs(lat) > 6.5 || (st[0] === k && st.length > 1 && hash1(Math.floor(t / 4) + k * 3.1) < .35)) out.ex = 2;
+  const ph = (t * .23 + k * .37) % 1; out.blink = ph < .03 && !out.ex ? 1 : 0;
+  const win = Math.floor((t + k * 1.7) / 2.7), g = hash1(win * 7.1 + k); if (g < .3 && ((t + k * 1.7) / 2.7) % 1 < .33) out.glance = hash1(g * 13.7) > .5 ? 1 : -1;
+  if (DRV.cache.size > 400) DRV.cache.clear(); DRV.cache.set(key, out); return out; }
+/* which recording and moment the drivers are drawn from: the replay, or the race being recorded right now */
+function drvSource() { if (REPLAY.on) return [REPLAY.rec, REPLAY.t]; if (REC.cur && REC.cur.frames.length) return [REC.cur, TIME - REC.cur.T0]; return [null, 0]; }
+/* draw one driver (and, in the old pickup, the passenger) in truck T (the player is k = 0, AI truck k-1 is k) */
+function drvDraw(gl, U, draw, T, k, mp, q) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
+  const [rec, t] = drvSource(), st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
+  if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }
+  const skin = k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1), seats = [[-.12, 1.43, -.36, 0]]; if (skin === 18) seats.push([-.12, 1.43, .36, 1]);
+  rtPaint(gl, U, null, k === 0, k - 1);
+  for (const [px, py, pz, pas] of seats) { const pv = [px, py, pz], pw = V.add(origin, Q.rot(q, pv)), cl = Q.rot(Q.inv(q), V.sub(cam, pw)), n = V.norm([cl[0], 0, cl[2]]), Rl = [n[2], 0, -n[0]];
+    const ang = Math.atan2(n[2], n[0]) * 180 / Math.PI, a = Math.abs(ang), sec = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 112.5 ? 2 : a < 157.5 ? 3 : 4;
+    const Rw = Q.rot(q, Rl), Uw = Q.rot(q, [0, 1, 0]), Nw = Q.rot(q, n), s = .04, M = [Rw[0] * s, Rw[1] * s, Rw[2] * s, 0, Uw[0] * s, Uw[1] * s, Uw[2] * s, 0, Nw[0], Nw[1], Nw[2], 0, pw[0], pw[1], pw[2], 1];
+    const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
+    gl.uniform4f(U.uDrvA, sec, Math.sign(Rl[0]) || 1, side, pas); gl.uniform4f(U.uDrvB, pas ? 0 : st.steer, clamp(bx, -2.6, 2.6), clamp(st.b[1], -1.6, 1.6), clamp(hx, -2, 2));
+    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); draw(drvMesh(), U, M); }
+  lkPaintOff(gl, U); }
+function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
+/* hooked in after the trucks are drawn */
+{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
+    { const B = TRUCK.body; if (S.camMode !== 'cab' || REPLAY.on) drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q); }
+    const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
+  } catch (e) { console.warn('drivers', e); } }; }
+/* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
+if (typeof UI !== 'undefined' && UI.onChange) UI.onChange.push(k => { if (k !== 'raceDrivers' || !MESH.truck || !MESH.truck.sq) return; const T = MESH.truck; T.sq.hi = buildSquareTruck(true); if (T.rl) T.rl.hi = buildRallyTruck(true); T.body = null; raceQuality(); });

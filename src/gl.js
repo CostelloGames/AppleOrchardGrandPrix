@@ -64,7 +64,7 @@ R.init = function (canvas) {
       float f = 0.; for (int i = 0; i < 8; i++) { if (i >= uNF) break; vec4 b = uBox[i]; if (vUV.x >= b.x && vUV.x <= b.z && vUV.y >= b.y && vUV.y <= b.w) f = max(f, uF[i]); }
       o = vec4(texelFetch(uL3, p, 0).rgb, 1. - f); }`);
   R.pDof = R.prog(`out vec2 vUV; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV = p; gl_Position = vec4(p*2.-1.,0.,1.); }`,
-    `in vec2 vUV; out vec4 o; uniform sampler2D uL; uniform sampler2D uD; uniform vec2 uRes; uniform float uNear; uniform float uFar; uniform float uFocus; uniform float uAmt;
+    `in vec2 vUV; out vec4 o; uniform sampler2D uL; uniform sampler2D uD; uniform vec2 uRes; uniform float uNear; uniform float uFar; uniform float uFocus; uniform float uAmt; uniform int uTaps;
     float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
     /* how out of focus a pixel is: nearer than the subject or farther than it; the sharp zone gets thinner as you zoom in */
     uniform float uDep;
@@ -72,9 +72,15 @@ R.init = function (canvas) {
       float n = clamp((-dz - z * .5) / (uFocus * .7), 0., 1.), fr = clamp((dz - z) / (uFocus * 1.6 + 2.), 0., 1.); return max(n, fr); }
     void main(){ float c = coc(vUV), r = c * c * uAmt * 9.; vec4 base = texture(uL, vUV); if (r < .6) { o = base; return; }
       vec3 s = vec3(0.); float w = 0.;
-      for (int i = 0; i < 40; i++){ float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / 40.) * r; vec2 q = vUV + vec2(cos(a), sin(a)) * rr / uRes;
+      for (int i = 0; i < 40; i++){ if (i >= uTaps) break; float a = float(i) * 2.39996, rr = sqrt((float(i) + .5) / float(uTaps)) * r; vec2 q = vUV + vec2(cos(a), sin(a)) * rr / uRes;
         float wq = .2 + coc(q); s += texture(uL, q).rgb * wq; w += wq; }
       o = vec4(s / w, 1.); }`);
+  R.pMblur = R.prog(`out vec2 vUV; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV = p; gl_Position = vec4(p*2.-1.,0.,1.); }`,
+    `in vec2 vUV; out vec4 o; uniform sampler2D uL; uniform sampler2D uD; uniform mat4 uIVP; uniform mat4 uPVP; uniform mat4 uCarInv; uniform mat4 uCarPrev; uniform vec3 uCarH; uniform float uAmt; uniform vec2 uRes;
+    void main(){ float d = texture(uD, vUV).r; vec4 w = uIVP * vec4(vUV * 2. - 1., d * 2. - 1., 1.); w /= w.w;
+      if (uCarH.x > 0.) { vec4 l = uCarInv * w; if (abs(l.x) < uCarH.x && l.y > -.2 && l.y < uCarH.y && abs(l.z) < uCarH.z) w = uCarPrev * l; }   /* the truck the camera rides with (or follows) moved too */
+      vec4 pp = uPVP * w; if (pp.w <= 0.) { o = texture(uL, vUV); return; } vec2 vel = (vUV - (pp.xy / pp.w * .5 + .5)) * uAmt; float L = length(vel * uRes);
+      if (L < .6) { o = texture(uL, vUV); return; } vel *= min(1., 28. / L); vec3 s = vec3(0.); for (int i = 0; i < 12; i++){ s += texture(uL, vUV - vel * (float(i) / 11. - .5)).rgb; } o = vec4(s / 12., 1.); }`);
   R.pRain = R.prog(`uniform mat4 uVP; uniform vec4 uRoof2; uniform float uRoofY2; uniform vec3 uCam; uniform float uTime; uniform vec3 uWind; uniform float uLen; uniform float uBox; uniform vec4 uRoof; uniform float uRoofY;
     out float vB; ` + LIGHT_GLSL + `
     void main(){ int id = gl_VertexID >> 1, end = gl_VertexID & 1;
@@ -229,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
+  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
@@ -271,11 +277,12 @@ const OBJ_FS = `
   vec3 dSk(int ch){ return ch == 0 ? vec3(.96,.76,.58) : ch == 1 ? vec3(.86,.67,.5) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.97,.79,.64) : ch == 4 ? vec3(.86,.85,.9) : ch < 7 ? vec3(.94,.93,.86) : ch == 7 ? vec3(.52,.36,.22) : ch == 8 ? vec3(.55,.95,.3) : ch == 9 ? vec3(.3,.28,.36) : ch == 10 ? vec3(.97,.78,.6) : ch == 11 ? vec3(.97,.8,.65) : ch == 12 ? vec3(.85,.15,.12) : ch == 13 ? vec3(.97,.79,.64) : ch == 14 ? vec3(.9,.72,.55) : ch == 15 ? vec3(.95,.72,.5) : ch == 16 ? vec3(.9,.72,.56) : ch == 17 ? vec3(.95) : ch == 18 ? vec3(.96,.78,.62) : ch == 19 ? vec3(.95,.8,.68) : vec3(.97,.8,.66); }
   vec3 dSh(int ch){ return ch == 0 ? vec3(.78,.14,.12) : ch == 1 ? vec3(.33,.4,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.96,.96,.95) : ch == 4 ? vec3(.09,.07,.12) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? vec3(.08,.08,.1) : ch == 7 ? vec3(.5,.22,.2) : ch == 8 ? vec3(.96,.82,.1) : ch == 9 ? vec3(.1,.08,.12) : ch == 10 ? vec3(.6,.2,.15) : ch == 11 ? vec3(.96,.96,.97) : ch == 12 ? vec3(.1,.05,.05) : ch == 13 ? vec3(.97,.97,.96) : ch == 14 ? vec3(.93,.9,.82) : ch == 15 ? vec3(.85,.12,.12) : ch == 16 ? vec3(.95,.8,.1) : ch == 17 ? vec3(.92,.93,.95) : ch == 18 ? vec3(.7,.08,.12) : ch == 19 ? vec3(.1,.1,.12) : vec3(.95,.55,.7); }
   /* the driver, in cells of 4 cm. view 0 = from the side (facing right), 1 = through the windscreen, 2 = through the back window. Returns colour and 1 where he is, 0 where it is only the cab */
+  bool drvNoWheel = false;
   vec4 rtDrv(vec2 g, int ch, int view){ vec3 sk = dSk(ch), sh = dSh(ch), bone = vec3(.94,.93,.86), dk = vec3(.08,.07,.07), red = vec3(.8,.15,.12), fur = vec3(.34,.22,.13); vec4 r = vec4(0.);
     if (view == 0) {
       if (dR(g,0.,0.,3.,11.)) r = vec4(.22,.18,.16,1.);
-      if (dR(g,3.,0.,9.,4.)) r = vec4(sh,1.); if (dR(g,5.,4.,8.,5.)) r = vec4(sk,1.); if (dR(g,9.,2.,14.,3.)) r = vec4(sh,1.);
-      if (dR(g,14.,1.,15.,5.)) r = vec4(.07,.07,.08,1.); if (dR(g,14.,2.,15.,3.)) r = vec4(sk,1.);
+      if (dR(g,3.,0.,9.,4.)) r = vec4(sh,1.); if (dR(g,5.,4.,8.,5.)) r = vec4(sk,1.); if ((!drvNoWheel && dR(g,9.,2.,14.,3.))) r = vec4(sh,1.);
+      if (!drvNoWheel && dR(g,14.,1.,15.,5.)) r = vec4(.07,.07,.08,1.); if (!drvNoWheel && dR(g,14.,2.,15.,3.)) r = vec4(sk,1.);
       if (dR(g,4.,5.,9.,10.)) r = vec4(sk,1.); if (ch != 5 && ch != 6 && dR(g,9.,6.,10.,8.)) r = vec4(sk,1.);
       if (dR(g,7.,7.,8.,8.)) r = vec4(dk,1.);
       if (ch == 0) { if (dR(g,3.,8.,10.,11.) || dR(g,3.,5.,5.,8.)) r = vec4(red,1.); if (dR(g,3.,9.,10.,10.)) r = vec4(.95,.95,.92,1.); if (dR(g,7.,7.,10.,9.)) r = vec4(.1,.2,.38,1.); if (dR(g,8.,8.,9.,9.)) r = vec4(1.); }
@@ -284,7 +291,7 @@ const OBJ_FS = `
       else if (ch == 3) { if (dR(g,4.,10.,9.,11.)) r = vec4(.86,.86,.9,1.); if (dR(g,3.,11.,10.,12.)) r = vec4(.97,.97,.97,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.25,.15,.1,1.); if (dR(g,5.,4.,8.,5.)) r = vec4(red,1.); if (dR(g,7.,2.,8.,3.) || dR(g,7.,0.,8.,1.)) r = vec4(.3,.3,.32,1.); }
       else if (ch == 4) { if (dR(g,4.,9.,9.,11.) || dR(g,3.,5.,5.,10.) || dR(g,8.,9.,9.,10.)) r = vec4(.07,.06,.09,1.); if (dR(g,2.,3.,4.,10.)) r = vec4(.07,.06,.09,1.); if (dR(g,7.,7.,8.,8.)) r = vec4(.95,.12,.12,1.); if (dR(g,8.,6.,9.,7.)) r = vec4(.45,.05,.08,1.); if (dR(g,8.,5.,9.,6.)) r = vec4(1.); if (dR(g,7.,3.,9.,4.)) r = vec4(red,1.); }
       else if (ch == 5) { if (dR(g,3.,5.,5.,11.) || dR(g,4.,10.,9.,12.) || dR(g,3.,9.,9.,10.)) r = vec4(.11,.11,.13,1.); if (dR(g,7.,7.,9.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,8.,7.,9.,8.)) r = vec4(.9,.2,.1,1.); if (dR(g,9.,6.,10.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,5.,5.,9.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); }
-      else if (ch == 6) { if (dR(g,3.,0.,9.,4.)) r = vec4(.08,.08,.1,1.); if (dR(g,4.,1.,9.,2.) || dR(g,4.,3.,9.,4.) || dR(g,3.,0.,4.,4.)) r = vec4(bone,1.); if (dR(g,9.,2.,14.,3.)) r = vec4(bone,1.);
+      else if (ch == 6) { if (dR(g,3.,0.,9.,4.)) r = vec4(.08,.08,.1,1.); if (dR(g,4.,1.,9.,2.) || dR(g,4.,3.,9.,4.) || dR(g,3.,0.,4.,4.)) r = vec4(bone,1.); if ((!drvNoWheel && dR(g,9.,2.,14.,3.))) r = vec4(bone,1.);
         if (dR(g,7.,7.,9.,9.)) r = vec4(.03,.03,.04,1.); if (dR(g,9.,6.,10.,7.)) r = vec4(.1,.1,.1,1.); if (dR(g,5.,5.,9.,6.)) r = vec4(mod(g.x,2.) < 1. ? vec3(.15) : bone, 1.); if (dR(g,4.,9.,9.,10.) || dR(g,3.,8.,4.,10.)) r = vec4(red,1.); }
       else if (ch >= 10) { vec3 blk = vec3(.05,.04,.05), wht = vec3(.97), rd = vec3(.82,.08,.1);
         if (ch == 10) { if (dR(g,3.,10.,10.,12.)) r = vec4(vec3(.3,.3,.33),1.); if (dR(g,9.,10.,12.,11.)) r = vec4(vec3(.22,.22,.25),1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.2,.14,.1,1.); }
@@ -292,7 +299,7 @@ const OBJ_FS = `
         else if (ch == 12) { if (dR(g,5.,10.,6.,13.) || dR(g,8.,10.,9.,13.)) r = vec4(.45,.04,.04,1.); if (dR(g,8.,4.,10.,5.)) r = vec4(blk,1.); if (dR(g,7.,7.,9.,8.)) r = vec4(1.,.9,0.,1.); }
         else if (ch == 13) { if (dR(g,4.,10.,9.,11.) || dR(g,3.,6.,4.,10.)) r = vec4(blk,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(blk,1.); if (dR(g,6.,3.,9.,5.)) r = vec4(rd,1.); if (dR(g,3.,0.,8.,3.)) r = vec4(blk,1.); }
         else if (ch == 14) { if (dR(g,3.,10.,10.,14.)) r = vec4(.12,.08,.06,1.); if (dR(g,8.,5.,11.,7.)) r = vec4(.55,.5,.45,1.); if (dR(g,3.,2.,9.,3.)) r = vec4(rd,1.); }
-        else if (ch == 18) { if (dR(g,4.,10.,10.,11.)) r = vec4(.7,.08,.12,1.); if (dR(g,2.,10.,5.,11.)) r = vec4(.5,.05,.08,1.); if (dR(g,9.,2.,14.,3.)) r = vec4(.95,.95,.95,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.8,.25,.25,1.); }
+        else if (ch == 18) { if (dR(g,4.,10.,10.,11.)) r = vec4(.7,.08,.12,1.); if (dR(g,2.,10.,5.,11.)) r = vec4(.5,.05,.08,1.); if ((!drvNoWheel && dR(g,9.,2.,14.,3.))) r = vec4(.95,.95,.95,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.8,.25,.25,1.); }
         else if (ch == 19) { if (dR(g,4.,10.,11.,11.) || dR(g,5.,11.,10.,16.)) r = vec4(.05,.05,.06,1.); if (dR(g,5.,5.,6.,8.)) r = vec4(.3,.25,.22,1.); if (dR(g,8.,6.,10.,7.)) r = vec4(.3,.25,.22,1.); if (dR(g,5.,4.,8.,5.)) r = vec4(.97,.97,.97,1.); }
         else if (ch == 30) { if (dR(g,3.,5.,5.,12.) || dR(g,4.,10.,10.,12.) || dR(g,2.,6.,3.,11.)) r = vec4(.35,.2,.1,1.); if (dR(g,9.,6.,10.,7.)) r = vec4(.9,.3,.42,1.); if (dR(g,7.,8.,8.,9.)) r = vec4(0.,0.,0.,1.); }
         else if (ch == 17) { if (dR(g,3.,4.,10.,12.)) r = vec4(.95,.95,.97,1.); if (dR(g,6.,6.,10.,10.)) r = vec4(.95,.72,.2,1.); if (dR(g,7.,8.,8.,9.)) r = vec4(1.,.95,.7,1.); }
@@ -328,7 +335,7 @@ const OBJ_FS = `
       else if (ch == 9) { if (dR(g,-3.,10.,-2.,14.) || dR(g,-1.,10.,0.,15.) || dR(g,1.,10.,2.,13.) || dR(g,-4.,6.,-3.,11.) || dR(g,3.,6.,4.,11.)) r = vec4(.05,.04,.07,1.); if (dR(g,-3.,7.,0.,10.) || dR(g,1.,7.,4.,10.)) r = vec4(.97,.97,.9,1.); if (dR(g,-2.,8.,-1.,10.) || dR(g,2.,8.,3.,10.)) r = vec4(.9,.05,.08,1.); if (dR(g,-3.,4.,4.,6.)) r = vec4(.97,.97,.9,1.); if (dR(g,-3.,4.,4.,6.) && mod(g.x,2.) < 1.) r = vec4(.05,.02,.04,1.); if (dR(g,-3.,5.,4.,6.) && mod(g.x,2.) >= 1.) r = vec4(.97,.97,.9,1.); }
       else if (ch == 8) { if (dR(g,-4.,4.,4.,12.)) r = vec4(sh,1.); if (dR(g,-3.,6.,3.,10.)) r = vec4(.12,.3,.1,1.); if (dR(g,-2.,7.,2.,9.)) r = vec4(.5,1.,.25,1.); if (dR(g,-1.,7.,0.,8.)) r = vec4(1.); if (dR(g,-2.,4.,2.,5.)) r = vec4(.2,.2,.2,1.); }
       else { if (dR(g,-3.,10.,-1.,12.) || dR(g,1.,10.,3.,12.)) r = vec4(fur,1.); if (dR(g,-1.,5.,1.,8.)) r = vec4(.64,.46,.3,1.); if (dR(g,-1.,7.,1.,8.)) r = vec4(.03,.03,.03,1.); if (dR(g,-2.,8.,-1.,9.) || dR(g,1.,8.,2.,9.)) r = vec4(1.,.85,.1,1.); if (dR(g,-1.,5.,0.,6.) || dR(g,0.,5.,1.,6.)) r = vec4(1.); }
-      if (dR(g,-5.,0.,5.,3.) && !dR(g,-4.,1.,4.,2.)) r = vec4(.07,.07,.08,1.); if (dR(g,-5.,2.,-4.,3.) || dR(g,4.,2.,5.,3.)) r = vec4(sk,1.);
+      if (!drvNoWheel) { if (dR(g,-5.,0.,5.,3.) && !dR(g,-4.,1.,4.,2.)) r = vec4(.07,.07,.08,1.); if (dR(g,-5.,2.,-4.,3.) || dR(g,4.,2.,5.,3.)) r = vec4(sk,1.); }
     } else {
       vec3 hair = ch == 0 ? red : ch == 1 ? vec3(.3,.38,.2) : ch == 2 ? vec3(.9,.85,.68) : ch == 3 ? vec3(.3,.2,.12) : ch == 4 ? vec3(.07,.06,.09) : ch == 5 ? vec3(.11,.11,.13) : ch == 6 ? bone : ch == 7 ? fur : ch == 8 ? sh : ch == 9 ? vec3(.05,.04,.07) : ch == 10 ? vec3(.3,.3,.33) : ch == 11 ? vec3(.05,.04,.05) : ch == 12 ? vec3(.6,.08,.08) : ch == 13 ? vec3(.05,.04,.05) : ch == 14 ? vec3(.12,.08,.06) : ch == 15 ? vec3(.85,.1,.1) : ch == 16 ? vec3(.95,.8,.1) : ch == 17 ? vec3(.95) : ch == 18 ? vec3(.7,.08,.12) : ch == 19 ? vec3(.05,.05,.06) : vec3(.35,.2,.1);
       if (dR(g,-5.,0.,5.,9.)) r = vec4(.22,.18,.16,1.); if (dR(g,-5.,0.,5.,3.)) r = vec4(sh,1.); if (dR(g,-1.,2.,1.,3.)) r = vec4(sk,1.); if (dR(g,-3.,3.,3.,8.)) r = vec4(hair,1.);
@@ -342,6 +349,47 @@ const OBJ_FS = `
     }
     return r; }
   /* the glass of a racing truck: a dim cab seen through it, with the driver, and two cartoon streaks of shine slanting across */
+  
+  /* the animated driver on its card: q is in the drawing's pixels (x across the card, y up from the seat); see drivers.js */
+  float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
+  vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
+    vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
+    if (p.y >= 4.5) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x); if (ph.y >= 4.5) p = ph; }                           /* the head bobbles on its own */
+    if (sec <= 1 && !pas) p.x -= st * (p.y < 4.5 ? .6 : .35);                                                    /* the body turns into the corner */
+    int view = sec <= 1 ? 1 : sec == 2 ? 0 : 2; vec2 s = p;
+    if (sec == 1 || sec == 3) s.x /= .86;
+    if (sec == 1 && s.y >= 5. && s.y < 10. && abs(s.x) < 2.6) s.x -= uDrvA.z;                                    /* three-quarter: the face turned toward the truck's nose */
+    if (sec >= 3 && s.y < 4.5 && !pas) s.y += st * .9 * clamp(s.x / 5., -1., 1.);                               /* from behind: the shoulders tip with the wheel */
+    if (sec == 2) s.x = 6. + uDrvA.y * s.x;
+    vec2 g = floor(s); drvNoWheel = true; vec4 r = rtDrv(g, ch, view); drvNoWheel = false;
+    vec3 sk = dSk(ch), dkE = vec3(.08,.07,.07), mo = vec3(.45,.15,.12); int ex = int(uDrvC.y + .5);
+    /* faces: blink, glance, gasp, grin; the skulls drop their jaws instead */
+    if (r.a > .5 && g.y >= 4. && g.y < 11.) { bool eye = distance(r.rgb, dkE) < .03;
+      if (uDrvC.z > .5 && eye && g.y >= 6.) r.rgb = sk * .78;
+      if (view == 1 && uDrvC.w != 0. && g.y == 7. && uDrvC.z < .5) { vec4 a2 = rtDrv(g - vec2(uDrvC.w, 0.), ch, 1); if (distance(a2.rgb, dkE) < .03) r.rgb = dkE; else if (eye) r.rgb = sk; }
+      if (view == 1 && ex > 0) { bool face = distance(r.rgb, sk) < .03 || distance(r.rgb, mo) < .03;
+        if (ex == 1 && face && g.x >= -1. && g.x < 1. && g.y >= 5. && g.y < 7.) r.rgb = vec3(.12,.03,.04);
+        if (ex == 2 && face && g.x >= -2. && g.x < 2. && g.y == 6.) r.rgb = vec3(.97);
+        if (ex == 2 && face && g.x >= -2. && g.x < 2. && g.y == 5.) r.rgb = vec3(.4,.08,.08);
+        if ((ch == 5 || ch == 6) && abs(g.x + .5) < 2.6) { if (g.y == 5.) r.rgb = vec3(.03); if (g.y == 4.) r.rgb = mod(g.x, 2.) < 1. ? vec3(.15) : vec3(.94,.93,.86); } }
+      if (view == 0 && ex > 0 && g.x >= 8. && g.x < 10. && g.y == 5. && distance(r.rgb, sk) < .05) r.rgb = vec3(.12,.03,.04); }
+    if (pas) return r;
+    /* the wheel, the arms and the hands, turned by the real steering */
+    float a = st * 1.4;
+    if (view == 1) { vec3 arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb; vec2 c = vec2(0., 1.6), d = s - c, dn = d / vec2(4.8, 1.7); float e = length(dn);
+      vec2 hL = c + vec2(4.8 * cos(.5 + a), 1.7 * sin(.5 + a)), hR = c + vec2(4.8 * cos(2.64 + a), 1.7 * sin(2.64 + a));
+      if (segD(s, vec2(3.4, 3.5), hL) < .62 || segD(s, vec2(-3.4, 3.5), hR) < .62) r = vec4(arm, 1.);
+      if (e > .8 && e < 1.15) r = vec4(.07,.07,.08,1.); if (e < .8 && abs(-dn.x * sin(a) + dn.y * cos(a)) < .14) r = vec4(.16,.16,.18,1.);
+      if (all(equal(g, floor(hL))) || all(equal(g, floor(hR)))) r = vec4(hand, 1.); }
+    else if (view == 0) { drvNoWheel = false; vec3 arm = rtDrv(vec2(11., 2.), ch, 0).rgb, hand = rtDrv(vec2(14., 2.), ch, 0).rgb; drvNoWheel = false;
+      float aN = uDrvA.z > 0. ? 2.64 - a : .5 - a, aF = uDrvA.z > 0. ? .5 - a : 2.64 - a; vec2 h = vec2(14., 3. + 2. * sin(aN)), hf = vec2(15., 3. + 2. * sin(aF));
+      if (all(equal(g, floor(hf)))) r = vec4(hand * .6, 1.);
+      if (segD(s, vec2(8.6, 3.2), h) < .6) r = vec4(arm, 1.);
+      if (s.x >= 14.5 && s.x < 15.5 && s.y >= .8 && s.y < 5.2) r = vec4(.07,.07,.08,1.);
+      if (all(equal(g, floor(h)))) r = vec4(hand, 1.); }
+    else { vec3 arm = rtDrv(vec2(0., 1.), ch, 1).rgb; float yR = 1.2 + 1.2 * sin(.5 - a), yL = 1.2 + 1.2 * sin(2.64 - a);
+      if ((g.x == 5. && (g.y == floor(yR) || g.y == floor(yR) + 1.)) || (g.x == -6. && (g.y == floor(yL) || g.y == floor(yL) + 1.))) r = vec4(arm * .85, 1.); }
+    return r; }
   vec3 rtGlass(vec3 P, int ch){ vec3 N = cross(dFdx(P), dFdy(P)); float nl = length(N); N = nl > 1e-9 ? N / nl : vec3(0.,0.,1.);
     vec3 col = mix(vec3(.05,.08,.1), vec3(.2,.3,.38), clamp((P.y - 1.3) * 1.2, 0., 1.)); vec4 d = vec4(0.);
     if (abs(N.z) > .6 && abs(P.z) > .74 && P.x > -.4 && P.x < .4 && P.y > 1.4) d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), ch, 0);
@@ -363,6 +411,7 @@ const OBJ_FS = `
     return pc; }
   /* the lamps, chrome and grille of a racing truck */
   vec3 rtDetail(vec3 c, float m, vec3 P, int ch, bool hi){ float y = P.y - .12;
+    if (m == 95.) { vec4 d = drvBill(P.xy, ch); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 91.) { vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), ch, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 93.) { if (ch != 18) discard; vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), 30, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 94.) { if (ch != 18) discard; vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.46) / .04)), 30, 1) : rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.48) / .04)), 30, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }

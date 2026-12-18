@@ -45,3 +45,10 @@ Nothing here is built yet. These are ideas only.
 - **Sprites** (the Family Portrait family) are flat cards: cheap. Only the 8 nearest the camera get edge light and lamp shadows (the per-pixel shadow test is the expensive part).
 - **Lights**: up to 20 at once, nearest the camera first; each one is worked out for every pixel on screen.
 - **Later:** a stress-test button in the warehouse (add people and lights in batches, read the frame rate) to measure the real limits on a given PC.
+
+## Replay studio (built, racing build)
+- Every race is recorded as simulation state (replay.js): per truck per frame its pose, velocity, wheels, inputs, progress, finish and knocks. Replays never re-run physics. Finished recordings are frozen.
+- Cameras (studio.js) are setups, not keyframes: tripod, tracking, rigid mount, gimbal mount, floating chase, orbit, cluster. Lag, gimbal smoothing, focus pulls, ground recovery and shake are recomputed from the recording over the seconds before the moment shown, so scrubbing and reverse match forward play.
+- Keys in the studio only: 1–0 Q–P A–L Z–M cut (Tab = next bank), arrows move, Shift+arrows aim, PgUp/PgDn height, Ctrl or / fine, [ ] zoom, Space, , . frame, − = speed, Enter record broadcast, ` program/live, Ins/Del cuts, \ hide, Esc exit.
+- Motion blur is camera-motion reprojection with the mounted/followed truck treated as moving with its own recorded motion; other trucks are approximated as static.
+- Drivers (drivers.js): High quality draws each driver on a card that turns to the camera and picks face / three-quarter / profile / back from the original pixel art in gl.js (rtDrv). Steering, springs and faces come from the recording.
