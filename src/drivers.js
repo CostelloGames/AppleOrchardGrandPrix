@@ -34,12 +34,12 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
 /* which recording and moment the drivers are drawn from: the replay, or the race being recorded right now */
 function drvSource() { if (REPLAY.on) return [REPLAY.rec, REPLAY.t]; if (REC.cur && REC.cur.frames.length) return [REC.cur, TIME - REC.cur.T0]; return [null, 0]; }
 /* draw one driver (and, in the old pickup, the passenger) in truck T (the player is k = 0, AI truck k-1 is k) */
-function drvDraw(gl, U, draw, T, k, mp, q) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
+function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
   const [rec, t] = drvSource(), st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
   if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }
   const skin = k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1), seats = [[-.12, 1.43, -.36, 0]]; if (skin === 18) seats.push([-.12, 1.43, .36, 1]);
   rtPaint(gl, U, null, k === 0, k - 1);
-  for (const [px, py, pz, pas] of seats) { const pv = [px, py, pz], pw = V.add(origin, Q.rot(q, pv)), cl = Q.rot(Q.inv(q), V.sub(cam, pw)), n = V.norm([cl[0], 0, cl[2]]), Rl = [n[2], 0, -n[0]];
+  for (const [px, py, pz, pas] of seats) { if (noDriver && !pas) continue; const pv = [px, py, pz], pw = V.add(origin, Q.rot(q, pv)), cl = Q.rot(Q.inv(q), V.sub(cam, pw)), n = V.norm([cl[0], 0, cl[2]]), Rl = [n[2], 0, -n[0]];
     const ang = Math.atan2(n[2], n[0]) * 180 / Math.PI, a = Math.abs(ang), sec = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 112.5 ? 2 : a < 157.5 ? 3 : 4;
     const Rw = Q.rot(q, Rl), Uw = Q.rot(q, [0, 1, 0]), Nw = Q.rot(q, n), s = .04, M = [Rw[0] * s, Rw[1] * s, Rw[2] * s, 0, Uw[0] * s, Uw[1] * s, Uw[2] * s, 0, Nw[0], Nw[1], Nw[2], 0, pw[0], pw[1], pw[2], 1];
     const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
@@ -49,7 +49,7 @@ function drvDraw(gl, U, draw, T, k, mp, q) { if (!U.uDrvA) return; const B = T.b
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
-    { const B = TRUCK.body; if (S.camMode !== 'cab' || REPLAY.on) drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q); }
+    { const B = TRUCK.body; drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, S.camMode === 'cab' && !REPLAY.on);   /* from the driver's own eyes: only the passenger */ }
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */

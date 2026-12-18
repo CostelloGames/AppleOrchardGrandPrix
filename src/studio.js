@@ -212,6 +212,7 @@ function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nex
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; camAdd(c, 'Hood cam'); }
   { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .03)) % M]; c.pos = [p.x + p.n[0] * 14, groundH(p.x + p.n[0] * 14, p.z + p.n[1] * 14) + 3.5, p.z + p.n[1] * 14]; c.track.mode = 'lead'; c.lens.fov = 30; camAdd(c, 'Start straight · leader'); }
   { const c = camDefaults('orbit'); c.car = 0; camAdd(c, 'Orbit · ' + rec.cars[0].name); }
+  { const c = camDefaults('rigid'); c.car = 0; c.pos = [.6, 1.82, .1]; const d = [-.75, -.16, -.22]; c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; camAdd(c, 'Cab cam · facing the drivers'); }
   { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; camAdd(c, 'Wheel cam'); }
   { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .5)) % M]; c.pos = [p.x - p.n[0] * 22, groundH(p.x - p.n[0] * 22, p.z - p.n[1] * 22) + 9, p.z - p.n[1] * 22]; c.track.mode = 'nearest'; c.lens.fov = 22; c.lens.dof = true; c.lens.dofAmt = 1; camAdd(c, 'Halfway · nearest'); }
   STUDIO.active = STUDIO.cams[0].id; STUDIO.sub = -1; }

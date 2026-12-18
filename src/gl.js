@@ -416,7 +416,7 @@ const OBJ_FS = `
     if (m == 93.) { if (ch != 18) discard; vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), 30, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 94.) { if (ch != 18) discard; vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.46) / .04)), 30, 1) : rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.48) / .04)), 30, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 92.) { vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1) : rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
-    if (m == 3. && hi) { if (((int(gl_FragCoord.x) + int(gl_FragCoord.y)) & 1) == 0) discard; float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
+    if (m == 3. && hi) { if ((int(gl_FragCoord.x) & 1) != 0 || (int(gl_FragCoord.y) & 1) != 0) discard;   /* one pixel in four is glass: the cab and its people show clearly */ float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
     if (m == 3.) return rtGlass(P, ch);
     if (uPaint.w > 1.5) { if (m == 10. && P.x > 2.6 && abs(P.z) < .46 && P.y > .88 && P.y < 1.16) c = mix(c, vec3(.5,.52,.56), step(.55, fract(P.y * 24.)) * step(.2, fract(P.z * 9.))); return c; }
     if (m == 4. && P.x > 2.4) { vec2 q = vec2((abs(P.z) - .72) / .1, (P.y - (P.y > 1.16 ? 1.23 : 1.09)) / .055); float e = max(abs(q.x), abs(q.y)); c = vec3(1.,.96,.8);

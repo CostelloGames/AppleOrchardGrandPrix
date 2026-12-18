@@ -191,6 +191,9 @@ function updateCamera(dt) { const FC = camFocus(), B = FC.B, mp = FC.mp, f = FC.
   if (FC.plane && mode !== 'cab') { dist *= FC.k; hgt *= 1.3; }
   if (FC.foot && mode !== 'cab') { dist *= .62; hgt *= .75; }
   if (FC.hoe && mode !== 'cab') { dist *= FC.dig ? .75 : 1.2; hgt = FC.dig ? hgt * .9 + 4.2 : hgt * 1.2 + .5; }
+  /* onboard: a camera on the dash in the middle, looking back at the driver (and the passenger), moving with the truck */
+  if (mode === 'onboard' && FC.B && !FC.hoe && !FC.foot && !FC.plane) { const Bo = FC.B, W = lp => Bo.toW(V.sub(lp, Bo.com)), up = Bo.dirW([0, 1, 0]), yaw = CAM.oyaw;
+    const tgt = [-.15 + Math.cos(yaw) * 0, 1.66, -.12 - Math.sin(yaw) * .9]; CAM.pos = W([.6, 1.82, .1]); CAM.at = V.add(W(tgt), V.mul(up, -CAM.opitch * .8)); CAM.up = up; CAM.fov = 82 * fovs; return; }
   if (mode === 'cab') { const eye = FC.eye, fw = FC.hoe || FC.foot ? f : B.dirW([1, 0, 0]), up = FC.foot ? [0, 1, 0] : B.dirW([0, 1, 0]); const yaw = CAM.oyaw + (CAM.lookBack ? Math.PI : 0), look = V.add(V.mul(fw, Math.cos(yaw)), V.mul(FC.hoe || FC.foot ? FC.side : B.dirW([0, 0, 1]), -Math.sin(yaw)));
     CAM.pos = eye; CAM.at = V.add(V.add(eye, V.mul(look, 10)), V.mul(up, -CAM.opitch * 6 - (FC.pitch || 0) * 10 + Math.tan((+(S.camTiltDeg || 0)) * Math.PI / 180) * -10)); CAM.up = up; CAM.fov = 70 * fovs; return; }
   const yaw = (mode === 'free' ? 0 : CAM.yaw) + CAM.oyaw + (mode === 'free' ? CAM.freeYaw || 0 : 0) + (CAM.lookBack ? Math.PI : 0) + (+(S.camYawOff || 0)) * Math.PI / 180, pitch = Math.atan2(hgt, dist) + CAM.opitch;
