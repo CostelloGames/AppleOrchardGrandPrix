@@ -40,7 +40,7 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; const cam = CAM.pos, 
   let Up = V.sub(vh, V.mul(N, V.dot(vh, N))); if (V.len(Up) < .05) Up = V.sub([0, 1, 0], V.mul(N, N[1])); Up = V.norm(Up); const R = V.norm(V.cross(Up, N)), s = .04;
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
   rtPaint(gl, U, null, k === 0, k - 1); const ph = a.dt * (a.st === 'fly' ? 13 : 3);
-  gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, Math.sin(ph), Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); draw(ejMesh(), U, M); lkPaintOff(gl, U); }
+  gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, Math.sin(ph), Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); drvDeluxeSet(gl, U, clamp(a.ev.skin ?? 0, 0, 19), a.st === 'fly' ? 6 : 2); draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); lkPaintOff(gl, U); }
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { const n = REPLAY.on ? REPLAY.rec.n : 1 + AIS.length; for (let k = 0; k < n; k++) { const a = ejNow(k); if (a) ejDraw(gl, U, draw, a, k); } } catch (e) { console.warn('eject draw', e); } }; }
 /* the seat is empty while he is out */
 { const o = drvDraw; drvDraw = function (gl, U, draw, T, k, mp, q, noDriver) { return o(gl, U, draw, T, k, mp, q, noDriver || (ejOn() && !!ejNow(k))); }; }

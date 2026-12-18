@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
+  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
@@ -352,11 +352,15 @@ const OBJ_FS = `
   
   /* the animated driver on its card: q is in the drawing's pixels (x across the card, y up from the seat); see drivers.js */
   float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
+  /* the Deluxe drivers: the owner's 64x64 art, one frame per character (row) and face (column), about 9 mm a pixel, hands at the belt line */
+  vec4 drvDeluxe(vec2 p, float squash){ vec2 d = (p * .04 + vec2(0., .07)) / .009; d.x = d.x / squash + 32.; if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
+    ivec2 t = ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)); return texelFetch(uDrvTex, t, 0); }
   /* the driver thrown out of the truck (uDrvA.w 2 flying, 3 landed): face on, screaming, arms and legs flailing on uDrvB.xy */
   vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
     vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
     if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(pants, 1.);
+    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) return vec4(dl.rgb, 1.); return r; }
     drvNoWheel = true; vec4 d = rtDrv(g, ch, 1); drvNoWheel = false; if (d.a > .5) r = d;
     if (r.a > .5 && g.y >= 4. && g.y < 8. && abs(g.x + .5) < 1.6 && (distance(r.rgb, sk) < .03 || distance(r.rgb, mo) < .03)) r.rgb = vec3(.12,.03,.04);   /* the scream */
     if ((ch == 5 || ch == 6) && r.a > .5 && abs(g.x + .5) < 2.6 && g.y >= 3. && g.y < 6.) r.rgb = g.y == 5. ? vec3(.03) : (mod(g.x, 2.) < 1. ? vec3(.15) : vec3(.94,.93,.86));
@@ -367,8 +371,9 @@ const OBJ_FS = `
   vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5);
     if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
-    if (p.y >= 4.5) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x); if (ph.y >= 4.5) p = ph; }                           /* the head bobbles on its own */
+    { float hs = uDrvT.x > .5 && sec <= 1 ? 3.2 : 4.5, hk = uDrvT.x > .5 && sec <= 1 ? .5 : 1.; if (p.y >= hs) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x) * hk; if (ph.y >= hs) p = ph; } }                           /* the head bobbles on its own */
     if (sec <= 1 && !pas) p.x -= st * (p.y < 4.5 ? .6 : .35);                                                    /* the body turns into the corner */
+    if (uDrvT.x > .5 && sec <= 1) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec4 dl = drvDeluxe(pd, sec == 1 ? .86 : 1.); return dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); }
     int view = sec <= 1 ? 1 : sec == 2 ? 0 : 2; vec2 s = p;
     if (sec == 1 || sec == 3) s.x /= .86;
     if (sec == 1 && s.y >= 5. && s.y < 10. && abs(s.x) < 2.6) s.x -= uDrvA.z;                                    /* three-quarter: the face turned toward the truck's nose */
@@ -424,7 +429,7 @@ const OBJ_FS = `
     return pc; }
   /* the lamps, chrome and grille of a racing truck */
   vec3 rtDetail(vec3 c, float m, vec3 P, int ch, bool hi){ float y = P.y - .12;
-    if (m == 95.) { vec4 d = drvBill(P.xy, ch); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
+    if (m == 95.) { vec4 d = drvBill(P.xy, ch); if (d.a < .5) discard; return min(d.rgb * (uDrvT.x > .5 && uDrvA.x < 1.5 ? 1.12 : 1.6), vec3(1.)); }
     if (m == 91.) { vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), ch, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 93.) { if (ch != 18) discard; vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), 30, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 94.) { if (ch != 18) discard; vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.46) / .04)), 30, 1) : rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.48) / .04)), 30, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }

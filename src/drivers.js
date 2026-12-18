@@ -5,14 +5,22 @@
    steering; its body leans, pitches and bounces, and its head bobbles, on springs driven by the truck's own recorded motion. Faces blink, glance,
    grin, gasp and laugh where the drawing has a face to do it with. Everything is worked out from the recording at the moment shown, so a
    replay shows exactly the same thing at the same moment, forwards, backwards or scrubbed. */
-const DRV = { mesh: null, cache: new Map() };
-function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 12.4], [-11, 12.4]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
+const DRV = { mesh: null, cache: new Map(), tex: null, img: null };
+/* the Deluxe sheet as a texture (unit 9), made once the picture has loaded */
+function drvTex(gl) { if (DRV.tex) return DRV.tex; if (!DRV.img) { DRV.img = new Image(); DRV.img.src = DELUXE_PNG; } if (!DRV.img.complete || !DRV.img.naturalWidth) return null;
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, DRV.img);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.activeTexture(gl.TEXTURE0); return DRV.tex = t; }
+/* bind the sheet and say which character and face to use; returns whether the Deluxe art is on */
+function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.uDrvT ? drvTex(gl) : null; if (!U.uDrvT) return false; if (!t) { gl.uniform4f(U.uDrvT, 0, 0, 0, 0); return false; }
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 1, row, face, 0); return true; }
+function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 14], [-11, 14]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
 /* velocity and rotation only, for the springs: no wheel objects made */
 function recVQ(rec, k, t) { const r = recAt(rec, t); if (!r) return null; const [i, j, u] = r, A = rec.frames[i], B = rec.frames[j], o = 1 + k * RF;
   return { v: [A[o + 7] + (B[o + 7] - A[o + 7]) * u, A[o + 8] + (B[o + 8] - A[o + 8]) * u, A[o + 9] + (B[o + 9] - A[o + 9]) * u], q: nlerpQ([A[o + 3], A[o + 4], A[o + 5], A[o + 6]], [B[o + 3], B[o + 4], B[o + 5], B[o + 6]], u) }; }
 function recAir(rec, k, i) { const F = rec.frames[i], o = 1 + k * RF + 18; return F[o + 5] === 0 && F[o + RW + 5] === 0 && F[o + 2 * RW + 5] === 0 && F[o + 3 * RW + 5] === 0; }
 /* the driver at time t of recording rec: steering, body and head offsets (in the drawing's pixels, in the truck's frame), expression */
-function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
+function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0, face: 0 };
   if (!rec || !rec.frames.length || k >= rec.n) return out; const key = rec.id + ':' + k + ':' + t.toFixed(4), c0 = DRV.cache.get(key); if (c0) return c0;
   const c = recCar(rec, k, t); out.steer = c.steer;
   /* springs: the body on the seat, the head on the body, pushed by the truck's acceleration (worked out over the last 1.6 seconds) */
@@ -28,6 +36,9 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
   const lat = (() => { const a = recVQ(rec, k, t), z = recVQ(rec, k, Math.max(0, t - .4)), aw = V.mul(V.sub(a.v, z.v), 1 / .4); return Q.rot(Q.inv(a.q), aw)[2]; })(), st = recStandings(rec, t);
   if (air || knock > 3) out.ex = 1; else if (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) out.ex = Math.floor(t * 7) % 2 ? 1 : 2;
   else if (Math.abs(lat) > 6.5 || (st[0] === k && st.length > 1 && hash1(Math.floor(t / 4) + k * 3.1) < .35)) out.ex = 2;
+  /* the Deluxe faces: shocked in the air, laughing just after a jump, angry after a knock, panicked upside down, smiling in a hard corner or in front, sad at the back */
+  { const up = Q.rot(recVQ(rec, k, t).q, [0, 1, 0])[1], last = st.length > 1 && st[st.length - 1] === k && t > 8 && hash1(Math.floor(t / 5) + k * 1.3) < .5;
+    out.face = air ? 2 : (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) ? 3 : knock > 3 ? 1 : up < .35 ? 6 : out.ex === 2 ? 4 : last ? 5 : 0; }
   const ph = (t * .23 + k * .37) % 1; out.blink = ph < .03 && !out.ex ? 1 : 0;
   const win = Math.floor((t + k * 1.7) / 2.7), g = hash1(win * 7.1 + k); if (g < .3 && ((t + k * 1.7) / 2.7) % 1 < .33) out.glance = hash1(g * 13.7) > .5 ? 1 : -1;
   if (DRV.cache.size > 400) DRV.cache.clear(); DRV.cache.set(key, out); return out; }
@@ -44,7 +55,8 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
     const Rw = Q.rot(q, Rl), Uw = Q.rot(q, [0, 1, 0]), Nw = Q.rot(q, n), s = .04, M = [Rw[0] * s, Rw[1] * s, Rw[2] * s, 0, Uw[0] * s, Uw[1] * s, Uw[2] * s, 0, Nw[0], Nw[1], Nw[2], 0, pw[0], pw[1], pw[2], 1];
     const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
     gl.uniform4f(U.uDrvA, sec, Math.sign(Rl[0]) || 1, side, pas); gl.uniform4f(U.uDrvB, pas ? 0 : st.steer, clamp(bx, -2.6, 2.6), clamp(st.b[1], -1.6, 1.6), clamp(hx, -2, 2));
-    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); draw(drvMesh(), U, M); }
+    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); draw(drvMesh(), U, M); }
+  if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0);
   lkPaintOff(gl, U); }
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
