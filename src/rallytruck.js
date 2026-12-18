@@ -5,7 +5,7 @@
    The cab's glass and the driver sit exactly where the block truck's do, so the painted and the cut-out drivers both still fit.
    far = the light version for trucks a long way off: the same shell with fewer facets and no small parts. */
 function buildRallyTruck(hi, far) { const b = MB(), PAINT = [214, 204, 182], DARK = [30, 30, 32], BLK = [17, 17, 19], CHROME = [200, 202, 206], GLASS = [26, 36, 48], LENS = [240, 236, 218], TAIL = [176, 28, 24], ALU = [150, 154, 162], RED = [200, 38, 32];
-  const fx = TRUCK_BASE.wheelX[0], rx = TRUCK_BASE.wheelX[1], X1 = 2.56, X0 = -2.62, AR = .66, AY = .36, SILL = .5, CB = -.5, CF = .98, BELT = 1.24, WI = .52, NA = far ? 5 : 11;
+  const fx = clamp(TRUCK_BASE.wheelX[0], 1.65, 1.75), rx = clamp(TRUCK_BASE.wheelX[1], -1.78, -1.42),   /* the arches follow the wheels as far as the body has room */ X1 = 2.56, X0 = -2.62, AR = .66, AY = .36, SILL = .5, CB = -.5, CF = .98, BELT = 1.24, WI = .52, NA = far ? 5 : 11;
   const sh = (c, s) => [Math.min(255, c[0] * s), Math.min(255, c[1] * s), Math.min(255, c[2] * s)];
   /* one flat quad or triangle; which way it faces doesn't matter (nothing is culled, and the light is worked out per pixel) */
   const Q4 = (p0, p1, p2, p3, col, mat, c1) => { const i0 = mbVert(b, p0, col, mat), i1 = mbVert(b, p1, col, mat), i2 = mbVert(b, p2, c1 || col, mat), i3 = mbVert(b, p3, c1 || col, mat); b.i.push(i0, i1, i2, i0, i2, i3); };
