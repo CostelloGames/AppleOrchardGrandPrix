@@ -360,9 +360,14 @@ const OBJ_FS = `
     vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
     if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(pants, 1.);
-    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) return vec4(dl.rgb, 1.); return r; }
+    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) { r = vec4(dl.rgb, 1.);
+        if (!fly) { vec2 d = (s * .04 + vec2(0., .07)) / .009; d.x += 32.; for (int k = 0; k < 2; k++) { vec2 e = d - vec2(k == 0 ? 24. : 40., 37.);
+            if (max(abs(e.x), abs(e.y)) < 5.5) { vec4 sk = texelFetch(uDrvTex, ivec2(int(32. + (k == 0 ? -9. : 9.)) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - 29), 0); r.rgb = sk.a > .5 ? sk.rgb : vec3(.9,.8,.7); }
+            if (max(abs(e.x), abs(e.y)) < 5. && (abs(e.x - e.y) < 1.3 || abs(e.x + e.y) < 1.3)) r.rgb = vec3(.04); } }
+        return r; } return r; }
     drvNoWheel = true; vec4 d = rtDrv(g, ch, 1); drvNoWheel = false; if (d.a > .5) r = d;
-    if (r.a > .5 && g.y >= 4. && g.y < 8. && abs(g.x + .5) < 1.6 && (distance(r.rgb, sk) < .03 || distance(r.rgb, mo) < .03)) r.rgb = vec3(.12,.03,.04);   /* the scream */
+    if (fly && r.a > .5 && g.y >= 4. && g.y < 8. && abs(g.x + .5) < 1.6 && (distance(r.rgb, sk) < .03 || distance(r.rgb, mo) < .03)) r.rgb = vec3(.12,.03,.04);   /* the scream */
+    if (!fly && r.a > .5 && g.y >= 6. && g.y < 9.) { vec2 e1 = g - vec2(-3., 7.), e2 = g - vec2(1., 7.); if ((abs(e1.x) <= 1. && abs(e1.y) <= 1. && abs(abs(e1.x) - abs(e1.y)) < .5) || (abs(e2.x) <= 1. && abs(e2.y) <= 1. && abs(abs(e2.x) - abs(e2.y)) < .5)) r.rgb = vec3(.04); }   /* X eyes */
     if ((ch == 5 || ch == 6) && r.a > .5 && abs(g.x + .5) < 2.6 && g.y >= 3. && g.y < 6.) r.rgb = g.y == 5. ? vec3(.03) : (mod(g.x, 2.) < 1. ? vec3(.15) : vec3(.94,.93,.86));
     float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46;
     vec2 sL = vec2(-4.2, 3.), sR = vec2(4.2, 3.), hL = sL + 5. * vec2(cos(a1), sin(a1)), hR = sR + 5. * vec2(cos(a2), sin(a2));

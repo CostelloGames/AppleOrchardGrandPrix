@@ -66,17 +66,18 @@ function replayApply(rec, t) { const list = [TRUCK, ...AIS];
 function replayStart(rec) { rec = rec || (REC.cur && REC.cur.frames.length > 30 ? Object.assign({}, REC.cur, { frames: Object.freeze(REC.cur.frames.slice()), ej: (REC.cur.ej || []).slice(), race: null, id: REC.cur.id + 'p' }) : REC.last);
   if (!rec || !rec.frames.length) { say('No race recorded yet: race first, then open the replay.', 3); return false; }
   if (REPLAY.on) replayStop();
-  const B = TRUCK.body, keep = { x: B.x.slice(), q: B.q.slice(), v: B.v.slice(), w: B.w.slice(), wheels: TRUCK.wheels.map(w => ({ hub: w.hub && w.hub.slice(), ang: w.ang, steer: w.steer, contact: w.contact, gt: w.gt, slip: w.slip, vy: w.vy })),
+  const B = TRUCK.body, keep = { ghostT: B.ghostT || 0, x: B.x.slice(), q: B.q.slice(), v: B.v.slice(), w: B.w.slice(), wheels: TRUCK.wheels.map(w => ({ hub: w.hub && w.hub.slice(), ang: w.ang, steer: w.steer, contact: w.contact, gt: w.gt, slip: w.slip, vy: w.vy })),
     ais: AIS.slice(), TIME, pause: S.pause, cam: S.camMode, skin: S.raceSkin, body: S.raceBody, map: S.raceMap, aiLag: PHYS.aiLag, speed: TRUCK.speed, steer: TRUCK.steer, course: RALLY.course && RALLY.course.id, menu: typeof MENU !== 'undefined' && MENU.open };
   REPLAY.saved = keep; REPLAY.rec = rec; REPLAY.on = true; REPLAY.t = 0; REPLAY.playing = true; REPLAY.speed = 1;
   const h = rec.head; if (h.course && RALLY.course && RALLY.course.id !== h.course) { rallyUse(h.course); }
   S.raceSkin = h.skin; S.raceBody = h.body; S.raceMap = h.map; SV_CACHE = Object.create(null);
   AIS.length = 0; for (let k = 1; k < rec.n; k++) { const A = replayPuppet(k - 1); A.name = rec.cars[k].name; AIS.push(A); }
+  B.ghostT = 0;   /* no see-through 'just put back on the road' fade in the replay (its timer is frozen while the replay runs) */
   S.pause = true; if (S.camMode === 'cab') S.camMode = 'chase'; PHYS.aiLag = 0; CAM.force = null;
   if (typeof MENU !== 'undefined' && MENU.open && MENU.el) MENU.el.style.display = 'none';
   document.body.classList.add('replaying'); replayApply(rec, 0); if (typeof studioOpen === 'function') studioOpen(rec); return true; }
 function replayStop() { if (!REPLAY.on) return; const k = REPLAY.saved, B = TRUCK.body; REPLAY.on = false; REPLAY.rec = null;
-  B.x = k.x; B.q = k.q; B.v = k.v; B.w = k.w; TRUCK.wheels.forEach((w, j) => Object.assign(w, k.wheels[j])); TRUCK.speed = k.speed; TRUCK.steer = k.steer;
+  B.x = k.x; B.q = k.q; B.v = k.v; B.w = k.w; B.ghostT = k.ghostT; TRUCK.wheels.forEach((w, j) => Object.assign(w, k.wheels[j])); TRUCK.speed = k.speed; TRUCK.steer = k.steer;
   AIS.length = 0; for (const A of k.ais) AIS.push(A); TIME = k.TIME; S.pause = k.pause; S.camMode = k.cam; S.raceSkin = k.skin; S.raceBody = k.body; S.raceMap = k.map; PHYS.aiLag = k.aiLag; SV_CACHE = Object.create(null);
   if (k.course && RALLY.course && RALLY.course.id !== k.course) rallyUse(k.course);
   document.body.classList.remove('replaying'); if (typeof studioClose === 'function') studioClose(); if (k.menu && typeof MENU !== 'undefined' && MENU.el) MENU.el.style.display = ''; }
