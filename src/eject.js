@@ -1,4 +1,4 @@
-/* ===== ejection: spin or roll the truck hard enough and the driver flies out =====
+/* ===== ejection: roll a truck over (about a roll and a half) and its driver flies out =====
    He leaves through the driver's window on a thrown arc (the truck's own speed, plus up and out), arms and legs flailing, screaming. A camera
    rides the arc just ahead of his face, looking back at him, so he comes up at you with his little body trailing behind. He lands, sits a
    moment, and the truck is put back on the course with him in it. The flight is a plain arc from where and how he left, so it is written
@@ -13,34 +13,52 @@ function ejAt(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
 /* which ejection, if any, is going on for truck k at time t of a recording */
 function ejOfRec(rec, k, t) { if (!rec || !rec.ej) return null; for (const ev of rec.ej) if (ev.k === k) { const a = ejAt(ev, t); if (a && a.st !== 'done') return a; } return null; }
 /* the ejection for truck k now, live or in the replay */
-function ejNow(k) { if (REPLAY.on) return ejOfRec(REPLAY.rec, k, REPLAY.t); if (EJ.cur && EJ.cur.k === k) { const a = ejAt(EJ.cur, TIME); return a && a.st !== 'done' ? a : null; } return null; }
+function ejNow(k) { if (REPLAY.on) return ejOfRec(REPLAY.rec, k, REPLAY.t); return ejLive(k); }
 /* the camera that rides the arc: ahead of him along his flight, a little above, looking back at his face */
 function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]); let vh = V.norm(a.v); if (a.st === 'land') vh = V.norm([a.v[0], 0, a.v[2]]);
   let u = V.sub([0, 1, 0], V.mul(vh, vh[1])); u = V.len(u) < .05 ? [1, 0, 0] : V.norm(u); const side = V.norm(V.cross(vh, u));
   const k = a.st === 'land' ? smooth(clamp((a.dt - a.ev.tl) / .8, 0, 1)) : 0, wob = Math.sin(a.dt * 7) * .12;
   const pos = V.add(head, V.add(V.add(V.mul(vh, 1.7 + 2.3 * k), V.mul(u, .85 + 1.4 * k)), V.mul(side, .35 + wob)));
-  return { pos, at: head, up: V.norm(V.add(u, V.mul(side, wob * .5))) }; }
+  const f = V.norm(V.sub(head, pos)); let uw = V.sub([0, 1, 0], V.mul(f, f[1])); if (V.len(uw) < .3) uw = V.sub(u, V.mul(f, V.dot(u, f))); uw = V.norm(uw);
+  return { pos, at: head, up: V.norm(V.add(uw, V.mul(side, wob * .3))) }; }
 
-/* ---- live: watch the player's truck, throw him out, run the shot, put the truck back ---- */
+/* ---- live: every truck is watched; a driver goes out only after the truck has really rolled (or flipped end over end) about
+   a roll and a half without settling back on its wheels. A hard knock or a spin is not enough. ---- */
+EJ.live = []; EJ.rs = new Map(); EJ.coolK = new Map();
+function ejCars() { return [TRUCK, ...AIS]; }
+function ejLive(k) { for (const ev of EJ.live) if (ev.k === k) { const a = ejAt(ev, TIME); if (a && a.st !== 'done') return a; } return null; }
 function ejStart(k, T) { const B = T.body, rec = REC.cur, q = B.q, o = V.sub(B.x, Q.rot(q, B.com)), seat = V.add(o, Q.rot(q, [-.12, 1.43, -.36]));
-  const out = B.dirW([0, 0, -1]), up = [0, 1, 0], v0 = V.add(V.add(V.mul(B.v, .7), V.mul(out, 4.5)), V.mul(up, 7.5 + Math.min(4, V.len(B.w))));
-  const ev = { k, t0: TIME, p0: seat, v0, skin: k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1) }; EJ.cur = ev;
+  const out = B.dirW([0, 0, -1]), v0 = V.add(V.add(V.mul(B.v, .7), V.mul(out, 4.5)), [0, 7.5 + Math.min(4, V.len(B.w)), 0]);
+  const ev = { k, t0: TIME, p0: seat, v0, skin: k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1) }; EJ.live.push(ev); if (k === 0) EJ.cur = ev;
   if (rec) { rec.ej = rec.ej || []; rec.ej.push({ k, t0: TIME - rec.T0, p0: seat, v0, skin: ev.skin }); }
-  try { auNoiseHit(200, 1, 1.4, .5 * sv('vol'), 'bandpass'); } catch (e) { } if (typeof announce === 'function') announce('Ejected!'); }
-function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 'undefined' && MENU.open) || DRIVE.plane || DRIVE.hoe) return; EJ.cool = Math.max(0, EJ.cool - dt);
-  if (EJ.cur) { const a = ejAt(EJ.cur, TIME); if (!a || a.st === 'done') { EJ.cur = null; EJ.cool = 2.5; resetTruck(); } return; }
-  if (EJ.cool > 0 || (RALLY.race && RALLY.race.st === 'count')) return; const B = TRUCK.body, up = B.dirW([0, 1, 0]), yawR = V.dot(B.w, up), roll = V.len(V.sub(B.w, V.mul(up, yawR)));
-  const th = (+(S.raceEjectAt ?? 100)) / 100; if ((roll > 3.4 * th && up[1] < .6) || Math.abs(yawR) > 5 * th) ejStart(0, TRUCK); }
+  const near = V.len(V.sub(seat, CAM.pos)) < 45; try { if (near) auNoiseHit(200, 1, 1.4, .5 * sv('vol'), 'bandpass'); } catch (e) { }
+  if (typeof announce === 'function') announce(k === 0 ? 'Ejected!' : ((AIS[k - 1] && AIS[k - 1].name) || 'A truck') + ': driver ejected!'); }
+function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 'undefined' && MENU.open) || DRIVE.plane || DRIVE.hoe) return;
+  /* finished flights: the truck goes back on the course with its driver */
+  EJ.live = EJ.live.filter(ev => { const a = ejAt(ev, TIME); if (a && a.st !== 'done') return true; EJ.coolK.set(ev.k, TIME + 2.5); EJ.rs.delete(ev.k);
+    if (ev.k === 0) { EJ.cur = null; resetTruck(); } else { const A = AIS[ev.k - 1]; if (A) { A.ejected = false; aiReset(A); } } return false; });
+  if (RALLY.race && RALLY.race.st === 'count') return; const need = Math.max(.25, +(S.raceEjectRolls ?? 1.5)) * 2 * Math.PI;
+  ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, flip: 0, calm: 0 });
+    const up = B.dirW([0, 1, 0]), on = (T.wheels || []).filter(w => w.contact).length; st.roll += V.dot(B.w, B.dirW([1, 0, 0])) * dt; st.flip += V.dot(B.w, B.dirW([0, 0, 1])) * dt;
+    if (up[1] > .8 && on >= 3) { st.calm += dt; if (st.calm > .5) st.roll = st.flip = 0; } else st.calm = 0;
+    if (Math.abs(st.roll) >= need || Math.abs(st.flip) >= need) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
+/* an AI truck whose driver is out is not put back by its own "I'm upside down" rule until he has landed */
+{ const o = aiReset; aiReset = function (A) { if (A && A.ejected) return; return o(A); }; }
 { const o = updateCamera; updateCamera = function (dt) { if (REPLAY.on) return o(dt); try { ejTick(dt); } catch (e) { console.warn('eject', e); } o(dt);
     if (EJ.cur && S.raceEjectCam !== false) { const a = ejAt(EJ.cur, TIME); if (a && a.st !== 'done') { const c = ejCamPose(a); CAM.pos = c.pos; CAM.at = c.at; CAM.up = c.up; CAM.fov = 64; } } }; }
 
 /* ---- drawing the flier: the same pixel driver on a taller card (room for legs), head-first along his flight, facing the camera ---- */
 function ejMesh() { if (EJ.mesh) return EJ.mesh; const b = MB(), v = [[-12, -8], [12, -8], [12, 13], [-12, 13]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.mesh = mbFinish(b); }
-function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip)); let vh = a.st === 'land' ? [0, 1, 0] : V.norm(a.v);
-  let Up = V.sub(vh, V.mul(N, V.dot(vh, N))); if (V.len(Up) < .05) Up = V.sub([0, 1, 0], V.mul(N, N[1])); Up = V.norm(Up); const R = V.norm(V.cross(Up, N)), s = .04;
+/* he starts near upright and turns slowly in front of the camera: each flight its own start tilt, speed and direction (worked out from the
+   event, so the replay matches); on landing he rights himself */
+function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9), a0 = (h1 - .5) * 1.1, w = (h2 < .5 ? -1 : 1) * (.9 + 1.4 * Math.abs(h2 - .5) * 2);
+  if (a.st === 'fly') return a0 + w * a.dt; const at = a0 + w * ev.tl; return at * (1 - smooth(clamp((a.dt - ev.tl) / .45, 0, 1))); }
+function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
+  let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N)), an = ejSpin(a);
+  const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04;
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
   rtPaint(gl, U, null, k === 0, k - 1); const ph = a.dt * (a.st === 'fly' ? 13 : 3);
   gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, Math.sin(ph), Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); drvDeluxeSet(gl, U, clamp(a.ev.skin ?? 0, 0, 19), a.st === 'fly' ? 6 : 2); draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); lkPaintOff(gl, U); }
-{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { const n = REPLAY.on ? REPLAY.rec.n : 1 + AIS.length; for (let k = 0; k < n; k++) { const a = ejNow(k); if (a) ejDraw(gl, U, draw, a, k); } } catch (e) { console.warn('eject draw', e); } }; }
+{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { const n = REPLAY.on ? REPLAY.rec.n : 1 + AIS.length; for (let k = 0; k < n; k++) { const a = ejNow(k); if (a && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, k); } } catch (e) { console.warn('eject draw', e); } }; }
 /* the seat is empty while he is out */
 { const o = drvDraw; drvDraw = function (gl, U, draw, T, k, mp, q, noDriver) { return o(gl, U, draw, T, k, mp, q, noDriver || (ejOn() && !!ejNow(k))); }; }
