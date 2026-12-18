@@ -95,7 +95,10 @@ async function recFromBuffer(buf) { let u8 = new Uint8Array(buf); if (u8[0] === 
   const dv = new DataView(u8.buffer, u8.byteOffset); if (dv.getUint32(0, true) !== 0x52474f41) throw new Error('not an Apple Orchard race file');
   const hl = dv.getUint32(4, true), h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl))), L = 1 + h.n * h.rf, off = 8 + hl, all = new Float32Array(u8.slice(off, off + h.nf * L * 4).buffer), frames = [];
   for (let i = 0; i < h.nf; i++) frames.push(all.subarray(i * L, (i + 1) * L)); Object.freeze(frames); return { id: h.id, n: h.n, cars: h.cars, head: h.head, T0: h.T0, frames, race: null }; }
-function downloadBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+/* inside the Claude artifact viewer a file is handed over through its downloads service; elsewhere a plain download link */
+async function downloadBlob(blob, name) { try { if (window.claude && window.claude.use) { const d = await window.claude.use('downloads'); if (d) { await d.save({ filename: name, data: blob }); return; } } } catch (e) { if (e && /declin|cancel/i.test(e.message || e.code || '')) return; }
+  downloadLink(blob, name); }
+function downloadLink(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 function pickFile(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
 /* a few saved races and projects kept in the browser, where it allows */
 const IDB = { db: null, open() { if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { try { const r = indexedDB.open('orchardStudio', 1); r.onupgradeneeded = () => { r.result.createObjectStore('races'); r.result.createObjectStore('projects'); }; r.onsuccess = () => res(this.db = r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); },
