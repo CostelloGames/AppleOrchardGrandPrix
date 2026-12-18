@@ -82,7 +82,7 @@ function replayStop() { if (!REPLAY.on) return; const k = REPLAY.saved, B = TRUC
   document.body.classList.remove('replaying'); if (typeof studioClose === 'function') studioClose(); if (k.menu && typeof MENU !== 'undefined' && MENU.el) MENU.el.style.display = ''; }
 /* each frame: move the playhead, then put every truck where it was */
 function replayTick(dt) { const R = REPLAY, rec = R.rec, D = recDur(rec);
-  if (R.playing) { R.t += dt * R.speed; if (R.t > D) { if (R.loop) R.t = 0; else { R.t = D; R.playing = false; } } if (R.t < 0) { if (R.loop) R.t = D; else { R.t = 0; R.playing = false; } } }
+  if (R.playing) { R.t += dt * R.speed * (typeof studioRate === 'function' ? studioRate(dt) : 1); if (R.t > D) { if (R.loop) R.t = 0; else { R.t = D; R.playing = false; } } if (R.t < 0) { if (R.loop) R.t = D; else { R.t = 0; R.playing = false; } } }
   R.sdt = R.playing && R.speed > 0 ? Math.min(.05, dt * R.speed) : 0; replayApply(rec, R.t); TIME = rec.T0 + R.t; }
 { const o = controls; controls = function (dt) { if (REPLAY.on) return; return o(dt); }; }
 { const o = updateCamera; updateCamera = function (dt) { if (!REPLAY.on) return o(dt); replayTick(dt); if (typeof studioFrame === 'function') studioFrame(dt); else o(dt); }; }

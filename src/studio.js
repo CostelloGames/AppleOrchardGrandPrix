@@ -6,7 +6,7 @@
 const KEYS36 = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP',
   'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM'], KEYLAB = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM';
 const STUDIO = { cams: [], cuts: [], presets: [], nextId: 1, bank: 0, active: 0, sub: -1, mode: 'live', recBc: false, recBuf: null, selCut: -1, selCar: 0, edit: -1, keys: new Set(), view: null, prevView: null,
-  showUI: true, fine: false, moveSpd: 8, rotSpd: 60, dofQ: 24, standings: true, waitKey: null, auto: new Map(), ui: null, recId: null, dirty: 0, pad: {} };
+  showUI: true, slowOn: false, slowSpd: .25, slowEase: .35, rate: 1, trEase: .35, prevTarget: 1, fine: false, moveSpd: 8, rotSpd: 60, dofQ: 24, standings: true, waitKey: null, auto: new Map(), ui: null, recId: null, dirty: 0, pad: {} };
 const CAM_TYPES = [['tripod', 'Tripod'], ['tracking', 'Tracking'], ['rigid', 'Rigid mount'], ['gimbal', 'Gimbal mount'], ['chase', 'Floating chase'], ['orbit', 'Orbit'], ['cluster', 'Cluster cam']];
 const TRACK_MODES = [['manual', 'Manual aim'], ['lead', 'Follow lead car'], ['last', 'Follow last car'], ['car', 'Follow this car'], ['nearest', 'Follow nearest car']];
 const STAB_MODES = [['rigid', 'Fully rigid'], ['horizon', 'Horizon lock'], ['partial', 'Partial'], ['gimbal', 'Smooth gimbal']];
@@ -123,6 +123,27 @@ function clusterMake(n) { const c = camAdd(camDefaults('cluster'), 'Cluster ' + 
   for (let i = 0; i < n; i++) { const s = camDefaults('sub'); s.pos = V.mul(r, (i - (n - 1) / 2) * .7); s.pos[1] = (i % 2) * .35; s.yaw = c.yaw; s.pitch = 0; s.track = { mode: 'car', car: i % rec.n, offYaw: 0, offPitch: 0 }; s.lens = { fov: 8, focusMode: 'tracked', focusDist: 60, dof: true, dofAmt: 1.4, focusSpeed: .3 };
     s.fx = { shake: false, shakeAmt: .5, shakeSens: 1, blur: false, blurAmt: .6, shutter: 180 }; delete s.subs; delete s.slot; s.name = 'Lens ' + (i + 1); c.subs.push(s); } return c; }
 
+/* ---------- slow motion ----------
+   Each cut can have its own speed (and a camera can have a default speed used by its cuts). When the broadcast plays, the replay runs at
+   the cut's speed; the change is a hard snap or a ramp, set on the slow cut (its ramp is used going in and coming out). The slow-mo key
+   slows whatever is on screen, and while a broadcast is being recorded it writes the slow-down and speed-up onto the timeline. */
+const SPD_OPTS = [[2, '2×'], [1.5, '1.5×'], [1, 'Full speed'], [.75, '¾×'], [.5, '½×'], [.33, '⅓×'], [.25, '¼×'], [.15, '0.15×'], [.1, '0.1×']];
+const EASE_OPTS = [[0, 'Snap'], [.35, 'Quick ramp'], [1, 'Slow ramp']];
+const spdLabel = v => { const o = SPD_OPTS.find(x => Math.abs(x[0] - v) < 1e-3); return o ? (o[0] === 1 ? '1×' : o[1]) : v + '×'; };
+function cutSpeed(c) { if (!c) return 1; if (c.spd !== undefined && c.spd !== null) return c.spd; const cam = camById(c.cam); return cam && cam.spd ? cam.spd : 1; }
+function cutEase(c) { if (!c) return .35; if (c.ease !== undefined && c.ease !== null) return c.ease; const cam = camById(c.cam); return cam && cam.ease !== undefined ? cam.ease : .35; }
+function studioRate(dt) { const t = REPLAY.t; let target = 1, ease = .35;
+  if (STUDIO.slowOn) { target = STUDIO.slowSpd; ease = STUDIO.slowEase; }
+  else if (STUDIO.mode === 'program' && STUDIO.cuts.length && !STUDIO.recBc) { const c = cutAt(t); target = cutSpeed(c); ease = cutEase(c); }
+  else { const a = onAir(t); if (a && a.cam.spd) { target = a.cam.spd; ease = a.cam.ease ?? .35; } }
+  if (target !== STUDIO.prevTarget) { STUDIO.trEase = target !== 1 ? ease : STUDIO.lastEase ?? ease; STUDIO.prevTarget = target; } if (target !== 1) STUDIO.lastEase = ease;
+  const e = STUDIO.trEase; if (!(e > 0) || !(dt > 0)) STUDIO.rate = target; else { STUDIO.rate += (target - STUDIO.rate) * (1 - Math.exp(-dt / (e / 3))); if (Math.abs(STUDIO.rate - target) < .003) STUDIO.rate = target; }
+  return STUDIO.rate; }
+function recPush(c) { const L = STUDIO.recBuf.cuts, last = L[L.length - 1]; if (last && L.length > 1 && c.t - last.t < .2) { if (last.spd !== undefined && c.spd === undefined) { c.spd = last.spd; c.ease = last.ease; } L[L.length - 1] = Object.assign(c, { t: last.t }); } else L.push(c); }
+function slowToggle(on) { on = on === undefined ? !STUDIO.slowOn : on; if (on === STUDIO.slowOn) return; STUDIO.slowOn = on;
+  if (STUDIO.recBc && STUDIO.recBuf) recPush({ t: REPLAY.t, cam: STUDIO.active, sub: STUDIO.sub, spd: on ? STUDIO.slowSpd : 1, ease: STUDIO.slowEase });
+  studioDraw(); }
+
 /* ---------- which camera is on air ---------- */
 function cutAt(t) { const C = STUDIO.cuts; let r = null; for (const c of C) { if (c.t <= t + 1e-6) r = c; else break; } return r || C[0] || null; }
 function onAir(t) { let id = STUDIO.active, sub = STUDIO.sub; if (STUDIO.mode === 'program' && STUDIO.cuts.length && !STUDIO.recBc) { const c = cutAt(t); id = c.cam; sub = c.sub; }
@@ -174,11 +195,11 @@ function presetApplyAll(p) { if (!p) return; const d = TRUCK_BASE.dims, h = [d[0
 
 /* ---------- cutting ---------- */
 function camCut(id, sub) { STUDIO.active = id; STUDIO.sub = sub === undefined ? -1 : sub; STUDIO.edit = -1;
-  if (STUDIO.recBc && STUDIO.recBuf) STUDIO.recBuf.cuts.push({ t: REPLAY.t, cam: id, sub: STUDIO.sub }); else if (STUDIO.mode === 'program') STUDIO.mode = 'live'; studioDraw(); }
-function bcRecord(on) { if (on === STUDIO.recBc) return; if (on) { STUDIO.recBc = true; STUDIO.mode = 'live'; STUDIO.recBuf = { t0: REPLAY.t, cuts: [{ t: REPLAY.t, cam: STUDIO.active, sub: STUDIO.sub }] }; if (!REPLAY.playing) { REPLAY.playing = true; if (REPLAY.speed <= 0) REPLAY.speed = 1; } }
+  if (STUDIO.recBc && STUDIO.recBuf) recPush(Object.assign({ t: REPLAY.t, cam: id, sub: STUDIO.sub }, STUDIO.slowOn ? { spd: STUDIO.slowSpd, ease: STUDIO.slowEase } : {})); else if (STUDIO.mode === 'program') STUDIO.mode = 'live'; studioDraw(); }
+function bcRecord(on) { if (on === STUDIO.recBc) return; if (on) { STUDIO.recBc = true; STUDIO.mode = 'live'; STUDIO.recBuf = { t0: REPLAY.t, cuts: [Object.assign({ t: REPLAY.t, cam: STUDIO.active, sub: STUDIO.sub }, STUDIO.slowOn ? { spd: STUDIO.slowSpd, ease: STUDIO.slowEase } : {})] }; if (!REPLAY.playing) { REPLAY.playing = true; if (REPLAY.speed <= 0) REPLAY.speed = 1; } }
   else { const B = STUDIO.recBuf, t1 = Math.max(REPLAY.t, B.t0); STUDIO.recBc = false; STUDIO.recBuf = null; const after = cutAt(t1 + 1e-4), keep = STUDIO.cuts.filter(c => c.t < B.t0 - 1e-6 || c.t > t1 + 1e-6);
     const add = B.cuts.filter(c => c.t <= t1 + 1e-6); if (after && !keep.some(c => Math.abs(c.t - t1) < 1e-3) && t1 < recDur(REPLAY.rec) - .05) add.push({ t: t1 + 1e-3, cam: after.cam, sub: after.sub });
-    STUDIO.cuts = keep.concat(add).sort((a, b) => a.t - b.t); STUDIO.cuts = STUDIO.cuts.filter((c, i, A) => i === 0 || !(c.cam === A[i - 1].cam && c.sub === A[i - 1].sub)); STUDIO.mode = 'program'; say('Broadcast recorded: ' + add.length + ' cut' + (add.length === 1 ? '' : 's') + '. Playing it back in Program.', 2.5); studioDirty(); }
+    STUDIO.cuts = keep.concat(add).sort((a, b) => a.t - b.t); STUDIO.cuts = STUDIO.cuts.filter((c, i, A) => i === 0 || !(c.cam === A[i - 1].cam && c.sub === A[i - 1].sub && cutSpeed(c) === cutSpeed(A[i - 1]))); STUDIO.mode = 'program'; say('Broadcast recorded: ' + add.length + ' cut' + (add.length === 1 ? '' : 's') + '. Playing it back in Program.', 2.5); studioDirty(); }
   studioDraw(); }
 function cutInsert() { const t = REPLAY.t, i = STUDIO.cuts.findIndex(c => Math.abs(c.t - t) < .02), c = { t, cam: STUDIO.active, sub: STUDIO.sub }; if (i >= 0) STUDIO.cuts[i] = c; else STUDIO.cuts.push(c); STUDIO.cuts.sort((a, b) => a.t - b.t); STUDIO.selCut = STUDIO.cuts.indexOf(c); studioDirty(); studioDraw(); }
 function cutDelete() { if (STUDIO.selCut < 0) return; STUDIO.cuts.splice(STUDIO.selCut, 1); STUDIO.selCut = -1; studioDirty(); studioDraw(); }
@@ -229,7 +250,7 @@ function studioSaveProject() { const p = studioProject(); store.set('studioProje
 async function studioOpenProject() { const f = await pickFile('.json,application/json'); if (!f) return; try { const p = JSON.parse(await f.text()); if (p.rec && REPLAY.rec && p.rec !== REPLAY.rec.id) say('That project was made on a different race; its cameras are loaded anyway.', 3.5); studioLoadProject(p); studioDraw(); } catch (e) { say('Could not open that project: ' + e.message, 4); } }
 
 /* ---------- keys and mouse while the studio is open ---------- */
-const STUDIO_KEYS = new Set(['Space', 'Comma', 'Period', 'Minus', 'Equal', 'Home', 'End', 'Tab', 'Enter', 'Backquote', 'Escape', 'Backslash', 'Delete', 'Insert', 'BracketLeft', 'BracketRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Slash', ...KEYS36]);
+const STUDIO_KEYS = new Set(['Space', 'Comma', 'Period', 'Minus', 'Equal', 'Home', 'End', 'Tab', 'Enter', 'Backquote', 'Escape', 'Backslash', 'Delete', 'Insert', 'BracketLeft', 'BracketRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Slash', 'Quote', ...KEYS36]);
 const SPEEDS = [-4, -2, -1, -.5, -.25, .1, .25, .5, 1, 2, 4];
 addEventListener('keydown', e => { if (!REPLAY.on) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
   STUDIO.keys.add(e.code); if (!STUDIO_KEYS.has(e.code) && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) { e.stopImmediatePropagation(); return; }
@@ -245,7 +266,7 @@ addEventListener('keydown', e => { if (!REPLAY.on) return; const tag = e.target 
   else if (c === 'Enter') bcRecord(!STUDIO.recBc); else if (c === 'Backquote') STUDIO.mode = STUDIO.mode === 'program' ? 'live' : 'program';
   else if (c === 'Escape') { replayStop(); return; } else if (c === 'Backslash') STUDIO.showUI = !STUDIO.showUI; else if (c === 'Delete') cutDelete(); else if (c === 'Insert') cutInsert();
   else if (c === 'BracketLeft' || c === 'BracketRight') { const v = onAir(R.t); if (v) { const L = v.cam.type === 'cluster' && v.k >= 0 ? v.cam.subs[v.k].lens : v.cam.lens; L.fov = clamp(L.fov * (c === 'BracketRight' ? .85 : 1.18), 1, 120); studioDirty(); } }
-  else if (c === 'Slash') STUDIO.fine = !STUDIO.fine;
+  else if (c === 'Slash') STUDIO.fine = !STUDIO.fine; else if (c === 'Quote') slowToggle();
   studioDraw(); }, true);
 addEventListener('keyup', e => { STUDIO.keys.delete(e.code); if (REPLAY.on) e.stopImmediatePropagation(); }, true);
 addEventListener('blur', () => STUDIO.keys.clear());
@@ -297,6 +318,9 @@ function studioDraw() { if (!STUDIO.ui || !REPLAY.on) return; const U = STUDIO.u
   tb(R.playing ? '❚❚' : '▶', () => R.playing = !R.playing, 'keep', 'Play / pause (Space)'); tb('|▶︎', () => { R.playing = false; R.t = Math.min(recDur(rec), R.t + 1 / 60); }, '', 'Forward one frame ( . )');
   const tc = document.createElement('span'); tc.className = 'tc keep'; tc.id = 'stc'; U.top.append(tc);
   tb('−', () => { const e = new KeyboardEvent('keydown', { code: 'Minus' }); dispatchEvent(e); }, '', 'Slower / reverse ( - )'); const sp = document.createElement('span'); sp.id = 'sspd'; U.top.append(sp); tb('+', () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Equal' })); }, '', 'Faster ( = )');
+  tb(STUDIO.slowOn ? 'SLOW-MO ON (\')' : 'Slow-mo (\')', () => slowToggle(), STUDIO.slowOn ? 'on keep' : 'keep', 'Slow everything down now; while recording the broadcast, the slow-down goes onto the timeline');
+  { const ss = document.createElement('select'); ss.className = 'keep'; ss.title = 'How slow the slow-mo key goes'; for (const [v, n] of SPD_OPTS.filter(x => x[0] < 1)) { const o = document.createElement('option'); o.value = v; o.textContent = n; ss.append(o); } ss.value = STUDIO.slowSpd; ss.style.flex = 'none'; ss.onchange = () => { STUDIO.slowSpd = +ss.value; studioDirty(); }; U.top.append(ss);
+    const se = document.createElement('select'); se.className = 'keep'; se.title = 'How the slow-mo key goes in and out'; for (const [v, n] of EASE_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; se.append(o); } se.value = STUDIO.slowEase; se.style.flex = 'none'; se.onchange = () => { STUDIO.slowEase = +se.value; studioDirty(); }; U.top.append(se); }
   tb('Loop', () => R.loop = !R.loop, R.loop ? 'on' : ''); tb(STUDIO.recBc ? '● REC broadcast' : '● Record broadcast', () => bcRecord(!STUDIO.recBc), STUDIO.recBc ? 'rec keep' : 'keep', 'Record your cuts onto the broadcast (Enter)');
   tb(STUDIO.mode === 'program' ? 'Program (edit plays)' : 'Live (you cut)', () => STUDIO.mode = STUDIO.mode === 'program' ? 'live' : 'program', STUDIO.mode === 'program' ? 'on keep' : 'keep', 'Program plays the edited broadcast; Live is you switching (` key)');
   tb('Save race', () => studioSaveRace()); tb('Open race', () => studioLoadRace()); tb('Save project', () => studioSaveProject()); tb('Open project', () => studioOpenProject());
@@ -311,7 +335,7 @@ function studioDraw() { if (!STUDIO.ui || !REPLAY.on) return; const U = STUDIO.u
     else { c.car = v.subject >= 0 ? v.subject : nearestCar(v.pos, R.t); } camAdd(c); camCut(c.id); };
   for (const [ty, nm] of CAM_TYPES) if (ty !== 'cluster') btn(nb, nm, () => newCam(ty)); btn(nb, 'Cluster ×5', () => camCut(clusterMake(5).id)); btn(nb, 'Cluster ×7', () => camCut(clusterMake(7).id));
   btn(nb, 'Cluster ×…', () => { const n = clamp(parseInt(prompt('How many lenses in the cluster?', '10')) || 0, 1, 24); if (n) camCut(clusterMake(n).id); });
-  const hl = document.createElement('div'); hl.className = 'hint'; hl.style.marginTop = '6px'; hl.innerHTML = 'Keys: 1–0, Q–P, A–L, Z–M cut · Shift+1–9 a cluster lens (Shift+0 auto) · arrows move · Shift+arrows aim · PgUp/PgDn height · Ctrl or / fine · [ ] zoom · drag to aim · wheel zoom · Space play · , . frame · − = speed · Enter record · ` program/live · Ins add cut · Del remove cut<br>Pad: left stick move, right stick aim, R1/L1 up/down, A play, Y record, B add cut, X fine, D-pad cameras, triggers scrub'; U.bank.append(hl);
+  const hl = document.createElement('div'); hl.className = 'hint'; hl.style.marginTop = '6px'; hl.innerHTML = 'Keys: 1–0, Q–P, A–L, Z–M cut · Shift+1–9 a cluster lens (Shift+0 auto) · arrows move · Shift+arrows aim · PgUp/PgDn height · Ctrl or / fine · [ ] zoom · drag to aim · wheel zoom · Space play · , . frame · − = speed · Enter record · \' slow-mo · ` program/live · Ins add cut · Del remove cut<br>Pad: left stick move, right stick aim, R1/L1 up/down, A play, Y record, B add cut, X fine, D-pad cameras, triggers scrub'; U.bank.append(hl);
   studioInspector(); studioTimeline(); studioHud(); }
 function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air = onAir(R.t); U.insp.textContent = ''; if (!air) return; const cam = air.cam, sub = cam.type === 'cluster' && air.k >= 0 ? cam.subs[air.k] : null;
   const P = U.insp, sec = t => { const h = document.createElement('h4'); h.textContent = t; P.append(h); }, row = (label) => { const r = document.createElement('div'); r.className = 'r'; const s = document.createElement('span'); s.textContent = label; r.append(s); P.append(r); return r; };
@@ -322,6 +346,8 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   const chk = (o, path, label) => { const r = row(label), i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!getP(o, path); i.onchange = () => { if (cam.locked) { i.checked = !!getP(o, path); return; } setP(o, path, i.checked); ch(); studioDraw(); }; r.append(i); return i; };
   sec('ON AIR'); { const r = row('Name'), i = document.createElement('input'); i.type = 'text'; i.value = cam.name; i.onchange = () => { cam.name = i.value; ch(); studioDraw(); }; r.append(i); }
   { const r = row('Key'); const k = document.createElement('span'); k.className = 'kc'; k.textContent = camKey(cam); r.append(k); btn(r, STUDIO.waitKey === cam.id ? 'press a key…' : 'Change', () => STUDIO.waitKey = cam.id); }
+  { const r = row('Plays at'), s = document.createElement('select'); for (const [v, n] of SPD_OPTS) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = cam.spd || 1; s.title = 'A slow-motion camera: the replay slows down whenever the broadcast cuts to it'; s.onchange = () => { cam.spd = +s.value === 1 ? undefined : +s.value; ch(); studioDraw(); }; r.append(s);
+    if (cam.spd) { const e = document.createElement('select'); for (const [v, n] of EASE_OPTS) { const op = document.createElement('option'); op.value = v; op.textContent = n; e.append(op); } e.value = cam.ease ?? .35; e.onchange = () => { cam.ease = +e.value; ch(); }; r.append(e); } }
   { const r = row('Kind'), s = document.createElement('select'); for (const [v, n] of CAM_TYPES) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = cam.type; s.disabled = cam.type === 'cluster'; s.onchange = () => { if (!cam.locked) camSetType(cam, s.value, R.t); studioDraw(); }; r.append(s); }
   { const r = row(''); btn(r, cam.locked ? '🔒 Locked' : 'Lock', () => { cam.locked = !cam.locked; ch(); }, cam.locked ? 'on' : ''); btn(r, 'Copy', () => { const c = JSON.parse(JSON.stringify(cam)); c.id = STUDIO.nextId++; camAdd(c, cam.name + ' copy'); camCut(c.id); });
     btn(r, 'Delete', () => { if (STUDIO.cams.length < 2) return; STUDIO.cams.splice(STUDIO.cams.indexOf(cam), 1); STUDIO.cuts = STUDIO.cuts.filter(c => c.cam !== cam.id); STUDIO.active = STUDIO.cams[0].id; ch(); });
@@ -357,9 +383,15 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
 function studioTimeline() { const U = STUDIO.ui; U.tlb.textContent = ''; const b = (l, f, c, t) => btn(U.tlb, l, f, c, t);
   b('Add cut here (Ins)', cutInsert); b('Remove cut (Del)', cutDelete, '', 'Remove the selected cut'); b('Cut uses on-air camera', () => { if (STUDIO.selCut >= 0) { const c = STUDIO.cuts[STUDIO.selCut]; c.cam = STUDIO.active; c.sub = STUDIO.sub; studioDirty(); } }, '', 'Or double-click the cut');
   b('Clear all cuts', () => { if (confirm('Remove every cut from the broadcast?')) { STUDIO.cuts = []; STUDIO.selCut = -1; studioDirty(); } });
+  if (STUDIO.selCut >= 0 && STUDIO.cuts[STUDIO.selCut]) { const c = STUDIO.cuts[STUDIO.selCut], lab = document.createElement('span'); lab.textContent = '  This cut plays at '; U.tlb.append(lab);
+    const sp = document.createElement('select'); const o0 = document.createElement('option'); o0.value = 'cam'; o0.textContent = "the camera's speed (" + spdLabel((camById(c.cam) || {}).spd || 1) + ')'; sp.append(o0);
+    for (const [v, n] of SPD_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; sp.append(o); } sp.value = c.spd === undefined || c.spd === null ? 'cam' : c.spd; sp.style.flex = 'none';
+    sp.onchange = () => { c.spd = sp.value === 'cam' ? undefined : +sp.value; studioDirty(); studioDraw(); }; U.tlb.append(sp);
+    const ep = document.createElement('select'); for (const [v, n] of EASE_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; ep.append(o); } ep.value = cutEase(c); ep.style.flex = 'none'; ep.title = 'Into and out of this cut\'s speed: a hard snap or a ramp';
+    ep.onchange = () => { c.ease = +ep.value; studioDirty(); }; U.tlb.append(ep); }
   const h = document.createElement('span'); h.className = 'hint'; h.textContent = '  Click the strip to jump · drag a cut line to move it · the original race recording is never changed'; U.tlb.append(h); }
 function studioHud() { const U = STUDIO.ui; if (!U || !REPLAY.on) return; const R = REPLAY, rec = R.rec, D = recDur(rec), cv = U.cv;
-  const tc = document.getElementById('stc'); if (tc) tc.textContent = fmtTime(R.t) + ' / ' + fmtTime(D); const sp = document.getElementById('sspd'); if (sp) sp.textContent = (R.speed < 0 ? '◀ ' : '') + Math.abs(R.speed) + '×';
+  const tc = document.getElementById('stc'); if (tc) tc.textContent = fmtTime(R.t) + ' / ' + fmtTime(D); const sp = document.getElementById('sspd'); if (sp) { const k = Math.abs(R.speed) * (STUDIO.rate || 1); sp.textContent = (R.speed < 0 ? '◀ ' : '') + (Math.round(k * 100) / 100) + '×' + (Math.abs((STUDIO.rate || 1) - 1) > .01 ? ' slow-mo' : ''); }
   /* the timeline: a ruler, the cuts as coloured blocks, the playhead */
   const w = Math.max(50, cv.clientWidth), h = 58; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.clearRect(0, 0, w, h); const X = t => t / Math.max(.001, D) * w;
   g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 0, w, 18); g.fillStyle = '#c8bfa8'; g.font = '10px monospace'; const step = D > 240 ? 30 : D > 90 ? 10 : 5;
@@ -367,7 +399,8 @@ function studioHud() { const U = STUDIO.ui; if (!U || !REPLAY.on) return; const 
   const C = STUDIO.cuts, col = id => `hsl(${(id * 67) % 360},55%,45%)`;
   g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(0, 22, w, 34);
   C.forEach((c, i) => { const x0 = X(c.t), x1 = i < C.length - 1 ? X(C[i + 1].t) : w, cam = camById(c.cam); g.fillStyle = cam ? col(cam.id) : '#555'; g.fillRect(x0, 22, x1 - x0, 34); g.fillStyle = i === STUDIO.selCut ? '#ffe24a' : 'rgba(0,0,0,.6)'; g.fillRect(x0, 22, i === STUDIO.selCut ? 3 : 1, 34);
-    g.fillStyle = '#fff'; if (x1 - x0 > 30) g.fillText((cam ? camKey(cam) + ' ' + cam.name : '?') + (c.sub >= 0 ? ' · lens ' + (c.sub + 1) : ''), x0 + 4, 42, x1 - x0 - 6); });
+    const sv2 = cutSpeed(c); if (sv2 < 1) { g.fillStyle = 'rgba(255,255,255,.16)'; for (let xx = x0 - 34; xx < x1; xx += 8) { g.beginPath(); g.moveTo(Math.max(x0, xx), 56); g.lineTo(Math.max(x0, Math.min(x1, xx + 34)), 22); g.lineTo(Math.max(x0, Math.min(x1, xx + 37)), 22); g.lineTo(Math.max(x0, xx + 3), 56); g.fill(); } }
+    g.fillStyle = '#fff'; if (x1 - x0 > 30) g.fillText((sv2 !== 1 ? '⏱ ' + spdLabel(sv2) + ' · ' : '') + (cam ? camKey(cam) + ' ' + cam.name : '?') + (c.sub >= 0 ? ' · lens ' + (c.sub + 1) : ''), x0 + 4, 42, x1 - x0 - 6); });
   if (STUDIO.recBc && STUDIO.recBuf) { g.fillStyle = 'rgba(255,40,40,.5)'; g.fillRect(X(STUDIO.recBuf.t0), 22, X(R.t) - X(STUDIO.recBuf.t0), 34); }
   g.fillStyle = '#ffe24a'; g.fillRect(X(R.t) - 1, 0, 2, h);
   /* the running order, as at this moment of the race */
