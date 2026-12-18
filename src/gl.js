@@ -352,7 +352,20 @@ const OBJ_FS = `
   
   /* the animated driver on its card: q is in the drawing's pixels (x across the card, y up from the seat); see drivers.js */
   float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0., 1.); return length(pa - ba * h); }
-  vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
+  /* the driver thrown out of the truck (uDrvA.w 2 flying, 3 landed): face on, screaming, arms and legs flailing on uDrvB.xy */
+  vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
+    vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
+    float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
+    if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(pants, 1.);
+    drvNoWheel = true; vec4 d = rtDrv(g, ch, 1); drvNoWheel = false; if (d.a > .5) r = d;
+    if (r.a > .5 && g.y >= 4. && g.y < 8. && abs(g.x + .5) < 1.6 && (distance(r.rgb, sk) < .03 || distance(r.rgb, mo) < .03)) r.rgb = vec3(.12,.03,.04);   /* the scream */
+    if ((ch == 5 || ch == 6) && r.a > .5 && abs(g.x + .5) < 2.6 && g.y >= 3. && g.y < 6.) r.rgb = g.y == 5. ? vec3(.03) : (mod(g.x, 2.) < 1. ? vec3(.15) : vec3(.94,.93,.86));
+    float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46;
+    vec2 sL = vec2(-4.2, 3.), sR = vec2(4.2, 3.), hL = sL + 5. * vec2(cos(a1), sin(a1)), hR = sR + 5. * vec2(cos(a2), sin(a2));
+    if (segD(s, sL, hL) < .7 || segD(s, sR, hR) < .7) r = vec4(arm, 1.); if (distance(s, hL) < 1. || distance(s, hR) < 1.) r = vec4(hand, 1.);
+    return r; }
+  vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5);
+    if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
     if (p.y >= 4.5) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x); if (ph.y >= 4.5) p = ph; }                           /* the head bobbles on its own */
     if (sec <= 1 && !pas) p.x -= st * (p.y < 4.5 ? .6 : .35);                                                    /* the body turns into the corner */

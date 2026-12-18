@@ -7,7 +7,7 @@ const KEYS36 = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Dig
   'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM'], KEYLAB = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM';
 const STUDIO = { cams: [], cuts: [], presets: [], nextId: 1, bank: 0, active: 0, sub: -1, mode: 'live', recBc: false, recBuf: null, selCut: -1, selCar: 0, edit: -1, keys: new Set(), view: null, prevView: null,
   showUI: true, slowOn: false, slowSpd: .25, slowEase: .35, rate: 1, trEase: .35, prevTarget: 1, fine: false, moveSpd: 8, rotSpd: 60, dofQ: 24, standings: true, waitKey: null, auto: new Map(), ui: null, recId: null, dirty: 0, pad: {} };
-const CAM_TYPES = [['tripod', 'Tripod'], ['tracking', 'Tracking'], ['rigid', 'Rigid mount'], ['gimbal', 'Gimbal mount'], ['chase', 'Floating chase'], ['orbit', 'Orbit'], ['cluster', 'Cluster cam']];
+const CAM_TYPES = [['tripod', 'Tripod'], ['tracking', 'Tracking'], ['rigid', 'Rigid mount'], ['gimbal', 'Gimbal mount'], ['chase', 'Floating chase'], ['orbit', 'Orbit'], ['eject', 'Ejection cam'], ['cluster', 'Cluster cam']];
 const TRACK_MODES = [['manual', 'Manual aim'], ['lead', 'Follow lead car'], ['last', 'Follow last car'], ['car', 'Follow this car'], ['nearest', 'Follow nearest car']];
 const STAB_MODES = [['rigid', 'Fully rigid'], ['horizon', 'Horizon lock'], ['partial', 'Partial'], ['gimbal', 'Smooth gimbal']];
 
@@ -72,6 +72,9 @@ function camEval(cam, t, o) { o = o || {}; const base = o.base || null, st = cam
     for (let tt = t0 + h0; tt < t; tt += h0) step(tt); step(t); pos = ps; f = V.norm(V.sub(ls, ps)); aimed = true; }
   else if (cam.type === 'orbit') { const O = cam.orbit, c = carPose(cam.car, t), a = (O.phase + O.dir * O.speed * t) * Math.PI / 180; mount = subject = cam.car;
     pos = V.add(c.o, [Math.cos(a) * O.r, O.h, Math.sin(a) * O.r]); f = V.norm(V.sub(c.c, pos)); aimed = true; }
+  else if (cam.type === 'eject') { mount = subject = cam.car; let a = null; for (let k = 0; k < REPLAY.rec.n && !a; k++) if (cam.car < 0 || k === cam.car) a = ejOfRec(REPLAY.rec, k, t);
+    if (a) { const c = ejCamPose(a); pos = c.pos; f = V.norm(V.sub(c.at, c.pos)); up = c.up; mount = -1; subject = -1; aimed = true; }
+    else { const c = carPose(Math.max(0, cam.car), t), hq = yawQ(yawOfQ(c.q)); pos = V.add(c.o, Q.rot(hq, [-7.5, 2.6, 0])); f = V.norm(V.sub(c.c, pos)); aimed = true; } }
   else { pos = (cam.pos || [0, 2, 0]).slice(); f = dirFrom(cam.yaw || 0, cam.pitch || 0); }
   /* shake: bumps, knocks and suspension for a mounted camera; the ground rumble of passing trucks for one on a stand */
   const fx = cam.fx || {}; let shk = 0;
@@ -233,6 +236,7 @@ function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nex
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; camAdd(c, 'Hood cam'); }
   { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .03)) % M]; c.pos = [p.x + p.n[0] * 14, groundH(p.x + p.n[0] * 14, p.z + p.n[1] * 14) + 3.5, p.z + p.n[1] * 14]; c.track.mode = 'lead'; c.lens.fov = 30; camAdd(c, 'Start straight · leader'); }
   { const c = camDefaults('orbit'); c.car = 0; camAdd(c, 'Orbit · ' + rec.cars[0].name); }
+  { const c = camDefaults('eject'); c.car = -1; c.lens.fov = 64; camAdd(c, 'Ejection cam'); }
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [.6, 1.82, .1]; const d = [-.75, -.16, -.22]; c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; camAdd(c, 'Cab cam · facing the drivers'); }
   { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; camAdd(c, 'Wheel cam'); }
   { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .5)) % M]; c.pos = [p.x - p.n[0] * 22, groundH(p.x - p.n[0] * 22, p.z - p.n[1] * 22) + 9, p.z - p.n[1] * 22]; c.track.mode = 'nearest'; c.lens.fov = 22; c.lens.dof = true; c.lens.dofAmt = 1; camAdd(c, 'Halfway · nearest'); }
@@ -361,6 +365,7 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   const T = sub || cam;
   if (sub) { sec('THIS LENS · ' + sub.name); }
   if (!sub && (camIsCar(cam) || cam.type === 'chase' || cam.type === 'orbit')) { sec('MOUNT'); sel(cam, 'car', 'Truck', carOpts()); }
+  if (!sub && cam.type === 'eject') { sec('EJECTION'); sel(cam, 'car', 'Watches', [[-1, 'Any truck'], ...carOpts()]); }
   if (!sub && camIsCar(cam)) { sel(cam, 'stab.mode', 'Steadying', STAB_MODES); if (cam.stab.mode === 'partial') num(cam, 'stab.amt', 'Absorbs', 0, 1, .05, v => Math.round(v * 100) + '%'); if (cam.stab.mode === 'gimbal') num(cam, 'stab.resp', 'Follow time', 0, 2, .05, v => v.toFixed(2) + 's');
     { const r = row('Arm'); const s = document.createElement('span'); s.className = 'hint'; s.textContent = V.len(cam.pos).toFixed(1) + ' m (' + (V.len(cam.pos) * 3.281).toFixed(0) + ' ft) from the truck'; r.append(s); } }
   if (!sub && cam.type !== 'cluster') { sec('ANCHOR'); { const r = row('Selected truck'), s = document.createElement('select'); for (const [v, n] of carOpts()) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = STUDIO.selCar; s.onchange = () => STUDIO.selCar = +s.value; r.append(s); }
@@ -370,7 +375,7 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   if (!sub && cam.type === 'chase') { sec('CHASE'); num(cam, 'chase.dist', 'Distance', .5, 60, .1, v => v.toFixed(1) + 'm'); num(cam, 'chase.height', 'Height', -1, 30, .1, v => v.toFixed(1) + 'm'); num(cam, 'chase.side', 'Offset', -20, 20, .1, v => v.toFixed(1) + 'm');
     num(cam, 'chase.lagPos', 'Move lag', 0, 3, .05, v => v.toFixed(2) + 's'); num(cam, 'chase.lagRot', 'Turn lag', 0, 3, .05, v => v.toFixed(2) + 's'); num(cam, 'chase.smooth', 'Smoothing', 0, 2, .05, v => v.toFixed(2) + 's'); }
   if (!sub && cam.type === 'orbit') { sec('ORBIT'); num(cam, 'orbit.r', 'Radius', 1, 80, .1, v => v.toFixed(1) + 'm'); num(cam, 'orbit.h', 'Height', -1, 40, .1, v => v.toFixed(1) + 'm'); num(cam, 'orbit.speed', 'Speed', 0, 180, 1, v => v + '°/s'); sel(cam, 'orbit.dir', 'Direction', [[1, 'Anticlockwise'], [-1, 'Clockwise']]); num(cam, 'orbit.phase', 'Start angle', -360, 360, 1, v => v + '°'); }
-  if (cam.type !== 'orbit' && cam.type !== 'chase') { sec('TRACKING'); sel(T, 'track.mode', 'Follows', TRACK_MODES, v => { if (v !== 'manual' && !sub && cam.type === 'tripod') cam.type = 'tracking'; if (v === 'manual' && !sub && cam.type === 'tracking') cam.type = 'tripod'; });
+  if (cam.type !== 'orbit' && cam.type !== 'chase' && cam.type !== 'eject') { sec('TRACKING'); sel(T, 'track.mode', 'Follows', TRACK_MODES, v => { if (v !== 'manual' && !sub && cam.type === 'tripod') cam.type = 'tracking'; if (v === 'manual' && !sub && cam.type === 'tracking') cam.type = 'tripod'; });
     if (T.track.mode === 'car') sel(T, 'track.car', 'Truck', carOpts()); }
   if (T.track && (T.track.offYaw || T.track.offPitch)) { const r = row('Framing'); btn(r, 'Re-centre', () => { T.track.offYaw = T.track.offPitch = 0; ch(); }); }
   sec('LENS'); num(T, 'lens.fov', 'Focal length', 1, 120, .5, v => Math.round(12 / Math.tan(v * Math.PI / 360)) + 'mm', null).oninput = function () { setP(T, 'lens.fov', +this.value); this.nextSibling.textContent = Math.round(12 / Math.tan(this.value * Math.PI / 360)) + 'mm'; ch(); };

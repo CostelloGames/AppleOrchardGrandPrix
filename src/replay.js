@@ -63,7 +63,7 @@ function replayApply(rec, t) { const list = [TRUCK, ...AIS];
   for (let k = 0; k < rec.n && k < list.length; k++) { const T = list[k], c = recCar(rec, k, t); if (!c) continue; const B = T.body; B.x = c.p; B.q = c.q; B.v = c.v; B.w = [0, 0, 0];
     T.speed = c.spd; T.throttle = c.thr; T.brake = c.brk; T.steer = c.steer * .55;
     c.wheels.forEach((w, j) => { const W = T.wheels[j]; if (!W) return; W.hub = w.hub; W.ang = w.ang; W.steer = w.steer; W.contact = w.cg > 0; W.gt = w.cg > 0 ? Math.round(w.cg - 1) : 0; W.slip = w.slip; W.vy = w.vy; }); } }
-function replayStart(rec) { rec = rec || (REC.cur && REC.cur.frames.length > 30 ? Object.assign({}, REC.cur, { frames: Object.freeze(REC.cur.frames.slice()), race: null, id: REC.cur.id + 'p' }) : REC.last);
+function replayStart(rec) { rec = rec || (REC.cur && REC.cur.frames.length > 30 ? Object.assign({}, REC.cur, { frames: Object.freeze(REC.cur.frames.slice()), ej: (REC.cur.ej || []).slice(), race: null, id: REC.cur.id + 'p' }) : REC.last);
   if (!rec || !rec.frames.length) { say('No race recorded yet: race first, then open the replay.', 3); return false; }
   if (REPLAY.on) replayStop();
   const B = TRUCK.body, keep = { x: B.x.slice(), q: B.q.slice(), v: B.v.slice(), w: B.w.slice(), wheels: TRUCK.wheels.map(w => ({ hub: w.hub && w.hub.slice(), ang: w.ang, steer: w.steer, contact: w.contact, gt: w.gt, slip: w.slip, vy: w.vy })),
@@ -88,13 +88,13 @@ function replayTick(dt) { const R = REPLAY, rec = R.rec, D = recDur(rec);
 { const o = updateCamera; updateCamera = function (dt) { if (!REPLAY.on) return o(dt); replayTick(dt); if (typeof studioFrame === 'function') studioFrame(dt); else o(dt); }; }
 
 /* ---- saving and loading recordings: a small binary file (header + every frame), gzipped where the browser can ---- */
-async function recToBlob(rec) { const head = JSON.stringify({ v: 1, id: rec.id, n: rec.n, cars: rec.cars, head: rec.head, T0: rec.T0, nf: rec.frames.length, rf: RF }), hb = new TextEncoder().encode(head), L = 1 + rec.n * RF;
+async function recToBlob(rec) { const head = JSON.stringify({ v: 1, id: rec.id, n: rec.n, cars: rec.cars, head: rec.head, T0: rec.T0, nf: rec.frames.length, rf: RF, ej: (rec.ej || []).map(e => ({ k: e.k, t0: e.t0, p0: e.p0, v0: e.v0, skin: e.skin })) }), hb = new TextEncoder().encode(head), L = 1 + rec.n * RF;
   const body = new Float32Array(rec.frames.length * L); rec.frames.forEach((f, i) => body.set(f, i * L)); const pre = new Uint32Array([0x52474f41, hb.length]);
   let blob = new Blob([pre, hb, body.buffer]); if (typeof CompressionStream !== 'undefined') blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob(); return blob; }
 async function recFromBuffer(buf) { let u8 = new Uint8Array(buf); if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const dv = new DataView(u8.buffer, u8.byteOffset); if (dv.getUint32(0, true) !== 0x52474f41) throw new Error('not an Apple Orchard race file');
   const hl = dv.getUint32(4, true), h = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl))), L = 1 + h.n * h.rf, off = 8 + hl, all = new Float32Array(u8.slice(off, off + h.nf * L * 4).buffer), frames = [];
-  for (let i = 0; i < h.nf; i++) frames.push(all.subarray(i * L, (i + 1) * L)); Object.freeze(frames); return { id: h.id, n: h.n, cars: h.cars, head: h.head, T0: h.T0, frames, race: null }; }
+  for (let i = 0; i < h.nf; i++) frames.push(all.subarray(i * L, (i + 1) * L)); Object.freeze(frames); return { id: h.id, n: h.n, cars: h.cars, head: h.head, T0: h.T0, frames, race: null, ej: h.ej || [] }; }
 /* inside the Claude artifact viewer a file is handed over through its downloads service; elsewhere a plain download link */
 async function downloadBlob(blob, name) { try { if (window.claude && window.claude.use) { const d = await window.claude.use('downloads'); if (d) { await d.save({ filename: name, data: blob }); return; } } } catch (e) { if (e && /declin|cancel/i.test(e.message || e.code || '')) return; }
   downloadLink(blob, name); }
