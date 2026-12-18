@@ -38,10 +38,12 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
   EJ.live = EJ.live.filter(ev => { const a = ejAt(ev, TIME); if (a && a.st !== 'done') return true; EJ.coolK.set(ev.k, TIME + 2.5); EJ.rs.delete(ev.k);
     if (ev.k === 0) { EJ.cur = null; resetTruck(); } else { const A = AIS[ev.k - 1]; if (A) { A.ejected = false; aiReset(A); } } return false; });
   if (RALLY.race && RALLY.race.st === 'count') return; const need = Math.max(.25, +(S.raceEjectRolls ?? 1.5)) * 2 * Math.PI;
-  ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, flip: 0, calm: 0 });
-    const up = B.dirW([0, 1, 0]), on = (T.wheels || []).filter(w => w.contact).length; st.roll += V.dot(B.w, B.dirW([1, 0, 0])) * dt; st.flip += V.dot(B.w, B.dirW([0, 0, 1])) * dt;
-    if (up[1] > .8 && on >= 3) { st.calm += dt; if (st.calm > .5) st.roll = st.flip = 0; } else st.calm = 0;
-    if (Math.abs(st.roll) >= need || Math.abs(st.flip) >= need) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
+  ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, calm: 0 });
+    /* how far the truck has turned over, in any direction (sideways, end over end, or a diagonal tumble): the angle its roof swings through */
+    const up = B.dirW([0, 1, 0]), on = (T.wheels || []).filter(w => w.contact).length, upright = up[1] > .8 && on >= 3;
+    if (!upright) st.roll += V.len(V.cross(B.w, up)) * dt;
+    if (upright) { st.calm += dt; if (st.calm > .5) st.roll = 0; } else st.calm = 0;
+    if (st.roll >= need) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
 /* an AI truck whose driver is out is not put back by its own "I'm upside down" rule until he has landed */
 { const o = aiReset; aiReset = function (A) { if (A && A.ejected) return; return o(A); }; }
 { const o = updateCamera; updateCamera = function (dt) { if (REPLAY.on) return o(dt); try { ejTick(dt); } catch (e) { console.warn('eject', e); } o(dt);
