@@ -247,7 +247,7 @@ function studioDirty() { STUDIO.dirty = performance.now(); }
 setInterval(() => { if (STUDIO.dirty && performance.now() - STUDIO.dirty > 800 && STUDIO.recId) { STUDIO.dirty = 0; store.set('studioProject:' + STUDIO.recId, studioProject()); } }, 500);
 /* saving a race keeps it in this browser (listed in the menu under Saved races, edits and all); a file can be downloaded too */
 async function studioSaveRace(askName) { const rec = REPLAY.rec; if (!rec) return; const def = (rec.head.courseName || 'Race') + ' · ' + new Date(rec.head.date || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const name = askName === false ? def : (prompt('Name this race:', def) || '').trim(); if (!name) return; say('Saving the race…', 2); const blob = await recToBlob(rec);
+  const name = askName === false ? def : ((await askText('Name this race:', def)) || ''); if (!name) return; say('Saving the race…', 2); const blob = await recToBlob(rec);
   try { await IDB.put('races', rec.id, { name, blob, when: Date.now(), size: blob.size }); store.set('studioProject:' + rec.id, studioProject()); say('Saved "' + name + '". Open it any time from the menu: Saved races.', 4); } catch (e) { say('This browser would not keep the race (' + (e.message || e) + '). Use Download race file instead.', 5); } }
 async function studioDownloadRace() { const rec = REPLAY.rec; if (!rec) return; const blob = await recToBlob(rec); downloadBlob(blob, 'orchard-race-' + (rec.head.courseName || 'race').replace(/[^A-Za-z0-9]+/g, '-') + '-' + rec.id + '.aogp'); }
 async function studioOpenKept(k) { try { const v = await IDB.get('races', k); if (!v) return; const rec = await recFromBuffer(await v.blob.arrayBuffer()); REC.last = rec; replayStart(rec); } catch (e) { say('Could not open that race: ' + (e.message || e), 4); } }
@@ -259,7 +259,7 @@ async function studioOpenProject() { const f = await pickFile('.json,application
 /* ---------- keys and mouse while the studio is open ---------- */
 const STUDIO_KEYS = new Set(['Space', 'Comma', 'Period', 'Minus', 'Equal', 'Home', 'End', 'Tab', 'Enter', 'Backquote', 'Escape', 'Backslash', 'Delete', 'Insert', 'BracketLeft', 'BracketRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Slash', 'Quote', ...KEYS36]);
 const SPEEDS = [-4, -2, -1, -.5, -.25, .1, .25, .5, 1, 2, 4];
-addEventListener('keydown', e => { if (!REPLAY.on) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
+addEventListener('keydown', e => { if (!REPLAY.on || document.getElementById('askbox')) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
   STUDIO.keys.add(e.code); if (!STUDIO_KEYS.has(e.code) && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) { e.stopImmediatePropagation(); return; }
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && !e.code.startsWith('Arrow') && !e.code.startsWith('Page') && e.code !== 'Comma' && e.code !== 'Period') return;
   const c = e.code, sh = e.shiftKey, R = REPLAY;
@@ -341,7 +341,7 @@ function studioDraw() { if (!STUDIO.ui || !REPLAY.on) return; const U = STUDIO.u
     else if (camIsCar(c)) { c.track.mode = 'manual'; const k = v.subject >= 0 ? v.subject : nearestCar(v.pos, R.t); c.type = 'tripod'; c.pos = v.pos.slice(); c.yaw = Math.atan2(v.f[2], v.f[0]); c.pitch = Math.asin(clamp(v.f[1], -1, 1)); camAnchor(c, k, R.t); c.type = type; c.stab.mode = type === 'gimbal' ? 'gimbal' : 'rigid'; }
     else { c.car = v.subject >= 0 ? v.subject : nearestCar(v.pos, R.t); } camAdd(c); camCut(c.id); };
   for (const [ty, nm] of CAM_TYPES) if (ty !== 'cluster') btn(nb, nm, () => newCam(ty)); btn(nb, 'Cluster ×5', () => camCut(clusterMake(5).id)); btn(nb, 'Cluster ×7', () => camCut(clusterMake(7).id));
-  btn(nb, 'Cluster ×…', () => { const n = clamp(parseInt(prompt('How many lenses in the cluster?', '10')) || 0, 1, 24); if (n) camCut(clusterMake(n).id); });
+  btn(nb, 'Cluster ×…', async () => { const n = clamp(parseInt(await askText('How many lenses in the cluster?', '10')) || 0, 0, 24); if (n) camCut(clusterMake(n).id); });
   const hl = document.createElement('div'); hl.className = 'hint'; hl.style.marginTop = '6px'; hl.innerHTML = 'Keys: 1–0, Q–P, A–L, Z–M cut · Shift+1–9 a cluster lens (Shift+0 auto) · arrows move · Shift+arrows aim · PgUp/PgDn height · Ctrl or / fine · [ ] zoom · drag to aim · wheel zoom · Space play · , . frame · − = speed · Enter record · \' slow-mo · ` program/live · Ins add cut · Del remove cut<br>Pad: left stick move, right stick aim, R1/L1 up/down, A play, Y record, B add cut, X fine, D-pad cameras, triggers scrub'; U.bank.append(hl);
   studioInspector(); studioTimeline(); studioHud(); }
 function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air = onAir(R.t); U.insp.textContent = ''; if (!air) return; const cam = air.cam, sub = cam.type === 'cluster' && air.k >= 0 ? cam.subs[air.k] : null;
@@ -390,7 +390,7 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   sel(STUDIO, 'dofQ', 'DOF quality', [[12, 'Low'], [24, 'Medium'], [40, 'High']]); chk(STUDIO, 'standings', 'Race order'); }
 function studioTimeline() { const U = STUDIO.ui; U.tlb.textContent = ''; const b = (l, f, c, t) => btn(U.tlb, l, f, c, t);
   b('Add cut here (Ins)', cutInsert); b('Remove cut (Del)', cutDelete, '', 'Remove the selected cut'); b('Cut uses on-air camera', () => { if (STUDIO.selCut >= 0) { const c = STUDIO.cuts[STUDIO.selCut]; c.cam = STUDIO.active; c.sub = STUDIO.sub; studioDirty(); } }, '', 'Or double-click the cut');
-  b('Clear all cuts', () => { if (confirm('Remove every cut from the broadcast?')) { STUDIO.cuts = []; STUDIO.selCut = -1; studioDirty(); } });
+  b('Clear all cuts', async () => { if (await askYes('Remove every cut from the broadcast?')) { STUDIO.cuts = []; STUDIO.selCut = -1; studioDirty(); studioDraw(); } });
   if (STUDIO.selCut >= 0 && STUDIO.cuts[STUDIO.selCut]) { const c = STUDIO.cuts[STUDIO.selCut], lab = document.createElement('span'); lab.textContent = '  This cut plays at '; U.tlb.append(lab);
     const sp = document.createElement('select'); const o0 = document.createElement('option'); o0.value = 'cam'; o0.textContent = "the camera's speed (" + spdLabel((camById(c.cam) || {}).spd || 1) + ')'; sp.append(o0);
     for (const [v, n] of SPD_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; sp.append(o); } sp.value = c.spd === undefined || c.spd === null ? 'cam' : c.spd; sp.style.flex = 'none';

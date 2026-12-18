@@ -106,3 +106,15 @@ const IDB = { db: null, open() { if (this.db) return Promise.resolve(this.db); r
   async get(st, k) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction(st).objectStore(st).get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
   async keys(st) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction(st).objectStore(st).getAllKeys(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
   async del(st, k) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction(st, 'readwrite'); tx.objectStore(st).delete(k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } };
+
+/* questions asked inside the page (the Claude viewer blocks the browser's own pop-up boxes): askText gives the typed text or null, askYes true or false */
+function askBox(msg, def, withText) { return new Promise(res => { const bg = document.createElement('div'); bg.id = 'askbox'; bg.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font:15px ui-monospace,Menlo,monospace;color:#f2ead8';
+  const bx = document.createElement('div'); bx.style.cssText = 'background:#14171d;border:2px solid #ffe24a;border-radius:10px;padding:16px;min-width:min(420px,90vw);display:flex;flex-direction:column;gap:10px'; bg.append(bx);
+  const t = document.createElement('div'); t.textContent = msg; bx.append(t); let inp = null;
+  if (withText) { inp = document.createElement('input'); inp.type = 'text'; inp.value = def || ''; inp.style.cssText = 'font:inherit;padding:6px 8px;background:#1f242c;color:inherit;border:1px solid #888;border-radius:6px'; bx.append(inp); }
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end'; bx.append(row);
+  const done = v => { bg.remove(); res(v); }, mk = (l, v, main) => { const b = document.createElement('button'); b.textContent = l; b.style.cssText = 'font:inherit;padding:6px 14px;border-radius:6px;cursor:pointer;border:1px solid #ffe24a;' + (main ? 'background:#ffe24a;color:#16130a' : 'background:transparent;color:inherit'); b.onclick = () => done(v()); row.append(b); return b; };
+  mk('Cancel', () => withText ? null : false); const ok = mk(withText ? 'Save' : 'Yes', () => withText ? inp.value.trim() || null : true, true);
+  bg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') done(withText ? null : false); }, true); bg.addEventListener('keyup', e => e.stopPropagation(), true);
+  document.body.append(bg); setTimeout(() => (inp || ok).focus(), 30); if (inp) inp.select(); }); }
+const askText = (msg, def) => askBox(msg, def, true), askYes = msg => askBox(msg, '', false);
