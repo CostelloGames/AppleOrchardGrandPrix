@@ -38,9 +38,16 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
   else if (Math.abs(lat) > 6.5 || (st[0] === k && st.length > 1 && hash1(Math.floor(t / 4) + k * 3.1) < .35)) out.ex = 2;
   /* the Deluxe faces: shocked in the air, laughing just after a jump, angry after a knock, panicked upside down, smiling in a hard corner or in front, sad at the back */
   { const up = Q.rot(recVQ(rec, k, t).q, [0, 1, 0])[1], last = st.length > 1 && st[st.length - 1] === k && t > 8 && hash1(Math.floor(t / 5) + k * 1.3) < .5;
-    out.face = air ? 2 : (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) ? 3 : knock > 3 ? 1 : up < .35 ? 6 : out.ex === 2 ? 4 : last ? 5 : 0; }
+    /* the last few seconds: was it upside down (dizzy now), has it been stopped (asleep), is another truck right alongside (squint) */
+    let wasOver = false, still = t > 4; for (let j = i; j >= 0 && F[j][0] > t - 4; j -= 3) { const o = 1 + k * RF, f = F[j], q = [f[o + 3], f[o + 4], f[o + 5], f[o + 6]];
+      if (F[j][0] > t - 2.5 && Q.rot(q, [0, 1, 0])[1] < .35) wasOver = true; if (Math.abs(f[o + 13]) > .6) still = false; }
+    let close = false; { const me = recCar(rec, k, t).p; for (let j = 0; j < rec.n && !close; j++) if (j !== k && !(rec.cars[j].me && rec.race && rec.race.spectate) && V.len(V.sub(recCar(rec, j, t).p, me)) < 9) close = true; }
+    const spd = Math.abs(recCar(rec, k, t).spd), lead = st[0] === k && st.length > 1, show = hash1(Math.floor(t / 3) + k * 2.3) < .5;
+    out.face = air ? 2 : (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) ? 3 : knock > 3 ? 1 : up < .35 ? 6 : (wasOver && up > .6) ? 13 : (up < .6 || (t < 4 && spd < 1)) ? 12
+      : out.ex === 2 ? (lead && show ? 11 : 4) : last ? 5 : close && spd > 3 ? 10 : still ? 14 : 0; }
   const ph = (t * .23 + k * .37) % 1; out.blink = ph < .03 && !out.ex ? 1 : 0;
   const win = Math.floor((t + k * 1.7) / 2.7), g = hash1(win * 7.1 + k); if (g < .3 && ((t + k * 1.7) / 2.7) % 1 < .33) out.glance = hash1(g * 13.7) > .5 ? 1 : -1;
+  if (!out.face) out.face = out.blink ? 7 : out.glance < 0 ? 8 : out.glance > 0 ? 9 : 0;
   if (DRV.cache.size > 400) DRV.cache.clear(); DRV.cache.set(key, out); return out; }
 /* which recording and moment the drivers are drawn from: the replay, or the race being recorded right now */
 function drvSource() { if (REPLAY.on) return [REPLAY.rec, REPLAY.t]; if (REC.cur && REC.cur.frames.length) return [REC.cur, TIME - REC.cur.T0]; return [null, 0]; }
