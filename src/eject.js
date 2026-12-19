@@ -74,7 +74,7 @@ function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n+
 function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { } if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
   const giant = ejQuick() && m.t === 0, n = giant ? 110 : Math.round(clamp(8 + m.vi * 4.5, 8, 70));   /* the quick landing: one giant poof */
   for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], giant ? 6.5 : big ? 4.2 : 1.8, giant ? 7.5 : big ? 6 : 2.6, giant ? 1.5 : big ? 1.1 : .7, giant ? .8 : big ? .55 : .3);
-  if (giant && !REPLAY.on && ev.k === 0 && !ev.pas) { if (typeof quipShow === 'function') quipShow(); ejCutStart(m.p); }
+  if (giant && !REPLAY.on && ev.k === 0 && !ev.pas) { if (typeof quipShow === 'function') quipShow(ev); ejCutStart(m.p); }
   const sev = ejSev(m.vi); if ((S.raceSplat || 'Dirt') === 'Blood' && sev > 0) { const nb = Math.round(25 + sev * 140); for (let k = 0; k < nb; k++) puff([p[0], p[1] + .1, p[2]], v, BLOOD[k % 3], 2 + sev * 4, 3 + sev * 4, .8, .05); }
   if (!REPLAY.on) EJ.marks.push({ rid: REC.cur && REC.cur.id, p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? sev : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); if (EJ.marks.length > 80) EJ.marks.shift(); }
 EJ.marks = [];
@@ -328,10 +328,10 @@ function ejHits() { if (REPLAY.on || !ejOn()) return; const cars = [TRUCK, ...AI
 const QUIPS = ['JESUS, SLOW DOWN.', 'THE BRAKE IS THE ONE NEXT TO THE GAS.', 'SEATBELTS: STILL OPTIONAL.', 'YOUR INSURANCE HAS BEEN NOTIFIED.', "THAT'S ONE WAY TO LEAVE A TRUCK.",
   'GRAVITY 1, YOU 0.', 'TRY KEEPING THE SHINY SIDE UP.', "WALKING WOULD'VE BEEN FASTER.", 'YOUR MOTHER WOULD BE SO PROUD.', 'NICE LANDING. NOT.', 'FLIGHT CANCELLED.', 'THE ROAD IS DOWN THERE, CHAMP.',
   'WHEELS GO ON THE BOTTOM.', 'TEN OUT OF TEN. FOR STYLE.', 'HAVE YOU TRIED NOT DOING THAT?'];
-function quipShow() { let el = document.getElementById('quip'); if (!el) { el = document.createElement('div'); el.id = 'quip';
+function quipShow(ev) { let el = document.getElementById('quip'); if (!el) { el = document.createElement('div'); el.id = 'quip';
     el.style.cssText = 'position:fixed;left:50%;top:76%;transform:translate(-50%,-50%) scale(.6);z-index:40;pointer-events:none;font:900 44px/1.1 ui-monospace,Menlo,Consolas,monospace;color:#fff;text-align:center;letter-spacing:2px;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 6px 0 #000;opacity:0;transition:transform .18s cubic-bezier(.3,1.8,.5,1),opacity .18s;max-width:90vw';
     document.body.appendChild(el); }
-  let n = Math.floor(Math.random() * QUIPS.length); if (n === EJ.lastQuip) n = (n + 1) % QUIPS.length; EJ.lastQuip = n; el.textContent = QUIPS[n];
+  el.textContent = typeof quipPick === 'function' ? quipPick(ev) : QUIPS[Math.floor(Math.random() * QUIPS.length)];
   el.style.opacity = '1'; el.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(EJ.qt); EJ.qt = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,-50%) scale(.85)'; }, 2300);
   if (S.raceSplat === 'Blood') try { auNoiseHit(90, .7, .3, .6 * sv('vol'), 'lowpass'); } catch (e) { } }
 

@@ -338,16 +338,24 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
   rallyStartButton(R);
   if (!R) return; el.style.display = 'block'; const P = RALLY.path, M = P.length, L = RALLY.L, d = rallyDir(), B = TRUCK.body, key = 'rallyBest_' + (RALLY.course.id !== 'eight' ? RALLY.course.id + '_' : '') + d;
   let ban = ''; if (R.banner && R.banner.t > 0) { R.banner.t -= dt; const k = R.banner.t / R.banner.T, sc = 1 + Math.max(0, k - .8) * 3; ban = `<div style="font:900 54px ui-monospace,monospace;letter-spacing:4px;color:${R.banner.col};-webkit-text-stroke:2px #3a1606;text-shadow:4px 4px 0 #3a1606,0 0 18px rgba(255,180,40,.6);transform:scale(${sc.toFixed(2)});opacity:${Math.min(1, k * 4).toFixed(2)}">${R.banner.text}</div>`; }
-  if (R.st === 'count') { R.t -= dt; TRUCK.hold = !TRUCK.park; if (TRUCK.park) R.rev = TRUCK.rpm; const n = Math.ceil(R.t - .2);
+  if (R.st === 'count') { R.t -= dt; const n = Math.ceil(R.t - .2);
+    /* jumping the start: sitting in park on the count and dropping it into drive before GO. Ten seconds held on the line after GO */
+    if (n <= 3 && !R.spectate && !R.jumped) { if (R.wasParkC && !TRUCK.park) { R.jumped = true; rallyBanner(R, 'JUMP START!', '#ff5a4a', 1.6); announce('Jump start! Ten second penalty!'); } R.wasParkC = TRUCK.park; }
+    TRUCK.hold = !TRUCK.park; if (TRUCK.park) R.rev = TRUCK.rpm;
     if (n !== R.said && n <= 3) { R.said = n; if (n > 0) { announce(String(n)); rallyBanner(R, String(n), '#fff', .95); } }
     if (n > 3) ban = `<div style="display:inline-block;background:rgba(0,0,0,.45);padding:6px 12px;margin-bottom:6px"><div style="font-size:11px;letter-spacing:2px;opacity:.85">PRESENTED BY</div><img src="${lkLogoURL()}" style="height:56px;image-rendering:pixelated;display:block;margin:3px auto"><div style="font-size:13px;letter-spacing:2px">RALLY SERIES · ${RALLY.course.name.toUpperCase()}</div></div><div style="font:900 40px ui-monospace,monospace;color:#ffe24a;-webkit-text-stroke:2px #3a1606;text-shadow:3px 3px 0 #3a1606">GET READY</div>`;
     el.innerHTML = ban + `<div style="font-size:14px">${R.laps} lap${R.laps > 1 ? 's' : ''} · ${d > 0 ? 'forward' : 'reverse'} · ${R.n} truck${R.n > 1 ? 's' : ''}</div><div style="font-size:12px;opacity:.85">${TRUCK.park ? `In park: rev it up, then shift into drive (${keyName('park')}) on GO to drop the clutch` : `In drive, held on the line · ${keyName('park')} for park to rev and launch`}</div>`;
-    if (R.t <= .2) { R.st = 'run'; TRUCK.hold = false; R.clock = 0; R.lapStart = 0; R.wasPark = TRUCK.park; announce(R.laps > 1 ? 'Go! Lap one!' : 'Go! Final lap!'); rallyBanner(R, 'GO!', '#7ef07a', 1.4); } return; }
+    if (R.t <= .2) { R.st = 'run'; TRUCK.hold = false; R.clock = 0; if (R.jumped) { R.penalty = 10; R.launched = true; } R.lapStart = 0; R.wasPark = TRUCK.park; announce(R.laps > 1 ? 'Go! Lap one!' : 'Go! Final lap!'); rallyBanner(R, 'GO!', '#7ef07a', 1.4); } return; }
+  /* the jump-start penalty: held on the line, the clock running, a countdown on screen */
+  if (R.penalty > 0) { R.penalty -= dt; TRUCK.hold = R.penalty > 0; if (!TRUCK.hold) rallyBanner(R, 'GO!', '#7ef07a', 1); else ban = `<div style="font:900 34px ui-monospace,monospace;color:#ff5a4a;-webkit-text-stroke:2px #3a1606">JUMP START · ${Math.ceil(R.penalty)}</div>` + ban; }
   /* dropping the clutch: shift out of park with the engine revved, early in the race, and you get a launch. Best around 3500-4200 rpm; at the limiter it bogs. */
   if (!R.launched && R.clock < 6) { if (TRUCK.park) R.rev = TRUCK.rpm; else if (R.wasPark) { R.launched = true; const r = R.rev || 750, k = clamp((r - 1500) / 2200, 0, 1) * (r > 4400 ? .5 : 1);
       if (k > .05) { TRUCK.launchT = 1.6; TRUCK.launchK = 1 + .9 * k; for (const w of TRUCK.wheels) if (TRUCK.mode !== '2WD' || !w.front) w.w = Math.max(w.w, r / 600 * 2.2); say(r > 4400 ? 'Too many revs: wheelspin' : k > .8 ? '<b>Perfect launch!</b>' : k > .4 ? 'Good launch' : 'Weak launch, rev it higher', 1.6); }
       else say('Bogged: rev it before you drop it', 1.6); } R.wasPark = TRUCK.park; }
-  if (R.st === 'done') { R.t -= dt; R.clock += dt; el.innerHTML = ban + R.finalHtml + rallyBoard(R); if (R.t <= 0) stopRallyRace(); return; }
+  if (R.st === 'done') { R.t -= dt; R.clock += dt; el.innerHTML = ban + R.finalHtml + rallyBoard(R);
+    /* three seconds after the finish: the results go over a recap of the race (switch) */
+    if (S.raceRecap !== false && !R.recapped && R.clock - R.finishClock > 3 && typeof recapStart === 'function') { R.recapped = true; recapStart(R); return; }
+    if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on)) stopRallyRace(); return; }
   R.clock += dt;
   if (R.spectate) { TRUCK.park = true; const A = AIS.reduce((a, b) => b.prog > a.prog ? b : a); if (AIS.every(a => a.done)) { R.st = 'done'; R.t = 8; R.finishClock = R.clock; announce('Finish!'); R.finalHtml = `<div style="font-size:15px">AI practice done · fastest lap ${fmtT(Math.min(...AIS.map(a => a.bestLap || 1e9)))}</div>`; return; }
     el.innerHTML = ban + `AI practice · ${A.name} lap ${A.lap}/${R.laps} · ${fmtT(R.clock)}${A.bestLap ? ` · best lap ${fmtT(A.bestLap)}` : ''}` + rallyBoard(R); return; }

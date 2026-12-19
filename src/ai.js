@@ -57,7 +57,10 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
     if (A.lap >= R.laps) { A.done = true; A.finish = R.clock; return; } A.lap++; }
   /* trouble: rolled, lost, or stuck */
   const v = V.dot(B.v, B.dirW([1, 0, 0])); A.flipT = B.dirW([0, 1, 0])[1] < .35 ? A.flipT + dt3 : 0; A.stuckT = Math.abs(v) < 1 ? A.stuckT + dt3 : 0;
-  if (A.flipT > 1.5 || A.stuckT > 4 || dist > RALLY.hw + 22) { aiReset(A); return; }
+  /* going nowhere: crawling, high-centred, pushing a wall, wheels spinning on a ramp. Under 4 m of progress in 6 s and it is put back on the road */
+  A.pcT = (A.pcT || 0) + dt3; if (A.pcP === undefined) A.pcP = A.prog; if (A.prog - A.pcP > 4) { A.pcT = 0; A.pcP = A.prog; }
+  A.warn = A.launched && (A.pcT > 4 || A.stuckT > 2 || A.flipT > .5);
+  if (A.flipT > 1.5 || A.stuckT > 4 || dist > RALLY.hw + 22 || (A.pcT > 6 && A.launched)) { A.warn = false; A.pcT = 0; A.pcP = undefined; aiReset(A); return; }
   /* follow the plan: its line and its speed */
   const f = clamp(aiSkillRaw() / 10, 0, 1), plan = aiPlan(f), at = k => (i + d * k + M * 8) % M; let vt = plan.v[at(2)];
   if (A.lift > 0) { A.lift -= dt3; vt *= .85; } else if (Math.random() < (1 - f) * .0025) A.lift = .5 + Math.random();   /* a moment's hesitation, more often the less skilled it is */
@@ -88,7 +91,9 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
   if (v > vt + 1.5 && !air) { A.throttle = 0; A.brake = clamp((v - vt) / 2, .3, 1); }
   else { A.brake = 0; A.throttle = air || straight || v < vt - 2 ? 1 : .9; }
   /* only a really big wheelspin (not a tyre that's just landed) makes it ease off a little */
-  if (!air && A.throttle > 0) { const ld = A.wheels.reduce((t, w) => t + (w.load || 0), 0) / 4, on = A.wheels.filter(w => w.contact && (w.load || 0) > ld * .6).map(w => w.slip || 0).sort((a, b) => a - b); const sl = on.length ? on[on.length >> 1] : 0; A.slipNow = sl; if (sl > 7) A.throttle *= .75; } }
+  if (!air && A.throttle > 0) { const ld = A.wheels.reduce((t, w) => t + (w.load || 0), 0) / 4, on = A.wheels.filter(w => w.contact && (w.load || 0) > ld * .6).map(w => w.slip || 0).sort((a, b) => a - b); const sl = on.length ? on[on.length >> 1] : 0; A.slipNow = sl; if (sl > 7) A.throttle *= .75; }
+  /* stuck (under the bridge, against a wall): kick it into reverse and back out, wheel the other way, before giving up and being put back */
+  A.reverse = A.pcT > 2.5 && A.pcT < 4.8; if (A.reverse) { A.throttle = .85; A.brake = 0; A.hand = 0; A.steerIn = -A.steerIn; } }
 
 /* drawing: the same truck, each painted its own colour */
 function aiLivery(A) { if (A.liv === undefined) { const mine = LIVERIES.findIndex(l => l.name === S.lkLivery), order = LIVERIES.map((l, i) => i).filter(i => LIVERIES[i].sponsor !== 'RADU' && i !== mine);
@@ -99,7 +104,7 @@ function aiDraw(gl, U, draw) { if (!MESH.truck || !AIS.length) return; const ws 
     const far = typeof RACE !== 'undefined' && MESH.truck.far && dist > RACE.truckFar;   /* a long way off: the lighter far model, no stickers */
     const lag = PHYS.aiLag || 0, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag];   /* on lighter physics an AI truck is drawn where it has got to since its last step, so it moves smoothly */
     const mp = V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), M = M4.trs(mp, B.q), LK = aiLivery(A); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, typeof EJ !== 'undefined' && EJ.cut && AIS[EJ.cut.k - 1] === A ? 1 : 0);   /* reaction shot: clear glass, no shimmering dot pattern */
-    gl.uniform1f(U.uFade, typeof EJ !== 'undefined' && EJ.cut && AIS[EJ.cut.k - 1] === A ? 0 : typeof tfFade === 'function' ? tfFade(B, A.tfOut) : B.ghostT > 0 ? .5 : 0);   /* the reaction-shot truck is always solid */ if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);
+    gl.uniform1f(U.uFade, typeof EJ !== 'undefined' && EJ.cut && AIS[EJ.cut.k - 1] === A ? 0 : typeof tfFade === 'function' ? Math.max(tfFade(B, A.tfOut), A.warn && Math.floor(RTIME * 7) % 2 ? .6 : 0) : B.ghostT > 0 ? .5 : 0);   /* stuck: it blinks for a couple of seconds before it is put back */   /* the reaction-shot truck is always solid */ if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);
     const NT = typeof RACE !== 'undefined' && RACE.newTruck; if (NT) rtPaint(gl, U, LK, false, AIS.indexOf(A)); else lkPaint(gl, U, LK); draw(far ? MESH.truck.far.body : MESH.truck.body, U, M); if (MESH.decals && !far && !NT) draw(MESH.decals, U, M); lkPaintOff(gl, U); if (!NT) lkDrawKit(gl, U, draw, LK, M, false);
     gl.uniform1f(U.uIsWheel, 1); for (const w of A.wheels) { if (!w.hub) continue; const q = Q.mul(Q.mul(B.q, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang)); draw(lkWheel(LK, w.side), U, M4.trs(V.add(w.hub, ex), q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0); if (U.uLamp) gl.uniform1f(U.uLamp, 0); } }
