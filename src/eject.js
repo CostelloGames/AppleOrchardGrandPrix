@@ -10,10 +10,38 @@ function ejAt(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
   if (ev.tl === undefined) { let t = 0; for (; t < 6; t += 1 / 120) { const y = ev.p0[1] + ev.v0[1] * t + .5 * EJ.G * t * t, x = ev.p0[0] + ev.v0[0] * t, z = ev.p0[2] + ev.v0[2] * t; if (t > .25 && y < groundH(x, z) + .3) break; } ev.tl = t; }
   const ft = Math.min(dt, ev.tl), p = [ev.p0[0] + ev.v0[0] * ft, ev.p0[1] + ev.v0[1] * ft + .5 * EJ.G * ft * ft, ev.p0[2] + ev.v0[2] * ft], v = [ev.v0[0], ev.v0[1] + EJ.G * ft, ev.v0[2]];
   if (dt <= ev.tl) return { st: 'fly', p, v, dt, ev };
-  /* he hits the ground, bounces and tumbles on along it, limp, slowing to a stop */
-  const lt = dt - ev.tl, vh = Math.hypot(v[0], v[2]), hd = vh > .1 ? [v[0] / vh, 0, v[2] / vh] : [1, 0, 0], tau = .5, d = Math.min(vh, 16) * tau * (1 - Math.exp(-Math.min(lt, 2.6) / tau));
-  const q = [p[0] + hd[0] * d, 0, p[2] + hd[2] * d]; q[1] = groundH(q[0], q[2]) + .3 + Math.abs(Math.sin(lt * Math.PI / .32)) * .75 * Math.exp(-lt * 2.6);
-  const vq = V.mul(hd, Math.min(vh, 16) * Math.exp(-lt / tau)); if (lt <= 2.6) return { st: 'land', p: q, v: vq, dt, ev, lt, roll: d }; return { st: 'done', p: q, v: vq, dt, ev, lt, roll: d }; }
+  /* on the ground: the worked-out path (bounces, rolls, lying still, a slow roll down a slope) */
+  const P = ejPath(ev), lt = dt - ev.tl, n = P.n, i = Math.min(n - 1, Math.floor(lt * 60)), o = i * 3, f = P.F[i];
+  const q = [P.p[o], P.p[o + 1], P.p[o + 2]], vq = [P.v[o], P.v[o + 1], P.v[o + 2]], r = { p: q, v: vq, dt, ev, lt, roll: P.roll[i], mode: f & 3, pose: f >> 2 };
+  r.st = lt * 60 >= n ? 'done' : 'land'; return r; }
+/* What happens after he first hits the ground, worked out once per ejection (so the replay is the same) at 60 steps a second:
+   - each time he hits, some hits bounce him back up (more likely when he comes down hard); in the air he holds one stiff landed pose
+     until he comes down again;
+   - on the ground he rolls along (the roll frames turn with the distance), slowed by the ground; on a slope steep enough he keeps rolling
+     slowly downhill; once he has stopped he lies there in a landed pose for a few seconds.
+   Every hit is noted (where, and how fast he came down) for the dust, the blood and the mark it leaves. Modes: 0 rolling, 1 in the air (bounce), 2 lying. */
+function ejPath(ev) { if (ev.path) return ev.path; const G = EJ.G, dt = 1 / 60, tl = ev.tl;
+  const p = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl], v = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]]; p[1] = groundH(p[0], p[2]) + .3;
+  const H = q => hash1(ev.t0 * 3.71 + ev.k * 1.37 + (ev.pas ? 7.7 : 0) + q * 5.19), MAX = 60 * 14, out = { p: new Float32Array(MAX * 3), v: new Float32Array(MAX * 3), roll: new Float32Array(MAX), F: new Uint16Array(MAX), imp: [], n: 0 };
+  let air = false, pose = 0, roll = 0, still = 0, n = 0;
+  const hit = () => { const vi = Math.max(0, -v[1]), k = out.imp.length; out.imp.push({ t: n * dt, p: [p[0], p[1] - .3, p[2]], vi, dir: V.norm([v[0] || 1e-3, 0, v[2]]) });
+    const chance = k === 0 ? .25 + Math.min(.6, vi / 22) : k < 3 ? .35 : 0;   /* the harder he comes down, the likelier a bounce */
+    if (vi > 3.2 && H(10 + k) < chance) { air = true; v[1] = Math.min(5.5, vi * (.38 + .22 * H(20 + k))); v[0] *= .72; v[2] *= .72; pose = Math.floor(H(30 + k) * 7) % 7; }
+    else { air = false; v[1] = 0; v[0] *= .8; v[2] *= .8; } };
+  hit(); const lie = Math.floor(H(99) * 7) % 7;
+  for (; n < MAX; n++) {
+    if (air) { v[1] += G * dt; p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt; const g = groundH(p[0], p[2]) + .3; if (p[1] <= g && v[1] < 0) { p[1] = g; hit(); } }
+    else { const e = .4, gx = (groundH(p[0] + e, p[2]) - groundH(p[0] - e, p[2])) / (2 * e), gz = (groundH(p[0], p[2] + e) - groundH(p[0], p[2] - e)) / (2 * e);
+      const sp = Math.hypot(v[0], v[2]), ax = -9.8 * gx, az = -9.8 * gz, sa = Math.hypot(ax, az), fr = 1.6 + 1.2 * sp;   /* downhill pull; rolling drag */
+      if (sp < .05 && sa < 3) { v[0] = v[2] = 0; }   /* too flat to start him rolling again */
+      else { const ux = sp > 1e-3 ? v[0] / sp : 0, uz = sp > 1e-3 ? v[2] / sp : 0; v[0] += (ax - ux * fr) * dt; v[2] += (az - uz * fr) * dt; const s2 = Math.hypot(v[0], v[2]); if (sp > 1e-3 && (v[0] * ux + v[2] * uz) < 0 && sa < 3) { v[0] = v[2] = 0; } roll += s2 * dt; }
+      p[0] += v[0] * dt; p[2] += v[2] * dt; p[1] = groundH(p[0], p[2]) + .3; v[1] = 0; }
+    const sp = Math.hypot(v[0], v[2]), mode = air ? 1 : sp > .25 ? 0 : 2; still = mode === 2 ? still + dt : 0;
+    const o = n * 3; out.p[o] = p[0]; out.p[o + 1] = p[1]; out.p[o + 2] = p[2]; out.v[o] = v[0]; out.v[o + 1] = v[1]; out.v[o + 2] = v[2]; out.roll[n] = roll; out.F[n] = mode | ((mode === 1 ? pose : lie) << 2);
+    if (still > (+S.raceLieTime || 4)) { n++; break; } }
+  out.n = n; out.sev = Math.max(0, ...out.imp.map(m => ejSev(m.vi))); return ev.path = out; }
+/* how bad a hit is, for the blood: nothing from an ordinary roll-out, more and more from a long drop */
+function ejSev(vi) { return clamp((vi - 11.5) / 7, 0, 1); }
 /* which ejection, if any, is going on for truck k at time t of a recording */
 function ejOfRec(rec, k, t, pas) { if (!rec || !rec.ej) return null; for (const ev of rec.ej) if (ev.k === k && !ev.pas === !pas) { const a = ejAt(ev, t); if (a && a.st !== 'done') return a; } return null; }
 /* the ejection for truck k now, live or in the replay */
@@ -28,20 +56,48 @@ function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]); let vh = V.norm(a.v
 
 /* Dirt: the colour of the ground right where he lands (grass soil, road dirt, mud, rock dust, water), from the map's own colours */
 function groundCol(p) { const gt = groundType(p[0], p[2]), h = groundH(p[0], p[2]); if (SCEN.wat && h < SCEN.wat[0] - .05) return sprayCols(0); return sprayCols(gt === 3 ? 0 : gt === 2 ? 1 : gt === 1 ? 2 : (gt === 0 || gt === 4) ? 3 : 4); }
-function splatCols(p) { const m = S.raceSplat || 'Dirt'; if (m === 'Snow') return [[244, 248, 255], [212, 226, 244], [255, 255, 255]]; if (m === 'Blood') return [[196, 12, 22], [140, 6, 14], [230, 40, 40]];
+function splatCols(p) { const m = S.raceSplat || 'Dirt'; if (m === 'Snow') return [[244, 248, 255], [212, 226, 244], [255, 255, 255]];
   const c = p ? groundCol(p) : sprayCols(3); return [c, c.map(v => v * .8), c.map(v => Math.min(255, v * 1.2))]; }
-/* what he ends up covered in: the same stuff, worked out once from where he lands */
-function ejCoat(ev) { if (ev.coat && ev.coatM === S.raceSplat) return ev.coat; ejAt(ev, ev.t0); const t = ev.tl, p = [ev.p0[0] + ev.v0[0] * t, 0, ev.p0[2] + ev.v0[2] * t]; ev.coatM = S.raceSplat; return ev.coat = splatCols(p)[1]; }
-function splat(p, v, n, big) { if (S.raceSpray === false || typeof SPR === 'undefined') return; const cols = splatCols(p);
-  for (let k = 0; k < n; k++) { const i = SPR.n < SPR.max ? SPR.n++ : Math.floor(Math.random() * SPR.max),   /* when the tyre dust has filled every slot, the splat takes some of them */ o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * (big ? 4.2 : 1.6), c = cols[k % 3];
-    SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1] - .15; SPR.p[o + 2] = p[2] + Math.sin(a) * .25;
-    SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = (big ? 3.5 : 1.6) + Math.random() * (big ? 4.5 : 1.8); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
-    SPR.age[i] = 0; SPR.life[i] = (big ? 1.1 : .6) + Math.random() * .5; SPR.size[i] = (big ? .38 : .2) + Math.random() * (big ? .5 : .2); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; } }
-function ejSplats(ev) { const a = ejAt(ev, TIME); if (!a || a.st !== 'land') return; if (!ev.splat) { ev.splat = 1; splat(a.p, a.v, 70, true); try { auNoiseHit(120, 1, .9, .55 * sv('vol'), 'lowpass'); } catch (e) { } return; }
-  const b = Math.floor(a.lt / .32); if (b > (ev.bn || 0) && a.lt < 1.8) { ev.bn = b; splat(a.p, a.v, 10, false); } }
-/* in a replay: the splats of every recorded ejection whose landing (or a bounce after it) falls between replay times a and b */
-function ejRecSplats(rec, a, b) { for (const ev of (rec && rec.ej) || []) { ejAt(ev, ev.t0); const L = ev.t0 + ev.tl;
-  for (let n = 0; n <= 5; n++) { const tb = L + n * .32 + 1e-4; if (tb > a && tb <= b) { const s = ejAt(ev, tb); if (s) splat(s.p, s.v, n ? 10 : 70, !n); } } } }
+const BLOOD = [[196, 12, 22], [140, 6, 14], [230, 40, 40]];
+/* what he ends up covered in: snow on Snow; on Blood, blood if he came down hard enough to bleed, else the ground; otherwise the ground where he lands */
+function ejCoat(ev) { const m = S.raceSplat || 'Dirt'; if (ev.coat && ev.coatM === m) return ev.coat; ejAt(ev, ev.t0); const P = ejPath(ev); ev.coatM = m;
+  return ev.coat = m === 'Blood' && P.sev > .15 ? BLOOD[1] : splatCols(P.imp[0].p)[1]; }
+function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n++ : Math.floor(Math.random() * SPR.max), o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * spd;   /* takes a tyre-dust slot when they are all used */
+  SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1]; SPR.p[o + 2] = p[2] + Math.sin(a) * .25; SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = up * (.5 + Math.random()); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
+  SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
+/* one hit on the ground: a pop of dust the size of the hit; on Blood, little drops of blood as well, only from a hard hit, more the harder it was */
+function ejHit(m, ev) { if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
+  const n = Math.round(clamp(8 + m.vi * 4.5, 8, 70)); for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], big ? 4.2 : 1.8, big ? 6 : 2.6, big ? 1.1 : .7, big ? .55 : .3);
+  const sev = ejSev(m.vi); if ((S.raceSplat || 'Dirt') === 'Blood' && sev > 0) { const nb = Math.round(25 + sev * 140); for (let k = 0; k < nb; k++) puff([p[0], p[1] + .1, p[2]], v, BLOOD[k % 3], 2 + sev * 4, 3 + sev * 4, .8, .05); }
+  if (!REPLAY.on) EJ.marks.push({ rid: REC.cur && REC.cur.id, p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? sev : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); if (EJ.marks.length > 80) EJ.marks.shift(); }
+EJ.marks = [];
+function ejSplats(ev) { const a = ejAt(ev, TIME); if (!a || a.st === 'fly') return; const P = ejPath(ev), lt = TIME - ev.t0 - ev.tl; ev.ii = ev.ii || 0;
+  while (ev.ii < P.imp.length && P.imp[ev.ii].t <= lt) { const m = P.imp[ev.ii]; ejHit(m, ev); try { if (V.len(V.sub(m.p, CAM.pos)) < 60) auNoiseHit(120, 1, .9, (ev.ii ? .25 : .55) * Math.min(1.4, m.vi / 9) * sv('vol'), 'lowpass'); } catch (e) { } ev.ii++; } }
+/* in a replay: the hits of every recorded ejection that fall between replay times a and b */
+function ejRecSplats(rec, a, b) { for (const ev of (rec && rec.ej) || []) { ejAt(ev, ev.t0); const L = ev.t0 + ev.tl; for (const m of ejPath(ev).imp) { const tb = L + m.t + 1e-4; if (tb > a && tb <= b) ejHit(m, ev); } } }
+/* ---- marks left on the ground where a body hit: a dark dent the shape of a body along the way he was going, and on Blood a red splotch
+   with spatters round it the size of the hit. They stay for the race (in a replay, every hit up to the moment shown). ---- */
+function ejMarkList() { if (REPLAY.on) { const R = REPLAY, L = []; for (const ev of (R.rec && R.rec.ej) || []) { ejAt(ev, ev.t0); const P = ejPath(ev), L0 = ev.t0 + ev.tl;
+      for (const m of P.imp) if (L0 + m.t <= R.t) L.push({ p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? ejSev(m.vi) : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); } return L; }
+  const id = REC.cur && REC.cur.id; return EJ.marks.filter(m => m.rid === id); }
+function ejMarksDraw(gl, U, ID) { const L = ejMarkList(); if (!L.length) return; const key = L.length + ':' + (S.raceSplat || '') + ':' + (REPLAY.on ? 'r' : 'l');
+  if (key !== EJ.mkKey) { EJ.mkKey = key; const P = [], C = [], I = [];
+    const blob = (cx, cz, ax, az, a, b, col, seed, nv, hy) => { hy = hy || .045; const c0 = P.length / 3; P.push(cx, groundH(cx, cz) + hy, cz); C.push(col[0], col[1], col[2], 10);
+      for (let j = 0; j < nv; j++) { const t = j / nv * 6.283, r = .75 + .35 * hash1(seed + j * 1.37), lx = Math.cos(t) * a * r, lz = Math.sin(t) * b * r, x = cx + ax * lx - az * lz, z = cz + az * lx + ax * lz;
+        P.push(x, groundH(x, z) + hy, z); C.push(col[0], col[1], col[2], 10); I.push(c0, c0 + 1 + j, c0 + 1 + (j + 1) % nv); } };
+    for (const m of L) { const ax = m.dir[0], az = m.dir[2], len = Math.min(1.5, .65 + m.vi * .05);
+      blob(m.p[0], m.p[2], ax, az, len * .5, .26, m.col, m.seed, 14);
+      if (m.sev > 0) { const br = .22 + m.sev * .5; blob(m.p[0] + ax * .1, m.p[2] + az * .1, ax, az, br, br * .8, BLOOD[1], m.seed + 50, 14, .07);
+        const ns = Math.round(3 + m.sev * 12); for (let k = 0; k < ns; k++) { const an = hash1(m.seed + k * 3.1) * 6.283, d = br + .15 + hash1(m.seed + k * 7.7) * (.4 + m.sev * 1.2), r = .04 + hash1(m.seed + k * 5.3) * .09;
+          blob(m.p[0] + Math.cos(an) * d, m.p[2] + Math.sin(an) * d, 1, 0, r, r, BLOOD[k % 2], m.seed + k * 9, 7, .07); } } }
+    EJ.mkP = new Float32Array(P); EJ.mkC = new Uint8Array(C); EJ.mkI = new Uint16Array(I.length ? I : [0]); EJ.mkN = I.length; EJ.mkDirty = true; }
+  if (!EJ.mkVao) { EJ.mkVao = gl.createVertexArray(); gl.bindVertexArray(EJ.mkVao); EJ.mkBp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBp); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    EJ.mkBc = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBc); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    EJ.mkBu = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBu); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0); EJ.mkBi = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, EJ.mkBi); gl.bindVertexArray(null); }
+  gl.bindVertexArray(EJ.mkVao); if (EJ.mkDirty) { EJ.mkDirty = false; gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBp); gl.bufferData(gl.ARRAY_BUFFER, EJ.mkP, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBc); gl.bufferData(gl.ARRAY_BUFFER, EJ.mkC, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, EJ.mkBu); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(EJ.mkP.length / 3 * 2).fill(.999), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, EJ.mkBi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, EJ.mkI, gl.DYNAMIC_DRAW); }
+  if (U.uPaint) gl.uniform4f(U.uPaint, 0, 0, 0, 0); if (U.uIsWheel) gl.uniform1f(U.uIsWheel, 0); if (U.uMud) gl.uniform1f(U.uMud, 0); if (U.uMudBox) gl.uniform4f(U.uMudBox, 0, 1, 0, 0); if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uLamp) gl.uniform1f(U.uLamp, 0);
+  gl.uniformMatrix4fv(U.uM, false, ID); if (EJ.mkN) gl.drawElements(gl.TRIANGLES, EJ.mkN, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); }
 /* ---- live: every truck is watched; a driver goes out only after the truck has really rolled (or flipped end over end) about
    a roll and a half without settling back on its wheels. A hard knock or a spin is not enough. ---- */
 EJ.live = []; EJ.rs = new Map(); EJ.coolK = new Map();
@@ -65,9 +121,10 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
   ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, calm: 0 });
     /* how far the truck has turned over, in any direction (sideways, end over end, or a diagonal tumble): the angle its roof swings through */
     const up = B.dirW([0, 1, 0]), on = (T.wheels || []).filter(w => w.contact).length, upright = up[1] > .8 && on >= 3;
-    if (!upright) st.roll += V.len(V.cross(B.w, up)) * dt;
-    if (upright) { st.calm += dt; if (st.calm > .5) st.roll = 0; } else st.calm = 0;
-    if (st.roll >= need) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
+    if (!upright) { st.roll += V.len(V.cross(B.w, up)) * dt; st.vmax = Math.max(st.vmax || 0, V.len(B.v) * 3.6); }
+    if (upright) { st.calm += dt; if (st.calm > .5) { st.roll = 0; st.vmax = 0; } } else st.calm = 0;
+    /* only a crash fast enough throws him out: the truck must have been doing at least the set speed at some point while it was going over */
+    if (st.roll >= need && (st.vmax || 0) >= +(S.raceEjectSpeed ?? 20)) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
 /* an AI truck whose driver is out is not put back by its own "I'm upside down" rule until he has landed */
 { const o = aiReset; aiReset = function (A) { if (A && A.ejected) return; return o(A); }; }
 { const o = updateCamera; updateCamera = function (dt) { if (REPLAY.on) return o(dt); try { ejTick(dt); } catch (e) { console.warn('eject', e); } o(dt);
@@ -84,10 +141,10 @@ function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev
    ~15 cm he travels, so a fast landing rolls him over and over); once he stops he lies in one of the 7 landed poses, picked per ejection */
 function ejBodyMesh() { if (EJ.bmesh) return EJ.bmesh; const b = MB(), v = [[-20, -2], [20, -2], [20, 38], [-20, 38]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.bmesh = mbFinish(b); }
 function ejDrawBody(gl, U, draw, a, k) { const ev = a.ev, row = ev.pas ? 20 : clamp(ev.skin ?? 0, 0, 19), sp = V.len(a.v);
-  const col = sp > .7 ? 30 + Math.floor(a.roll / .15) % 8 : 23 + Math.floor(hash1(ev.t0 * 5.77 + ev.k * 2.3 + (ev.pas ? 4.1 : 0)) * 7) % 7;
+  const col = a.mode === 0 ? 30 + Math.floor(a.roll / .15) % 8 : 23 + a.pose;
   if (!drvDeluxeSet(gl, U, row, col)) return false; const g = [a.p[0], a.p[1] - .3, a.p[2]], cam = CAM.pos, N0 = V.sub(cam, g); N0[1] = Math.max(N0[1], 0); let N = V.len(N0) < .01 ? [0, 0, 1] : V.norm(N0);
   let Up = V.norm(V.sub([0, 1, 0], V.mul(N, N[1]))); if (!(V.len(Up) > .1)) Up = [0, 1, 0]; const R = V.norm(V.cross(Up, N)), s = .04;
-  const fl = sp > .7 ? (V.dot(a.v, R) < 0 ? 1 : -1) : (hash1(ev.t0 * 2.1 + ev.k) < .5 ? 1 : -1);   /* rolling: head first the way he goes; lying: either way round */
+  const fl = a.mode !== 2 && sp > .3 ? (V.dot(a.v, R) < 0 ? 1 : -1) : (hash1(ev.t0 * 2.1 + ev.k) < .5 ? 1 : -1);   /* rolling: head first the way he goes; lying: either way round */
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, g[0], g[1], g[2], 1];
   rtPaint(gl, U, null, k === 0, k - 1); gl.uniform4f(U.uDrvA, 0, 1, 1, 4); gl.uniform4f(U.uDrvB, fl, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0);
   if (U.uDrvD) { const c = ejCoat(ev); gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, clamp(.25 + a.lt * .25, 0, .5)); }
@@ -100,6 +157,6 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' &
   gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, Math.sin(ph), Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); drvDeluxeSet(gl, U, a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), a.st === 'fly' ? 6 : 0);
   if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.25 + a.lt * .25, 0, .5) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
   draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); lkPaintOff(gl, U); }
-{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { const L = REPLAY.on ? (REPLAY.rec.ej || []) : EJ.live, now = REPLAY.on ? REPLAY.t : TIME; for (const ev of L) { const a = ejAt(ev, now); if (a && a.st !== 'done' && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, ev.k); } } catch (e) { console.warn('eject draw', e); } }; }
+{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { ejMarksDraw(gl, U, EJ.ID || (EJ.ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); } catch (e) { console.warn('marks', e); } try { const L = REPLAY.on ? (REPLAY.rec.ej || []) : EJ.live, now = REPLAY.on ? REPLAY.t : TIME; for (const ev of L) { const a = ejAt(ev, now); if (a && a.st !== 'done' && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, ev.k); } } catch (e) { console.warn('eject draw', e); } }; }
 /* the seat is empty while he is out */
 { const o = drvDraw; drvDraw = function (gl, U, draw, T, k, mp, q, noDriver) { DRV_NOPAS = ejOn() && !!ejNow(k, 1); try { return o(gl, U, draw, T, k, mp, q, noDriver || (ejOn() && !!ejNow(k))); } finally { DRV_NOPAS = false; } }; }
