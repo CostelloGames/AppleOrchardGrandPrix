@@ -8,21 +8,40 @@ const COURSES = [
   { id: 'eight', name: 'Figure eight', bridge: true, jumpsN: 5, mudS: [[250, 290], [600, 645], [1110, 1150]], start: { frac: .75 }, build: () => rallyPathEight() },
   { id: 'ridge', name: 'Ridge sprint', bridge: false, jumpsN: 0, mudS: [], start: { at: [-88, 366] }, build: () => rallyPathRidge(), smooth: 22, dips: [{ at: [-90, 185], h: 2.6, len: 70 }] },
   { id: 'speedway', name: 'Speedway', bridge: false, jumpsN: 0, mudS: [], start: { at: [-306, -134] }, build: () => rallyPathSpeedway(), smooth: 48, flat: true, pad: 60 },
-  /* the go-kart track: small, snug and twisty, up and down over little hills, with bushes close in */
-  { id: 'kart', name: 'Go-kart track', bridge: false, jumpsN: 0, mudS: [], hw: 3.6, start: { at: [60, -255] }, build: () => rallyPathCP(KART_CP, 4), smooth: 6, hills: { amp: 2.2, per: 64 }, pad: 26 },
   /* the big oval: long, smooth and wide for drifting side by side, banked a little in the turns, grandstands all round the outside */
-  { id: 'oval', name: 'Big oval', bridge: false, jumpsN: 0, mudS: [], hw: 9, start: { at: [250, -325] }, build: () => rallyPathOval(), smooth: 48, flat: true, pad: 60, bank: .35, stands: true },
+  { id: 'oval', name: 'Big oval', bridge: false, jumpsN: 0, mudS: [], hw: 9, start: { at: [225, -325] }, build: () => rallyPathOval(), smooth: 48, flat: true, pad: 60, bank: .35, stands: true },
   /* Whoopsie Daisy: a motocross track for trucks. Three doubles on the first straight, a hard stop into a tight bermed hairpin, a row of whoops,
      walls to ride of every size, and a big jump just before the finish line. Wide enough to go side by side. */
   { id: 'whoops', name: 'Whoopsie Daisy', bridge: false, jumpsN: 0, mudS: [], hw: 8, start: { at: [175, 270] }, build: () => rallyPathCP(WHOOPS_CP, 4), smooth: 10, flat: true, pad: 50, bank: .6,
-    feats: [{ at: [215, 270], type: 'double' }, { at: [255, 270], type: 'double' }, { at: [295, 270], type: 'double' }, { at: [290, 190], type: 'whoops', n: 9 }, { at: [250, 60], type: 'whoops', n: 6 }, { at: [105, 175], type: 'big' }] } ];
+    feats: [{ at: [215, 270], type: 'double' }, { at: [255, 270], type: 'double' }, { at: [295, 270], type: 'double' }, { at: [105, 175], type: 'big' }] } ];
+/* Big Air: a long, very wide, smooth oval along the south edge. Monster gap jumps right across the road that everyone has to clear (a kicker,
+   a deep pit, a long landing: clear it or drop in), and smaller jumps on just one lane that you can hit or drive round. 28 m wide, so five can go side by side. */
+COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: [], hw: 14, start: { at: [-10, -400] }, build: () => rallyPathRect(-40, 400, -400, -160, 45), smooth: 48, flat: true, pad: 50, bank: .22,
+  /* a gigantic loop right round the Big oval: four long straights, 28 m wide, with the oval and its grandstands in the middle (you see the others flying on the far side).
+     Monster gaps right across the road (clear them or drop into the pit), tabletops you can land on, and lane jumps on one side you can take or drive round. */
+  gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, pit: 1.6 }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, pit: 2.6, monster: true },
+    { at: [245, -400], lane: 7, w: 12, H: 3.4, up: 14, gap: 16, dn: 18, table: true }, { at: [300, -400], H: 4.5, up: 18, gap: 24, dn: 26, table: true },
+    { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, pit: 2.8, monster: true },
+    { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, pit: 2.8, monster: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, pit: 1.6 },
+    { at: [-40, -215], H: 5, up: 20, gap: 28, dn: 30, table: true }] });
+function rallyPathRect(x0, x1, z0, z1, Rr) { const P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+  const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
+  line([x0 + Rr, z0], [x1 - Rr, z0]); arc([x1 - Rr, z0 + Rr], -Math.PI / 2, 0); line([x1, z0 + Rr], [x1, z1 - Rr]); arc([x1 - Rr, z1 - Rr], 0, Math.PI / 2);
+  line([x1 - Rr, z1], [x0 + Rr, z1]); arc([x0 + Rr, z1 - Rr], Math.PI / 2, Math.PI); line([x0, z1 - Rr], [x0, z0 + Rr]); arc([x0 + Rr, z0 + Rr], Math.PI, Math.PI * 1.5); return rallyResample(P, 2); }
+function rallyPathLong(xs, cz, Rr) { const P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+  const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
+  line([xs[0], cz + Rr], [xs[1], cz + Rr]); arc([xs[1], cz], Math.PI / 2, -Math.PI / 2); line([xs[1], cz - Rr], [xs[0], cz - Rr]); arc([xs[0], cz], -Math.PI / 2, -Math.PI * 1.5); return rallyResample(P, 2); }
+/* the height a gap jump adds at a point of the road: s along the course, so sideways from the centre line (lane jumps only on their lane) */
+function rallyGapH(C, s, so) { let h = 0; for (const F of C.gaps || []) { if (F.s0 === undefined) continue; let u = s - F.s0; const L = C.L || RALLY.L; if (u < -L / 2) u += L; if (u > L / 2) u -= L;
+    if (u < 0 || u > F.up + F.gap + F.dn) continue; let lw = 1; if (F.lane !== undefined) { const e = Math.abs(so - F.lane) - F.w / 2; if (e > 1.5) continue; lw = e > 0 ? 1 - e / 1.5 : 1; }
+    let y = 0; if (u < F.up) y = F.H * Math.pow(u / F.up, 1.6); else if (u < F.up + F.gap) y = F.table ? F.H : -F.pit;   /* a tabletop is flat across the top; a gap is a pit */ else y = F.H * (1 - (u - F.up - F.gap) / F.dn); h += y * lw; } return h; }
 const KART_CP = [[30, -255], [100, -255], [116, -270], [100, -285], [30, -285], [15, -300], [30, -315], [100, -315], [116, -330], [100, -345], [30, -345], [2, -342], [-6, -320], [-6, -275], [4, -258]];
 const WHOOPS_CP = [[150, 270], [330, 270], [362, 250], [362, 210], [330, 190], [190, 190], [168, 176], [168, 154], [190, 140], [330, 140], [360, 116], [360, 84], [330, 60], [190, 60], [140, 62], [108, 90], [105, 150], [105, 220], [112, 256], [130, 270]];
 function rallyPathCP(Cp, iters) { const n = Cp.length, P = [];
   for (let i = 0; i < n; i++) { const p0 = Cp[(i - 1 + n) % n], p1 = Cp[i], p2 = Cp[(i + 1) % n], p3 = Cp[(i + 2) % n], m = Math.max(2, Math.floor(Math.hypot(p2[0] - p1[0], p2[1] - p1[1])));
     for (let k = 0; k < m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t, f = j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3); P.push([f(0), f(1)]); } }
   return rallyResample(P, iters); }
-function rallyPathOval() { const cx = 250, cz = -270, L2 = 70, Rr = 55, P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+function rallyPathOval() { const cx = 225, cz = -270, L2 = 70, Rr = 55, P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
   const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
   line([cx - L2, cz - Rr], [cx + L2, cz - Rr]); arc([cx + L2, cz], -Math.PI / 2, Math.PI / 2); line([cx + L2, cz + Rr], [cx - L2, cz + Rr]); arc([cx - L2, cz], Math.PI / 2, Math.PI * 1.5); return rallyResample(P, 2); }
 const COURSE_KEYS = ['path', 'L', 'sLow', 'jumps', 'startIdx', 'mudS', 'box', 'dgrid', 'bridge', 'walls'];
@@ -104,8 +123,12 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
       if (u >= 0 && u < up) return H * Math.pow(u / up, 1.4); if (u >= up && u < up + gap) return -.2; if (u >= up + gap && u < up + gap + dn) return H * (1 - (u - up - gap) / dn); return 0; };
     for (const p of path) { let u = p.s - s0; if (u < -RALLY.L / 2) u += RALLY.L; if (u > RALLY.L / 2) u -= RALLY.L; const h = shape(u); if (h) { p.y += h; p.jump = true; } } }
   /* banks: the outside of each corner rises into a wall to ride, taller the tighter the corner (smoothed along the road) */
-  if (C.bank) { const raw = path.map(p => clamp(Math.abs(p.k) * 30, 0, 1)), sg = path.map(p => -Math.sign(p.k) || 1), M2 = path.length;
-    for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -10; j <= 10; j++) { const g = Math.exp(-j * j / 30); a += raw[(i + j + M2) % M2] * g; w += g; } path[i].bank = C.bank * a / w; path[i].bside = sg[i]; } } }
+  for (const F of C.gaps || []) { let bi = 0, bd = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - F.at[0], p.z - F.at[1]); if (d < bd) { bd = d; bi = i; } }); F.s0 = path[bi].s;
+    if (F.lane === undefined) for (const p of path) { let u = p.s - F.s0; if (u < 0) u += RALLY.L; if (u < F.up + F.gap + F.dn) p.jump = true; } }
+  C.L = RALLY.L;
+  /* banks, smoothed with their side, so where a corner flips from left to right the wall eases down to nothing and back up the other side: no steps */
+  if (C.bank) { const raw = path.map(p => -Math.sign(p.k) * clamp(Math.abs(p.k) * 30, 0, 1)), M2 = path.length;
+    for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-j * j / 40); a += raw[(i + j + M2) % M2] * g; w += g; } const v = a / w; path[i].bank = C.bank * Math.abs(v); path[i].bside = Math.sign(v) || 1; } } }
 /* the road surface across its width: flat, except the outside of a banked corner curving up into a wall (so = sideways offset from the centre line) */
 function rallyRoadY(q, so, hw) { if (!q.bank) return q.y; const out = so * q.bside; return out <= 0 ? q.y : q.y + q.bank * hw * Math.pow(Math.min(out, hw * 1.25) / hw, 2); }
 
@@ -134,8 +157,8 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
     dg[(j - j0) * W + (i - i0)] = Math.min(d1, d2);
     if (COURSES.some(C2 => C2 !== Cdef && C2.box && rallyDistC(C2, x, z) < hw + 3)) continue;   /* never touch a course that's already built */
     let h = HG[k]; const lim = d => Math.max(0, d - hwS) * kS, so1 = (x - q1.x) * q1.n[0] + (z - q1.z) * q1.n[1], y1 = rallyRoadY(q1, Math.sign(so1) * Math.min(Math.abs(so1), hwS), hw);
-    if (d1 < hwS) h = rallyRoadY(q1, so1, hw); else { h = Math.min(h, y1 + lim(d1)); h = Math.max(h, y1 - lim(d1)); }
-    if (q2 && d2 < hwS + 40 && d1 >= hwS) { if (d2 < hwS) h = Math.max(h, q2.y); h = Math.min(h, q2.y + lim(d2)); if (d2 < d1 + 1.5) h = Math.max(h, q2.y - lim(d2)); }
+    if (d1 < hwS) h = rallyRoadY(q1, so1, hw) + (Cdef.gaps ? rallyGapH(Cdef, q1.s, so1) : 0); else { h = Math.min(h, y1 + lim(d1)); h = Math.max(h, y1 - lim(d1)); }
+    if (q2 && d2 < hwS + 40 && d1 >= hwS && !(Cdef.bank && d1 < hw * 1.6 && d2 > hwS)) {   /* a banked wall is not cut down by a nearby part of the track */ if (d2 < hwS) h = Math.max(h, q2.y); h = Math.min(h, q2.y + lim(d2)); if (d2 < d1 + 1.5) h = Math.max(h, q2.y - lim(d2)); }
     for (const [d, q] of [[d1, q1], [d2, q2]]) if (q && lowZone(q) && d < hwS + .6) h = q.y;   // the cutting under the bridge
     const e = Math.min(d1, d2); if (e > pad - 6) h = lerp(h, HG[k], (e - (pad - 6)) / 6);
     HG[k] = h;

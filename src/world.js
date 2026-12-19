@@ -37,6 +37,7 @@ const ROADS = [
   { name: 'ridge drop', w: 2.3, pts: [[-210, -150], [-176, -80], [-150, -30], [-110, -10]] },
   { name: 'logging spur', w: 2.2, pts: [[40, -330], [62, -378], [112, -396]] },
   { name: 'west spur', w: 2.2, pts: [[-220, -290], [-298, -330], [-336, -282]] } ];
+if (typeof RACE !== 'undefined' || true) ROADS.length = 0;   /* the racing game: the old farm lanes and tracks are gone, the land is open */
 for (const R of ROADS) R.kind = ['farm lane', 'lot road', 'creek road'].includes(R.name) ? 'gravel' : 'track';
 for (const R of ROADS) { R.seg = []; for (let i = 0; i < R.pts.length - 1; i++) R.seg.push([R.pts[i], R.pts[i + 1]]); }
 function roadDist(x, z) { let best = 1e9, w = 3, kd = 'track', sg = 1; for (const R of ROADS) for (const [a, b] of R.seg) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1),
