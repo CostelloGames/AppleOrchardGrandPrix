@@ -13,7 +13,7 @@ function ejAt(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
   /* he hits the ground, bounces and tumbles on along it, limp, slowing to a stop */
   const lt = dt - ev.tl, vh = Math.hypot(v[0], v[2]), hd = vh > .1 ? [v[0] / vh, 0, v[2] / vh] : [1, 0, 0], tau = .5, d = Math.min(vh, 16) * tau * (1 - Math.exp(-Math.min(lt, 2.6) / tau));
   const q = [p[0] + hd[0] * d, 0, p[2] + hd[2] * d]; q[1] = groundH(q[0], q[2]) + .3 + Math.abs(Math.sin(lt * Math.PI / .32)) * .75 * Math.exp(-lt * 2.6);
-  const vq = V.mul(hd, Math.min(vh, 16) * Math.exp(-lt / tau)); if (lt <= 2.6) return { st: 'land', p: q, v: vq, dt, ev, lt }; return { st: 'done', p: q, v: vq, dt, ev, lt }; }
+  const vq = V.mul(hd, Math.min(vh, 16) * Math.exp(-lt / tau)); if (lt <= 2.6) return { st: 'land', p: q, v: vq, dt, ev, lt, roll: d }; return { st: 'done', p: q, v: vq, dt, ev, lt, roll: d }; }
 /* which ejection, if any, is going on for truck k at time t of a recording */
 function ejOfRec(rec, k, t, pas) { if (!rec || !rec.ej) return null; for (const ev of rec.ej) if (ev.k === k && !ev.pas === !pas) { const a = ejAt(ev, t); if (a && a.st !== 'done') return a; } return null; }
 /* the ejection for truck k now, live or in the replay */
@@ -80,13 +80,25 @@ function ejMesh() { if (EJ.mesh) return EJ.mesh; const b = MB(), v = [[-12, -8],
 function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev.pas ? 5.3 : 0)), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9 + (ev.pas ? 2.9 : 0)), a0 = (h1 - .5) * 1.1, w = (h2 < .5 ? -1 : 1) * (.9 + 1.4 * Math.abs(h2 - .5) * 2);
   if (a.st === 'fly') return a0 + w * a.dt; const at = a0 + w * ev.tl, lt = a.dt - ev.tl, s = w < 0 ? -1 : 1, roll = at + s * 7 * .55 * (1 - Math.exp(-lt / .55));
   const lie = Math.round((at + s * 7 * .55 - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; return roll + (lie - roll) * smooth(clamp((lt - 1) / .6, 0, 1)); }
-function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
+/* on the ground, with the Deluxe art: the owner's whole-body sprites. While he is still sliding he goes through the 8-frame roll (one frame per
+   ~15 cm he travels, so a fast landing rolls him over and over); once he stops he lies in one of the 7 landed poses, picked per ejection */
+function ejBodyMesh() { if (EJ.bmesh) return EJ.bmesh; const b = MB(), v = [[-20, -2], [20, -2], [20, 38], [-20, 38]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.bmesh = mbFinish(b); }
+function ejDrawBody(gl, U, draw, a, k) { const ev = a.ev, row = ev.pas ? 20 : clamp(ev.skin ?? 0, 0, 19), sp = V.len(a.v);
+  const col = sp > .7 ? 30 + Math.floor(a.roll / .15) % 8 : 23 + Math.floor(hash1(ev.t0 * 5.77 + ev.k * 2.3 + (ev.pas ? 4.1 : 0)) * 7) % 7;
+  if (!drvDeluxeSet(gl, U, row, col)) return false; const g = [a.p[0], a.p[1] - .3, a.p[2]], cam = CAM.pos, N0 = V.sub(cam, g); N0[1] = Math.max(N0[1], 0); let N = V.len(N0) < .01 ? [0, 0, 1] : V.norm(N0);
+  let Up = V.norm(V.sub([0, 1, 0], V.mul(N, N[1]))); if (!(V.len(Up) > .1)) Up = [0, 1, 0]; const R = V.norm(V.cross(Up, N)), s = .04;
+  const fl = sp > .7 ? (V.dot(a.v, R) < 0 ? 1 : -1) : (hash1(ev.t0 * 2.1 + ev.k) < .5 ? 1 : -1);   /* rolling: head first the way he goes; lying: either way round */
+  const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, g[0], g[1], g[2], 1];
+  rtPaint(gl, U, null, k === 0, k - 1); gl.uniform4f(U.uDrvA, 0, 1, 1, 4); gl.uniform4f(U.uDrvB, fl, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0);
+  if (U.uDrvD) { const c = ejCoat(ev); gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, clamp(.25 + a.lt * .25, 0, .5)); }
+  draw(ejBodyMesh(), U, M); gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); lkPaintOff(gl, U); return true; }
+function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' && ejDrawBody(gl, U, draw, a, k)) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
   let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N)), an = ejSpin(a);
   const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04;
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
   rtPaint(gl, U, null, k === 0, k - 1); const ph = a.dt * (a.st === 'fly' ? 13 : 3);
   gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, Math.sin(ph), Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); drvDeluxeSet(gl, U, a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), a.st === 'fly' ? 6 : 0);
-  if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.3 + a.lt * .3, 0, .62) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
+  if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.25 + a.lt * .25, 0, .5) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
   draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); lkPaintOff(gl, U); }
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { const L = REPLAY.on ? (REPLAY.rec.ej || []) : EJ.live, now = REPLAY.on ? REPLAY.t : TIME; for (const ev of L) { const a = ejAt(ev, now); if (a && a.st !== 'done' && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, ev.k); } } catch (e) { console.warn('eject draw', e); } }; }
 /* the seat is empty while he is out */

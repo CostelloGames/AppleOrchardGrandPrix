@@ -359,6 +359,9 @@ const OBJ_FS = `
   /* covered in what they landed in: blotches of uDrvD.rgb over uDrvD.w of the body, shaded a little pixel to pixel */
   vec3 drvCoat(vec3 c, vec2 px){ if (uDrvD.w <= 0.) return c; vec2 b = floor(px / 2.); float n = fract(sin(dot(b, vec2(12.9898, 78.233))) * 43758.5453), m = fract(sin(dot(floor(px), vec2(39.3468, 11.135))) * 24634.6345);
     float k = (n * .7 + m * .3); return k < uDrvD.w ? uDrvD.rgb * (.82 + .3 * m) : c; }
+  /* landed (Deluxe art, sheet 'Section 5'): a whole lying body, 64 px ≈ 1.5 m, the cell's ground line (7 px up) on the ground; uDrvB.x < 0 mirrors it */
+  vec4 drvBody(vec2 p){ vec2 d = vec2(p.x * .04 / .024 * (uDrvB.x < 0. ? -1. : 1.) + 32., p.y * .04 / .024 + 7.); if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
+    vec4 c = texelFetch(uDrvTex, ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)), 0); return c.a > .5 ? vec4(drvCoat(c.rgb, d), 1.) : vec4(0.); }
   vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
     vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
@@ -377,7 +380,7 @@ const OBJ_FS = `
     if (segD(s, sL, hL) < .7 || segD(s, sR, hR) < .7) r = vec4(arm, 1.); if (distance(s, hL) < 1. || distance(s, hR) < 1.) r = vec4(hand, 1.);
     if (r.a > .5) r.rgb = drvCoat(r.rgb, s * 2.); return r; }
   vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5);
-    if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
+    if (uDrvA.w > 3.5) return drvBody(q); if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
     { float hs = uDrvT.x > .5 && sec <= 1 ? 3.2 : 4.5, hk = uDrvT.x > .5 && sec <= 1 ? .5 : 1.; if (p.y >= hs) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x) * hk; if (ph.y >= hs) p = ph; } }                           /* the head bobbles on its own */
     if (sec <= 1 && !pas) p.x -= st * (p.y < 4.5 ? .6 : .35);                                                    /* the body turns into the corner */
