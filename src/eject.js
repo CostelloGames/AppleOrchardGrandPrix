@@ -54,8 +54,12 @@ function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]), ev = a.ev, raw = a.
   /* the way he is going; once he has stopped (the body lies still) keep the last good heading: a zero heading made the camera fail and show only blue sky */
   let vh = V.len(raw) > .3 ? V.norm(raw) : (ev._camH || V.norm([ev.v0[0] || 1, 0, ev.v0[2]])); if (!vh.every(Number.isFinite)) vh = [1, 0, 0]; ev._camH = vh;
   let u = V.sub([0, 1, 0], V.mul(vh, vh[1])); u = V.len(u) < .05 ? [1, 0, 0] : V.norm(u); const side = V.norm(V.cross(vh, u));
-  const k = a.st === 'land' ? smooth(clamp((a.dt - a.ev.tl) / .8, 0, 1)) : 0, wob = Math.sin(a.dt * 7) * .12;
-  const pos = V.add(head, V.add(V.add(V.mul(vh, 1.7 + .6 * k), V.mul(u, .85 + .9 * k)), V.mul(side, .35 + wob)));   /* on the ground it stays close enough to see his face */
+  /* the camera's own settings (Settings > Ejection camera): how far in front, how high, off to the side, swung round him, how much it shakes, a slow zoom */
+  const ES = (n, d) => { const v = +S[n]; return Number.isFinite(v) ? v : d; }, sh = ES('ejCamShake', 1), zm = ES('ejCamZoom', 0), dist = clamp(ES('ejCamDist', 1.7) + zm * a.dt, .5, 25);
+  const k = a.st === 'land' ? smooth(clamp((a.dt - a.ev.tl) / .8, 0, 1)) : 0, wob = (Math.sin(a.dt * 7) * .12 + (Math.sin(a.dt * 23.1) * .04 + Math.sin(a.dt * 31.7 + 1) * .03) * (sh > 1 ? sh - 1 : 0)) * sh;
+  let off = V.add(V.add(V.mul(vh, dist + .6 * k), V.mul(u, ES('ejCamHeight', .85) + .9 * k)), V.mul(side, ES('ejCamSide', .35) + wob));
+  { const g = ES('ejCamAngle', 0) * Math.PI / 180; if (g) { const c = Math.cos(g), s = Math.sin(g); off = [off[0] * c - off[2] * s, off[1], off[0] * s + off[2] * c]; } }   /* swung round him: 0 = in front of his face, 90 = his side, 180 = behind */
+  const pos = V.add(head, off);   /* on the ground it stays close enough to see his face */
   const f = V.norm(V.sub(head, pos)); let uw = V.sub([0, 1, 0], V.mul(f, f[1])); if (V.len(uw) < .3) uw = V.sub(u, V.mul(f, V.dot(u, f))); uw = V.norm(uw);
   return { pos, at: head, up: V.norm(V.add(uw, V.mul(side, wob * .3))) }; }
 
@@ -151,7 +155,7 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
 /* an AI truck whose driver is out is not put back by its own "I'm upside down" rule until he has landed */
 { const o = aiReset; aiReset = function (A) { if (A && A.ejected) return; return o(A); }; }
 { const o = updateCamera; updateCamera = function (dt) { if (REPLAY.on) return o(dt); try { ejTick(dt); } catch (e) { console.warn('eject', e); } o(dt);
-    if (EJ.cur && S.raceEjectCam !== false) { const a = ejAt(EJ.cur, TIME); if (a && a.st !== 'done') { const c = ejCamPose(a); CAM.pos = c.pos; CAM.at = c.at; CAM.up = c.up; CAM.fov = 64; } } }; }
+    if (EJ.cur && S.raceEjectCam !== false) { const a = ejAt(EJ.cur, TIME); if (a && a.st !== 'done') { const c = ejCamPose(a); CAM.pos = c.pos; CAM.at = c.at; CAM.up = c.up; CAM.fov = clamp((+S.ejCamFov || 64) + (+S.ejCamZoomLens || 0) * a.dt, 5, 120); } } }; }
 
 /* ---- drawing the flier: the same pixel driver on a taller card (room for legs), head-first along his flight, facing the camera ---- */
 function ejMesh() { if (EJ.mesh) return EJ.mesh; const b = MB(), v = [[-12, -8], [12, -8], [12, 13], [-12, 13]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.mesh = mbFinish(b); }

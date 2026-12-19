@@ -101,7 +101,8 @@ function camEval(cam, t, o) { o = o || {}; const base = o.base || null, st = cam
   const L = cam.lens || { fov: 50 }; let focus = +L.focusDist || 20;
   if (!o.noFocus && L.dof) { const raw = tt => { if (L.focusMode === 'manual') return +L.focusDist || 20; const k = L.focusMode === 'nearest' ? nearestCar(pos, tt) : (subject >= 0 ? subject : nearestCar(pos, tt)); return Math.max(1, V.len(V.sub(carPose(k, tt).c, pos))); };
     focus = easeSim(t, +L.focusSpeed || 0, raw); }
-  return { pos, f, up, fov: clamp(+L.fov || 50, 1, 120), focus, dof: !!L.dof, dofAmt: +L.dofAmt || 0, blur: !!fx.blur, blurAmt: +fx.blurAmt || 0, shutter: +fx.shutter || 180, subject, mount, cam }; }
+  let tz = 0; { const cu = STUDIO.mode === 'program' && STUDIO.cuts.length ? cutAt(t) : null; if (cu && cu.cam === cam.id) tz = Math.max(0, t - cu.t); else if (cam._t0 !== undefined) tz = Math.max(0, t - cam._t0); }   /* the slow zoom runs from when this camera was cut to */
+  return { pos, f, up, fov: clamp((+L.fov || 50) + (+L.zoom || 0) * tz, 1, 120), focus, dof: !!L.dof, dofAmt: +L.dofAmt || 0, blur: !!fx.blur, blurAmt: +fx.blurAmt || 0, shutter: +fx.shutter || 180, subject, mount, cam }; }
 
 /* ---------- the cluster: several cameras on one stand ---------- */
 function clusterSubCam(cl, i) { const s = cl.subs[i]; return s ? Object.assign({ type: 'sub', ground: cl.ground, stab: { mode: 'horizon' } }, s) : null; }
@@ -197,7 +198,7 @@ function presetApplyAll(p) { if (!p) return; const d = TRUCK_BASE.dims, h = [d[0
   say(made + ' cameras made, one on each truck, with keys ' + STUDIO.cams.slice(-made).map(camKey).join(' '), 3.5); studioDraw(); }
 
 /* ---------- cutting ---------- */
-function camCut(id, sub) { STUDIO.active = id; STUDIO.sub = sub === undefined ? -1 : sub; STUDIO.edit = -1;
+function camCut(id, sub) { { const c0 = camById(id); if (c0) c0._t0 = REPLAY.t; } STUDIO.active = id; STUDIO.sub = sub === undefined ? -1 : sub; STUDIO.edit = -1;
   if (STUDIO.recBc && STUDIO.recBuf) recPush(Object.assign({ t: REPLAY.t, cam: id, sub: STUDIO.sub }, STUDIO.slowOn ? { spd: STUDIO.slowSpd, ease: STUDIO.slowEase } : {})); else if (STUDIO.mode === 'program') STUDIO.mode = 'live'; studioDraw(); }
 function bcRecord(on) { if (on === STUDIO.recBc) return; if (on) { STUDIO.recBc = true; STUDIO.mode = 'live'; STUDIO.recBuf = { t0: REPLAY.t, cuts: [Object.assign({ t: REPLAY.t, cam: STUDIO.active, sub: STUDIO.sub }, STUDIO.slowOn ? { spd: STUDIO.slowSpd, ease: STUDIO.slowEase } : {})] }; if (!REPLAY.playing) { REPLAY.playing = true; if (REPLAY.speed <= 0) REPLAY.speed = 1; } }
   else { const B = STUDIO.recBuf, t1 = Math.max(REPLAY.t, B.t0); STUDIO.recBc = false; STUDIO.recBuf = null; const after = cutAt(t1 + 1e-4), keep = STUDIO.cuts.filter(c => c.t < B.t0 - 1e-6 || c.t > t1 + 1e-6);
@@ -396,7 +397,8 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   if (cam.type !== 'orbit' && cam.type !== 'chase' && cam.type !== 'eject') { sec('TRACKING'); sel(T, 'track.mode', 'Follows', TRACK_MODES, v => { if (v !== 'manual' && !sub && cam.type === 'tripod') cam.type = 'tracking'; if (v === 'manual' && !sub && cam.type === 'tracking') cam.type = 'tripod'; });
     if (T.track.mode === 'car') sel(T, 'track.car', 'Truck', carOpts()); }
   if (T.track && (T.track.offYaw || T.track.offPitch)) { const r = row('Framing'); btn(r, 'Re-centre', () => { T.track.offYaw = T.track.offPitch = 0; ch(); }); }
-  sec('LENS'); num(T, 'lens.fov', 'Focal length', 1, 120, .5, v => Math.round(12 / Math.tan(v * Math.PI / 360)) + 'mm', null).oninput = function () { setP(T, 'lens.fov', +this.value); this.nextSibling.textContent = Math.round(12 / Math.tan(this.value * Math.PI / 360)) + 'mm'; ch(); };
+  sec('LENS'); num(T, 'lens.zoom', 'Slow zoom (degrees a second: + widens, − tightens)', -15, 15, .25, v => (+v).toFixed(2));
+  num(T, 'lens.fov', 'Focal length', 1, 120, .5, v => Math.round(12 / Math.tan(v * Math.PI / 360)) + 'mm', null).oninput = function () { setP(T, 'lens.fov', +this.value); this.nextSibling.textContent = Math.round(12 / Math.tan(this.value * Math.PI / 360)) + 'mm'; ch(); };
   chk(T, 'lens.dof', 'Depth of field'); if (T.lens.dof) { num(T, 'lens.dofAmt', 'Blur', 0, 3, .05); sel(T, 'lens.focusMode', 'Focus on', [['tracked', 'The truck it follows'], ['nearest', 'The nearest truck'], ['manual', 'A set distance']]); if (T.lens.focusMode === 'manual') num(T, 'lens.focusDist', 'Distance', 1, 400, .5, v => v.toFixed(1) + 'm'); num(T, 'lens.focusSpeed', 'Focus pull', 0, 3, .05, v => v.toFixed(2) + 's'); }
   sec('SHAKE AND BLUR'); chk(T, 'fx.shake', 'Shake'); if (T.fx.shake) { num(T, 'fx.shakeAmt', 'Intensity', 0, 4, .05); num(T, 'fx.shakeSens', 'Sensitivity', 0, 4, .05); }
   chk(T, 'fx.blur', 'Motion blur'); if (T.fx.blur) { num(T, 'fx.blurAmt', 'Intensity', 0, 3, .05); num(T, 'fx.shutter', 'Shutter', 10, 360, 5, v => v + '°'); }
