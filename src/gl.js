@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
+  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
@@ -363,9 +363,13 @@ const OBJ_FS = `
   vec4 drvBody(vec2 p){ vec2 d = vec2(p.x * .04 / .024 * (uDrvB.x < 0. ? -1. : 1.) + 32., p.y * .04 / .024 + 7.); if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
     vec4 c = texelFetch(uDrvTex, ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)), 0); return c.a > .5 ? vec4(drvCoat(c.rgb, d), 1.) : vec4(0.); }
   vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
-    vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
+    bool dlx = uDrvT.x > .5, limbs = uDrvE.w < .5;   /* uDrvE.w = 1: the head and shoulders only (the ragdoll draws its own body) */
+    vec3 pants = dlx ? uDrvF.rgb : vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
-    if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(drvCoat(pants, s * 2.), 1.);
+    if (limbs && (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95)) r = vec4(drvCoat(pants, s * 2.), 1.);
+    /* the Deluxe flier's arms, in its own shirt and hands, flailing out from behind the shoulders (still once he has died in the air) */
+    if (dlx && limbs) { float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46; vec2 sL = vec2(-4.6, 3.2), sR = vec2(4.6, 3.2), hL = sL + 5.2 * vec2(cos(a1), sin(a1)), hR = sR + 5.2 * vec2(cos(a2), sin(a2));
+      if (segD(s, sL, hL) < .9 || segD(s, sR, hR) < .9) r = vec4(drvCoat(uDrvE.rgb, s * 2.), 1.); if (distance(s, hL) < 1.2 || distance(s, hR) < 1.2) r = vec4(drvCoat(uDrvG.rgb, s * 2.), 1.); }
     if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) { r = vec4(drvCoat(dl.rgb, (s * .04 + vec2(0., .07)) / .009), 1.);
         if (!fly || uDrvC.z > .5) { vec2 d = (s * .04 + vec2(0., .07)) / .009; d.x += 32.; for (int k = 0; k < 2; k++) { vec2 e = d - vec2(k == 0 ? 24. : 40., 37.);
             if (max(abs(e.x), abs(e.y)) < 5.5) { vec4 sk = texelFetch(uDrvTex, ivec2(int(32. + (k == 0 ? -9. : 9.)) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - 29), 0); r.rgb = sk.a > .5 ? sk.rgb : vec3(.9,.8,.7); }
