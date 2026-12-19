@@ -17,11 +17,11 @@ function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key
   /* one wing, out the side of the truck only: nothing is thrown in under it, so no water shows through behind the truck */
   SPL[key] = (SPL[key] || 0) + dt; const every = Math.max(.018, .05 - a * .0012); if (SPL[key] < every) return; SPL[key] = 0;
   /* how the tyre is going through: rolling (the plain V), spinning up under power (a taller tail thrown straight back), or braking (it shoves a low wave out ahead and wide) */
-  const spin = clamp(slip * sgn / 6, 0, 1), brake = clamp(-slip * sgn / 4, 0, 1), slow = clamp(1 - a / 8, 0, 1);
+  const gas = splS('splashGas', 1), spin = clamp(slip * sgn / 6, 0, 1), brake = clamp(-slip * sgn / 4, 0, 1), slow = clamp(1 - a / 8, 0, 1);
   if (SPL.w.length < 700) for (const [s, k] of [[side, 1]]) { const j = () => (Math.random() - .5) * sc * (.6 + a * .05);
-    const out = rt.map(x => x * s), back = -sgn * (1 - 1.6 * brake), wide = 1 + brake * .8 + slow * .3, tall = 1 + spin * .9 - brake * .45 - slow * .4;
+    const out = rt.map(x => x * s), back = -sgn * (1 - 1.6 * brake), wide = 1 + brake * .8 + slow * .3, tall = 1 + spin * .9 * gas - brake * .45 - slow * .4;
     const e1 = [0, 1, 2].map(i => (out[i] * (1.3 + .17 * a) * wd * wide * (1 - spin * .4) + [0, 1, 0][i] * (1.7 + .12 * a) * tall + fw[i] * back * .2 * a) * sp * sz * k * 1.6 + v[i] * .5 + j());
-    const e2 = [0, 1, 2].map(i => (out[i] * (.45 + .06 * a) * wd * wide + [0, 1, 0][i] * (.9 + .06 * a) * tall + fw[i] * back * (.5 + spin * .5) * a) * sp * sz * k * 1.6 + v[i] * .5 + j());
+    const e2 = [0, 1, 2].map(i => (out[i] * (.45 + .06 * a) * wd * wide + [0, 1, 0][i] * (.9 + .06 * a) * tall + fw[i] * back * (.5 + spin * .5 * gas) * a) * sp * sz * k * 1.6 + v[i] * .5 + j());
     /* never inward: whatever the scatter, both edges keep heading out the side, and the wing starts at the outside face of the tyre */
     for (const e of [e1, e2]) { const o = (e[0] - v[0] * .5) * out[0] + (e[2] - v[2] * .5) * out[2], need = .6 * sp * sz; if (o < need) { e[0] += out[0] * (need - o); e[2] += out[2] * (need - o); } }
     const c2 = [c[0] + out[0] * .3, c[1], c[2] + out[2] * .3];
