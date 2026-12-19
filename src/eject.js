@@ -325,7 +325,7 @@ function quipShow() { let el = document.getElementById('quip'); if (!el) { el = 
    The same driver for the whole shot. Switch: Settings > Graphics > Reaction shot. ---- */
 function ejCutStart(p) { if (S.raceCutaway === false || typeof AIS === 'undefined' || !AIS.length) return; let best = -1, bd = 1e9;
   AIS.forEach((A, i) => { if (!A.body || A.ejected) return; const d = V.len(V.sub(A.body.x, p)) + (A.body.ghostT > 0 ? 500 : 0); if (d < bd) { bd = d; best = i; } });   /* prefer one that has not just been put back on the road */ if (best < 0) return;
-  EJ.cut = { k: best + 1, t0: TIME, until: TIME + 2.4 }; }
+  EJ.cut = { k: best + 1, t0: TIME, until: TIME + 2.4 }; if (AIS[best].body) AIS[best].body.ghostT = 0; }   /* never see-through on camera */
 function ejCutCam() { const C = EJ.cut; if (!C || REPLAY.on) return false; if (TIME > C.until) { EJ.cut = null; return false; } const A = AIS[C.k - 1]; if (!A || !A.body) { EJ.cut = null; return false; }
   const B = A.body, W = lp => B.toW(V.sub(lp, B.com)), up = B.dirW([0, 1, 0]); CAM.pos = W([2.7, 2.15, -.3]); CAM.at = W([-.12, 1.7, -.36]); CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
 { const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejCutCam(); } catch (e) { EJ.cut = null; } }; }

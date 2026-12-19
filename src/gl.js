@@ -395,12 +395,16 @@ const OBJ_FS = `
     /* Deluxe, seen from the front, at the wheel: his drawing without its own wheel, a touch further back in the seat, bouncing on his springs;
        the wheel in front of him stays put with the truck and turns with the steering, his hands on it and his arms reaching from his shoulders */
     if (uDrvT.x > .5 && sec <= 1 && uDrvT.w < .5 && !pas) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec2 pb = vec2(pd.x / .9, (pd.y - 7.) / .9 + 7.); vec4 dl = drvDeluxe(pb, sec == 1 ? .86 : 1.); if ((pb.y * .04 + .07) / .009 < 15.) dl.a = 0.;
-      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); float a = st * 1.4, ry = uDrvF.w > .5 ? .6 : 1.8; vec2 c = vec2(0., uDrvF.w > .5 ? -.2 : .4), d = q - c, dn = d / vec2(4.8, ry); float e = length(dn);   /* flat: the wheel seen nearly edge-on, facing out the windscreen */
-      vec2 hL = c + vec2(4.8 * cos(.45 + a), ry * sin(.45 + a)), hR = c + vec2(4.8 * cos(2.69 + a), ry * sin(2.69 + a));
+      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); float a = st * 1.4, fx = uDrvE.w, fz = clamp(abs(uDrvG.w), .18, 1.);
+      /* the wheel where it really is: out in front of him toward the windscreen (fx = how far the truck's forward points across the picture),
+         and seen at the angle you are looking from (fz: face-on from straight ahead, narrow from the side); tilted back toward him, so a little flattened */
+      float fw = uDrvF.w; bool wflat = mod(fw, 2.) > .5, noR = mod(floor(fw / 2.), 2.) > .5, noL = floor(fw / 4.) > .5;   /* the face drawing uses his right hand / left hand: leave that one off the wheel */
+      float rx = 4.4 * fz, ry = wflat ? .6 : 3.2; vec2 c = vec2(8.5 * fx, wflat ? -.2 : .6), d = q - c, dn = d / vec2(rx, ry); float e = length(dn);
+      vec2 hL = c + vec2(rx * cos(.45 + a), ry * sin(.45 + a)), hR = c + vec2(rx * cos(2.69 + a), ry * sin(2.69 + a));
       vec2 bo = vec2(uDrvB.y * .45 + st * .35, uDrvB.z), sL = vec2(3.6, 3.) + bo, sR = vec2(-3.6, 3.) + bo;
-      if (segD(q, sL, hL) < .8 || segD(q, sR, hR) < .8) r = vec4(uDrvE.rgb, 1.);
+      if ((!noL && segD(q, sL, hL) < .8) || (!noR && segD(q, sR, hR) < .8)) r = vec4(uDrvE.rgb, 1.);
       if (e > .82 && e < 1.14) r = vec4(.07,.07,.08,1.); if (e < .82 && abs(-dn.x * sin(a) + dn.y * cos(a)) < .14) r = vec4(.2,.2,.22,1.); if (e < .2) r = vec4(.13,.13,.15,1.);
-      if (distance(q, hL) < 1.05 || distance(q, hR) < 1.05) r = vec4(uDrvG.rgb, 1.); return r; }
+      if ((!noL && distance(q, hL) < 1.05) || (!noR && distance(q, hR) < 1.05)) r = vec4(uDrvG.rgb, 1.); return r; }
     if (uDrvT.x > .5 && sec == 1 && uDrvT.w > .5) { vec4 dl = drvDeluxe34(p); return dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); }
     if (uDrvT.x > .5 && sec <= 1) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec4 dl = drvDeluxe(pd, sec == 1 ? .86 : 1.); return dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); }
     int view = sec <= 1 ? 1 : sec == 2 ? 0 : 2; vec2 s = p;
