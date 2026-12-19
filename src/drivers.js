@@ -69,7 +69,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
-    { const B = TRUCK.body; drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, S.camMode === 'cab' && !REPLAY.on);   /* from the driver's own eyes: only the passenger */ }
+    { const B = TRUCK.body; drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, false);   /* the cab camera sits in the middle of the cab, so the driver is always there beside it */ }
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */

@@ -23,7 +23,7 @@ function mercTexel() { return .0333; }
 /* the camera follows the leading AI truck when spectating, otherwise your truck (as in the big game) */
 function camFocus() {
   if (typeof RALLY !== 'undefined' && RALLY.race && RALLY.race.spectate && AIS.length) { const A = AIS.reduce((a, b) => b.prog > a.prog ? b : a), B = A.body; return { B, mp: V.sub(B.x, Q.rot(B.q, B.com)), f: B.dirW([1, 0, 0]), side: B.dirW([0, 0, 1]), speed: A.speed, thr: A.throttle, at: null, eye: B.toW(V.sub([.4, 1.6, -.4], B.com)), k: 1 }; }
-  const B = TRUCK.body; return { B, mp: truckModelPos(), f: B.dirW([1, 0, 0]), side: B.dirW([0, 0, 1]), speed: TRUCK.speed, thr: TRUCK.throttle, at: null, eye: B.toW(V.sub([.4, 1.6 + (sv('cabEye') - 1) * .4, -.4], B.com)), k: 1 }; }
+  const B = TRUCK.body; return { B, mp: truckModelPos(), f: B.dirW([1, 0, 0]), side: B.dirW([0, 0, 1]), speed: TRUCK.speed, thr: TRUCK.throttle, at: null, eye: B.toW(V.sub([.4, 1.6 + (sv('cabEye') - 1) * .4, 0], B.com))   /* dead centre of the cab: the driver sits beside you, and you see him when you look round */, k: 1 }; }
 /* mesh helpers that lived in the plane file */
 function earcut2(pts) { const n = pts.length, idx = [...Array(n).keys()], out = [];
   let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; } if (area < 0) idx.reverse();

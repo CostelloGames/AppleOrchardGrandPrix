@@ -373,7 +373,9 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   aiDraw(gl, U, draw); ghostDraw(gl, U, draw); if (typeof mercDraw === 'function') mercDraw(gl, U, draw);
   /* the truck */
   { const B = TRUCK.body, mp = truckModelPos(), lift = truckLift(); gl.uniform1f(U.uBeads, sv('beads') * TRUCK.wet); gl.uniform4f(U.uMudBox, 1.0, .6, 0, TRUCK.mudBody * sv('mudSpray'));
-    const inCab = S.camMode === 'cab' && !DRIVE.plane && !DRIVE.hoe; const LK = lkCfg(), fade = B.ghostT > 0 && !inCab ? .5 : 0; gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uSeeThrough, inCab ? 1 : 0); const NT = RACE.newTruck; if (NT) rtPaint(gl, U, LK, true); else lkPaint(gl, U, LK); draw(MESH.truck.body, U, M4.trs(mp, B.q)); lkPaintOff(gl, U); gl.uniform1f(U.uSeeThrough, 0);
+    const inCab = S.camMode === 'cab' && !DRIVE.plane && !DRIVE.hoe; const LK = lkCfg(), fade = B.ghostT > 0 && !inCab ? .5 : 0; gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uSeeThrough, inCab ? 1 : 0); const NT = RACE.newTruck; if (NT) rtPaint(gl, U, LK, true); else lkPaint(gl, U, LK);
+    /* in the cab view the truck is always the plain body (hood, glass and the cab below with its RADU wheel), even on High quality: the High interior blocks the view from the seat */
+    const TB = MESH.truck, TK = NT && inCab && TB.sq ? (S.raceBody === 'rally' && TB.rl ? TB.rl : TB.sq).lo : null; draw(TK || TB.body, U, M4.trs(mp, B.q)); lkPaintOff(gl, U); gl.uniform1f(U.uSeeThrough, 0);
     if (!NT) { lkDrawKit(gl, U, draw, LK, M4.trs(mp, B.q), inCab); if (S.stakeSides ?? true) draw(MESH.stakes || (MESH.stakes = buildStakeSides()), U, M4.trs(mp, B.q)); if (!lkSponsored(LK)) draw(MESH.tailBadge, U, M4.trs(mp, B.q)); draw(MESH.decals || (MESH.decals = buildBrandDecals()), U, M4.trs(mp, B.q)); } gl.uniform1f(U.uBeads, 0);
     /* the cab's inside */
     if (inCab || !RACE.newTruck) { const at = (lp, q, s) => M4.trs(B.toW(V.sub(lp, B.com)), q ? Q.mul(B.q, q) : B.q, s); draw(MESH.cab.static, U, at([0, 0, 0]));
