@@ -9,7 +9,7 @@ function recapCamsFor(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]
   return {
     cab: recapCam('rigid', 'Auto · cab ' + k, k, c => { c.pos = [.6, 1.82, .1]; dir(c, [-.75, -.16, -.22]); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; }),
     wheel: recapCam('rigid', 'Auto · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
-    rear: recapCam('rigid', 'Auto · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
+    rear: recapCam('rigid', 'Auto · rear window ' + k, k, c => { c.pos = [-.45, 2.05, 0]; dir(c, [-1, -.2, 0]); c.lens.fov = 72; c.fx.shake = true; c.fx.shakeAmt = .35; }),   /* out the back window, over the bed and the back wheels */
     side: recapCam('rigid', 'Auto · side ' + k, k, c => { c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; }),
     hood: recapCam('rigid', 'Auto · hood ' + k, k, c => { c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; }),
     heli: recapCam('orbit', 'Auto · helicopter ' + k, k, c => { c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: k }; c.lens.fov = 24; c.stab.amt = .9; }) }; }

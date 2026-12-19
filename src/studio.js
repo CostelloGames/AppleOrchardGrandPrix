@@ -253,7 +253,8 @@ function studioTrackside() { const P = RALLY.path, M = P.length, N = 30;
 /* the rest of a broadcast: a camera bolted to the side of the truck, one low by the back wheel looking back (for whoever is crashing behind), and the helicopter */
 function studioBroadcast() { const has = n => STUDIO.cams.some(c => c.name === n), dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); };
   if (!has('Side mount')) { const c = camDefaults('rigid'); c.car = 0; c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; camAdd(c, 'Side mount'); }
-  if (!has('Rear wheel · looking back')) { const c = camDefaults('rigid'); c.car = 0; c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; camAdd(c, 'Rear wheel · looking back'); }
+  { const old = STUDIO.cams.find(c => c.name === 'Rear wheel · looking back'); if (old) { old.type = 'rigid'; old.pos = [-.45, 2.05, 0]; dir(old, [-1, -.2, 0]); old.lens.fov = 72; old.name = 'Rear window · looking back'; } }   /* the wheel one didn't work: out the back window instead */
+  if (!has('Rear window · looking back')) { const c = camDefaults('rigid'); c.car = 0; c.pos = [-.45, 2.05, 0]; dir(c, [-1, -.2, 0]); c.lens.fov = 72; c.fx.shake = true; c.fx.shakeAmt = .35; camAdd(c, 'Rear window · looking back'); }
   if (!has('Helicopter')) { const c = camDefaults('orbit'); c.car = 0; c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: 0 }; c.lens.fov = 24; c.stab.amt = .9; camAdd(c, 'Helicopter'); } }
 /* head-on long lenses: at the end of every long straight, off to the side and low, looking back up it at the corner the trucks come round,
    so they drift round in the distance and haul straight at the camera, squashed together by the long lens. Fixed aim: they never pan */
