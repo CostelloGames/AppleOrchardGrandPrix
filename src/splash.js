@@ -33,13 +33,17 @@ function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key
 function splashDrift(Bx, fwd, right, hubs, wet, v, dt, key) { const lat = v[0] * right[0] + v[2] * right[2], al = Math.abs(lat), k = splS('splashDrift', 1); if (al < 1 || k <= 0) { SPL[key] = 0; return; }
   const s = Math.sign(lat), lead = hubs.filter((h, i) => wet[i] && ((h[0] - Bx[0]) * right[0] + (h[2] - Bx[2]) * right[2]) * s > 0); if (!lead.length) return;
   SPL[key] = (SPL[key] || 0) + dt; if (SPL[key] < .03) return; SPL[key] = 0; const out = right.map(x => x * s), f = [fwd[0], 0, fwd[2]], sz = splS('splashSize', 1) * k, sp = splS('splashSpeed', 1), wd = splS('splashWidth', 1), sc = splS('splashScatter', 1);
-  /* along the side: at each wheel on that side and between them */
-  const pts = lead.length > 1 ? [lead[0], lead[1], lead[0].map((x, i) => (x + lead[1][i]) / 2)] : lead;
-  for (const h of pts) { if (SPL.w.length > 760) break; const gy = SCEN.wat && h[1] < SCEN.wat[0] + .6 ? SCEN.wat[0] : groundH(h[0], h[2]), c = [h[0] + out[0] * .9, gy + .03, h[2] + out[2] * .9], j = () => (Math.random() - .5) * sc * (.8 + al * .08), along = (Math.random() - .5) * 2;
-    const e1 = [0, 1, 2].map(i => (out[i] * (1.2 * al + 1.5) * wd + [0, 1, 0][i] * (2.2 + al * .4) + f[i] * along * al * .15) * sp * sz + v[i] * .3 + j());
-    const e2 = [0, 1, 2].map(i => (out[i] * (.7 * al + 1) * wd + [0, 1, 0][i] * (1.1 + al * .18) + f[i] * (along - 1) * al * .2) * sp * sz + v[i] * .3 + j());
-    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .3), v1: e1, v2: e2, t: 0, life: (.6 + Math.random() * .25) * splS('splashLife', 1), a: 1, seed: Math.random() }); }
-  if (S.raceRipples !== false && SPL.r.length < 640) { const h = pts[0]; SPL.r.push({ c: [h[0] + out[0] * 1.5, groundH(h[0], h[2]) + .02, h[2] + out[2] * 1.5], t: 0, life: 1.6, r0: .8, gr: (2 + al * .15) * splS('rippleSize', 1), seed: Math.random() + 3 }); } }
+  /* the same big triangles the tyres throw going straight, but all off the side sliding into the water, bigger, each a different size */
+  const ga = h => SCEN.wat && h[1] < SCEN.wat[0] + .6 ? SCEN.wat[0] : groundH(h[0], h[2]), fs = v[0] * f[0] + v[2] * f[2], hf = lead[0];
+  for (const h of lead) for (let m = 0; m < 2; m++) { const vr = .6 + Math.random() * .9, c = [h[0] + out[0] * .3, ga(h) + .03, h[2] + out[2] * .3], j = () => (Math.random() - .5) * sc * (.6 + al * .05), along = (Math.random() - .5) * .8;
+    const e1 = [0, 1, 2].map(i => (out[i] * (1.3 + .17 * al) * wd + [0, 1, 0][i] * (1.7 + .12 * al) + f[i] * (along * al * .3 - fs * .2)) * sp * sz * vr * 1.6 + v[i] * .3 + j());
+    const e2 = [0, 1, 2].map(i => (out[i] * (.45 + .06 * al) * wd + [0, 1, 0][i] * (.9 + .06 * al) + f[i] * ((along - .5) * al * .4 - fs * .4)) * sp * sz * vr * 1.6 + v[i] * .3 + j());
+    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .3), v1: e1, v2: e2, t: 0, life: (.55 + Math.random() * .25) * splS('splashLife', 1) * (.8 + .2 * vr), a: 1, seed: Math.random() }); }
+  if (S.raceRipples !== false && SPL.r.length < 640) { const h = hf; SPL.r.push({ c: [h[0] + out[0] * 1.5, groundH(h[0], h[2]) + .02, h[2] + out[2] * 1.5], t: 0, life: 1.6, r0: .8, gr: (2 + al * .15) * splS('rippleSize', 1), seed: Math.random() + 3 }); } }
+/* a curtain: a wall of water whose foot runs from b1 to b2 on the water and whose top edge is thrown off with velocities t1, t2 (two triangles) */
+function splashCurtain(b1, b2, t1, t2, vb, life) { if (SPL.w.length > 900) return; const seed = Math.random();
+  SPL.w.push({ p0: b1.slice(), p1: b1.slice(), p2: b2.slice(), v0: vb.slice(), v1: t1.slice(), v2: t2.slice(), t: 0, life, a: 1, seed });
+  SPL.w.push({ p0: b2.slice(), p1: b2.slice(), p2: b1.slice(), v0: vb.slice(), v1: t2.slice(), v2: t1.slice(), t: 0, life, a: 1, seed: seed + .37 }); }
 function splashSim(dt) { if (!(dt > 0)) return; const g = 9.8 * .8;
   for (const W of SPL.w) { W.t += dt; for (const [p, v, gr] of [[W.p0, W.v0, 0], [W.p1, W.v1, 1], [W.p2, W.v2, 1]]) { if (gr) { v[1] -= g * dt; const d = 1 - dt * .8; v[0] *= d; v[2] *= d; } for (let i = 0; i < 3; i++) p[i] += v[i] * dt; } }
   for (const Rr of SPL.r) Rr.t += dt / Math.max(.2, splS('rippleLife', 2));   /* ripples last longer with the duration slider */ SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
@@ -64,7 +68,7 @@ function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length 
           float streak = .55 + .45 * sin(v * 38. + s * 40.) * sin(v * 13. - s * 7.);
           vec2 q = vec2(u * 14., v * 22.) + s * 31.; vec2 cell = floor(q), f = fract(q) - .5; float r = h1(cell), drop = smoothstep(.32, .12, length(f + (vec2(h1(cell + 3.), h1(cell + 7.)) - .5) * .5)) * step(.45, r);
           float tear = smoothstep(.3, .75, u), mist = .35 * (1. - u);
-          a = mix(.75 * streak, drop * .9 + mist, tear) * smoothstep(0., .12, min(v, 1. - v) + u * .1) * smoothstep(0., .06, u);
+          a = mix(.9 * streak + .15, drop + mist, tear) * smoothstep(0., .12, min(v, 1. - v) + u * .1) * smoothstep(0., .06, u);
           c = mix(c, vec3(1.), .25 + .45 * drop * tear + .3 * smoothstep(.02, .0, abs(v - .5) - .45 + u * .4) );
           a *= vA; }
         else { vec2 p = vU.xy; float d = length(p), s = vU.w;
@@ -77,19 +81,20 @@ function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length 
   for (const W of SPL.w) { const f = W.t / W.life, al = W.a * (1 - f) * (1 - f) * Math.min(1, W.t * 25); put(W.p0, 0, .5, 0, W.seed, al); put(W.p1, 1, 0, 0, W.seed, al); put(W.p2, 1, 1, 0, W.seed, al); }
   for (const Rr of SPL.r) { const f = Rr.t / Rr.life, rad = Rr.r0 + Rr.gr * Rr.t * (1 - f * .4), al = (1 - f) * (1 - f) * splS('rippleAlpha', .9) / Math.max(.05, splS('splashAlpha', .55)), [x, y, z] = Rr.c, P = (i, j) => [x + i * rad, y, z + j * rad];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) put(P(i, j), i, j, 1, Rr.seed, al); }
-  const lum = clamp((SKY.amb[0] + SKY.amb[1] + SKY.amb[2]) / 3 + (SKY.keyC[0] + SKY.keyC[1] + SKY.keyC[2]) / 3 * 1.1, .25, 1.15), base = [.78, .9, .96].map((v, i) => (v * .6 + SKY.hor[i] * .4) * lum);
+  const lum = clamp((SKY.amb[0] + SKY.amb[1] + SKY.amb[2]) / 3 + (SKY.keyC[0] + SKY.keyC[1] + SKY.keyC[2]) / 3 * 1.1, .25, 1.15), base = [.93, .97, 1].map((v, i) => (v * .85 + SKY.hor[i] * .15) * Math.max(.75, lum));   /* white water: it has to read against turquoise puddles */
   const P = SPL.prog; gl.useProgram(P.p); gl.uniformMatrix4fv(P.U.uVP, false, VP); gl.uniform3fv(P.U.uCol, base); gl.uniform1f(P.U.uAlpha, splS('splashAlpha', 0.55));
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE);
   gl.bindVertexArray(SPL.vao); gl.bindBuffer(gl.ARRAY_BUFFER, SPL.buf); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n); gl.bindVertexArray(null);
   gl.blendFunc(gl.ONE, gl.ONE); }
 
-/* a truck rolling into water: the water catches it. A big blast of water shoved out ahead, chunky cartoon water puffs and sheets in every direction */
-function splashBlast(B, k) { if (!splashOn()) return; const v = B.v, a = Math.hypot(v[0], v[2]); if (a < 1) return; const d = [v[0] / a, 0, v[2] / a], gy = groundH(B.x[0], B.x[2]);
-  const n = Math.round(14 * k); for (let q = 0; q < n && SPR.n < SPR.max; q++) { const i = SPR.n++, o = i * 3, r = () => Math.random() - .5, c = sprayCols(0);
-    SPR.p[o] = B.x[0] + d[0] * 1.6 + r() * 2.4; SPR.p[o + 1] = gy + .2 + Math.random() * .5; SPR.p[o + 2] = B.x[2] + d[2] * 1.6 + r() * 2.4;
-    SPR.v[o] = d[0] * a * (.6 + Math.random() * .7) + r() * 6; SPR.v[o + 1] = 3 + Math.random() * (4 + a * .3); SPR.v[o + 2] = d[2] * a * (.6 + Math.random() * .7) + r() * 6;
-    SPR.age[i] = 0; SPR.life[i] = .8 + Math.random() * .6; SPR.size[i] = .5 + Math.random() * .7; SPR.kind[i] = 0; const t = .88 + Math.random() * .25; SPR.rgb[o] = Math.min(255, c[0] * t); SPR.rgb[o + 1] = Math.min(255, c[1] * t); SPR.rgb[o + 2] = Math.min(255, c[2] * t); }
-  for (let q = 0; q < 6 * k && SPL.w.length < 760; q++) { const ang = Math.atan2(d[2], d[0]) + (Math.random() - .5) * 2.4, o = [Math.cos(ang), 0, Math.sin(ang)], c = [B.x[0] + o[0] * 1.2, gy + .03, B.x[2] + o[2] * 1.2], s = 1 + a * .12;
-    const e1 = [o[0] * (4 + Math.random() * 4) * s, (4 + Math.random() * 3) * s * .8, o[2] * (4 + Math.random() * 4) * s], side = [-o[2], 0, o[0]], e2 = e1.map((x, i) => x * .6 + side[i] * (Math.random() - .5) * 6);
-    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: [0, 0, 0], v1: e1, v2: e2, t: 0, life: .9 + Math.random() * .4, a: 1, seed: Math.random() }); }
-  if (S.raceRipples !== false) for (let q = 0; q < 3; q++) SPL.r.push({ c: [B.x[0], gy + .02, B.x[2]], t: q * .15, life: 2.6, r0: 1.5, gr: 4 + a * .2, seed: Math.random() + 2 }); }
+/* a truck rolling into water: the water catches it. No puffs: a mountain of see-through water heaved up from under the truck and shoved out ahead in a
+   big V, both sides, plus a churned wave of ripples */
+function splashBlast(B, k) { if (!splashOn()) return; const v = B.v, a = Math.hypot(v[0], v[2]); if (a < 1) return; const d = [v[0] / a, 0, v[2] / a], sd = [-d[2], 0, d[0]], gy = groundH(B.x[0], B.x[2]), sz = splS('splashSize', 1), sp = splS('splashSpeed', 1);
+  const f = (3 + a * .7) * sp * sz * k, h = (4.5 + a * .5) * sp * sz * Math.sqrt(k), nose = [B.x[0] + d[0] * 1.4, gy + .03, B.x[2] + d[2] * 1.4], r = () => (Math.random() - .5) * 1.5;
+  for (const s of [-1, 1]) { const tip = [B.x[0] + sd[0] * s * 1.6 - d[0] * .6, gy + .03, B.x[2] + sd[2] * s * 1.6 - d[2] * .6];
+    /* each arm of the V: its foot from the nose back to the side, thrown forward and out */
+    splashCurtain(nose, tip, [d[0] * f + sd[0] * s * f * .25 + r(), h * (.9 + Math.random() * .3), d[2] * f + sd[2] * s * f * .25 + r()], [d[0] * f * .5 + sd[0] * s * f * .7 + r(), h * (.7 + Math.random() * .3), d[2] * f * .5 + sd[2] * s * f * .7 + r()], v.map(x => x * .4), (.8 + Math.random() * .4) * splS('splashLife', 1)); }
+  /* and a heave of water straight up from under the truck */
+  const lft = [B.x[0] + sd[0] * 1.2, gy + .03, B.x[2] + sd[2] * 1.2], rgt = [B.x[0] - sd[0] * 1.2, gy + .03, B.x[2] - sd[2] * 1.2];
+  splashCurtain(lft, rgt, [d[0] * f * .4 + sd[0] * 2 + r(), h * 1.3, d[2] * f * .4 + sd[2] * 2 + r()], [d[0] * f * .4 - sd[0] * 2 + r(), h * 1.3, d[2] * f * .4 - sd[2] * 2 + r()], v.map(x => x * .4), (.9 + Math.random() * .3) * splS('splashLife', 1));
+  if (S.raceRipples !== false && SPL.r.length < 640) SPL.r.push({ c: [B.x[0] + d[0], gy + .02, B.x[2] + d[2]], t: 0, life: 2.6, r0: 1.5, gr: (4 + a * .2) * splS('rippleSize', 1), seed: Math.random() + 2 }); }
