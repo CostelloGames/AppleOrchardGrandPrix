@@ -24,6 +24,18 @@ COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: []
     { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, bowl: true },
     { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, bowl: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, bowl: true },
     { at: [-40, -215], H: 5, up: 20, gap: 28, dn: 30, table: true }] });
+/* Super 7: up from the farmhouse to the cider press, then east between Whoopsie Daisy and Big Air, and a giant berm at the far end to turn round on */
+COURSES.push({ id: 'super7', name: 'Super 7', bridge: false, jumpsN: 0, mudS: [], hw: 16, start: { at: [-10, 220] }, build: () => rallyPathCorners([[-10, 290, 40], [-10, -110, 50], [440, -110, 40], [440, -30, 40], [70, -30, 30], [70, 290, 40]]), smooth: 40, pad: 40, bank: .3,
+  bigBerm: [{ at: [440, -70], r: 75, bank: 2.2 }, { at: [30, 290], r: 70, bank: 1.3 }, { at: [-10, -110], r: 60, bank: 1 }, { at: [70, -30], r: 45, bank: .8 }] });
+/* a loop through corner points [x, z, radius], each corner rounded */
+function rallyPathCorners(C) { const P = [], n = C.length;
+  for (let i = 0; i < n; i++) { const A = C[(i + n - 1) % n], B = C[i], D = C[(i + 1) % n], r = B[2];
+    const u1 = [B[0] - A[0], B[1] - A[1]], l1 = Math.hypot(...u1), u2 = [D[0] - B[0], D[1] - B[1]], l2 = Math.hypot(...u2); u1[0] /= l1; u1[1] /= l1; u2[0] /= l2; u2[1] /= l2;
+    const p0 = [B[0] - u1[0] * r, B[1] - u1[1] * r], p2 = [B[0] + u2[0] * r, B[1] + u2[1] * r];
+    if (P.length) { const q = P[P.length - 1], L = Math.hypot(p0[0] - q[0], p0[1] - q[1]), m = Math.ceil(L / 2); for (let k = 1; k < m; k++) P.push([q[0] + (p0[0] - q[0]) * k / m, q[1] + (p0[1] - q[1]) * k / m]); }
+    const m = Math.ceil(r * 1.6 / 2); for (let k = 0; k <= m; k++) { const t = k / m, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; P.push([a * p0[0] + b * B[0] + c * p2[0], a * p0[1] + b * B[1] + c * p2[1]]); } }
+  const q = P[P.length - 1], p0 = P[0], L = Math.hypot(p0[0] - q[0], p0[1] - q[1]), m = Math.ceil(L / 2); for (let k = 1; k < m; k++) P.push([q[0] + (p0[0] - q[0]) * k / m, q[1] + (p0[1] - q[1]) * k / m]);
+  return rallyResample(P, 2); }
 function rallyPathRect(x0, x1, z0, z1, Rr) { const P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
   const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
   line([x0 + Rr, z0], [x1 - Rr, z0]); arc([x1 - Rr, z0 + Rr], -Math.PI / 2, 0); line([x1, z0 + Rr], [x1, z1 - Rr]); arc([x1 - Rr, z1 - Rr], 0, Math.PI / 2);
@@ -128,7 +140,9 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
   C.L = RALLY.L;
   /* banks, smoothed with their side, so where a corner flips from left to right the wall eases down to nothing and back up the other side: no steps */
   if (C.bank) { const raw = path.map(p => -Math.sign(p.k) * clamp(Math.abs(p.k) * 30, 0, 1)), M2 = path.length;
-    for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-j * j / 40); a += raw[(i + j + M2) % M2] * g; w += g; } const v = a / w; path[i].bank = C.bank * Math.abs(v); path[i].bside = Math.sign(v) || 1; } } }
+    for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-j * j / 40); a += raw[(i + j + M2) % M2] * g; w += g; } const v = a / w; path[i].bank = C.bank * Math.abs(v); path[i].bside = Math.sign(v) || 1; }
+    /* a giant berm: one corner's wall made huge, a hill you ride up to turn round on */
+    for (const G of C.bigBerm || []) for (const p of path) { const d = Math.hypot(p.x - G.at[0], p.z - G.at[1]); if (d < G.r) p.bank = Math.max(p.bank, G.bank * Math.min(1, (G.r - d) / (G.r * .35)) * Math.min(1, p.bank / C.bank * 1.5)); } } }
 /* the road surface across its width: flat, except the outside of a banked corner curving up into a wall (so = sideways offset from the centre line) */
 function rallyRoadY(q, so, hw) { if (!q.bank) return q.y; const out = so * q.bside; return out <= 0 ? q.y : q.y + q.bank * hw * Math.pow(Math.min(out, hw * 1.25) / hw, 2); }
 
