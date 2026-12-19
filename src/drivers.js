@@ -81,7 +81,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
     const Rw = Q.rot(q, Rl), Uw = Q.rot(q, [0, 1, 0]), Nw = Q.rot(q, n), s = .04, M = [Rw[0] * s, Rw[1] * s, Rw[2] * s, 0, Uw[0] * s, Uw[1] * s, Uw[2] * s, 0, Nw[0], Nw[1], Nw[2], 0, pw[0], pw[1], pw[2], 1];
     const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
     gl.uniform4f(U.uDrvA, sec, Math.sign(Rl[0]) || 1, side, pas); gl.uniform4f(U.uDrvB, pas ? 0 : st.steer, clamp(bx, -2.6, 2.6), clamp(st.b[1], -1.6, 1.6), clamp(hx, -2, 2));
-    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); if (typeof ejBodyCols === 'function') ejBodyCols(gl, U, pas ? 20 : clamp(skin, 0, 19), false); draw(drvMesh(), U, M); }
+    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); if (typeof ejBodyCols === 'function') { ejBodyCols(gl, U, pas ? 20 : clamp(skin, 0, 19), false); if (S.raceWheelFlat) { const c = DELUXE_BODY[pas ? 20 : clamp(skin, 0, 19)][1]; gl.uniform4f(U.uDrvF, c[0] / 255, c[1] / 255, c[2] / 255, 1); } } draw(drvMesh(), U, M); }
   if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0);
   lkPaintOff(gl, U); }
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }

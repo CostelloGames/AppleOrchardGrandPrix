@@ -395,8 +395,8 @@ const OBJ_FS = `
     /* Deluxe, seen from the front, at the wheel: his drawing without its own wheel, a touch further back in the seat, bouncing on his springs;
        the wheel in front of him stays put with the truck and turns with the steering, his hands on it and his arms reaching from his shoulders */
     if (uDrvT.x > .5 && sec <= 1 && uDrvT.w < .5 && !pas) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec2 pb = vec2(pd.x / .9, (pd.y - 7.) / .9 + 7.); vec4 dl = drvDeluxe(pb, sec == 1 ? .86 : 1.); if ((pb.y * .04 + .07) / .009 < 15.) dl.a = 0.;
-      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); float a = st * 1.4; vec2 c = vec2(0., .4), d = q - c, dn = d / vec2(4.8, 1.8); float e = length(dn);
-      vec2 hL = c + vec2(4.8 * cos(.45 + a), 1.8 * sin(.45 + a)), hR = c + vec2(4.8 * cos(2.69 + a), 1.8 * sin(2.69 + a));
+      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); float a = st * 1.4, ry = uDrvF.w > .5 ? .6 : 1.8; vec2 c = vec2(0., uDrvF.w > .5 ? -.2 : .4), d = q - c, dn = d / vec2(4.8, ry); float e = length(dn);   /* flat: the wheel seen nearly edge-on, facing out the windscreen */
+      vec2 hL = c + vec2(4.8 * cos(.45 + a), ry * sin(.45 + a)), hR = c + vec2(4.8 * cos(2.69 + a), ry * sin(2.69 + a));
       vec2 bo = vec2(uDrvB.y * .45 + st * .35, uDrvB.z), sL = vec2(3.6, 3.) + bo, sR = vec2(-3.6, 3.) + bo;
       if (segD(q, sL, hL) < .8 || segD(q, sR, hR) < .8) r = vec4(uDrvE.rgb, 1.);
       if (e > .82 && e < 1.14) r = vec4(.07,.07,.08,1.); if (e < .82 && abs(-dn.x * sin(a) + dn.y * cos(a)) < .14) r = vec4(.2,.2,.22,1.); if (e < .2) r = vec4(.13,.13,.15,1.);
