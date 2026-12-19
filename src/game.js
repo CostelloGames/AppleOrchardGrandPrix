@@ -271,7 +271,7 @@ function smokeCycle(p) { const t = (TIME + p.ph) % p.cyc; let up = 0; if (t < .7
 function personParts(p) { let pos, base, sit = !!p.ride;
   if (p.ride) { const B = TRUCK.body; pos = B.toW(V.sub(p.ride.at, B.com)); base = Q.mul(B.q, Q.axis([0, 1, 0], p.ride.yaw)); }
   else { pos = [p.x, p.y, p.z]; base = Q.axis([0, 1, 0], p.face); }
-  if (V.len(V.sub(pos, CAM.pos)) > 160) return null;
+  if ((typeof camSeenDist === 'function' ? camSeenDist(V.len(V.sub(pos, CAM.pos))) : V.len(V.sub(pos, CAM.pos))) > 160) return null;
   const t = TIME + p.ph, at = (lp, q, s) => M4.trs(V.add(pos, Q.rot(base, lp)), Q.mul(base, q || [0, 0, 0, 1]), s), out = [];
   /* riders lean with the truck's sway */
   let sway = Math.sin(t * .8) * .03; if (sit) { const B = TRUCK.body, lat = V.dot(B.w, B.dirW([1, 0, 0])); sway = clamp(lat * .25 + Math.sin(t * 3) * .01, -.3, .3) * (p.ride.yaw > 0 ? 1 : -1); }
@@ -482,6 +482,8 @@ function renderShadows() { const gl = R.gl, kc = SKY.keyC, strength = kc[0] + kc
   SHADOW.on = S.shadows !== false && (S.lite !== true || RS) && strength > .015 && SKY.key[1] > .03; if (!SHADOW.on) return;
   const K = SKY.key, half = SHADOW.half, B = TRUCK.body, camF = V.sub(CAM.at, CAM.pos), fl = Math.hypot(camF[0], camF[2]) || 1;
   let ctr = V.add(camFocus().mp, [camF[0] / fl * 14, 0, camF[2] / fl * 14]);
+  /* in a replay the shadows go where the camera is looking: centred on the truck nearest the middle of the picture (a long lens far away still gets them) */
+  if (typeof REPLAY !== 'undefined' && REPLAY.on) { const f = V.norm(camF); let best = null, bs = 1e9; for (const T of [TRUCK].concat(typeof AIS !== 'undefined' ? AIS : [])) { if (!T.body) continue; const d = V.sub(T.body.x, CAM.pos), along = V.dot(d, f); if (along < 2) continue; const off = V.len(V.sub(d, V.mul(f, along))) / along; if (off < bs) { bs = off; best = T.body.x; } } if (best && bs < .5) ctr = best.slice(); }
   const up = Math.abs(K[1]) > .97 ? [1, 0, 0] : [0, 1, 0]; let view = M4.look(V.add(ctr, V.mul(K, 200)), ctr, up);
   /* snap to whole texels so the shadow edges don't crawl as you drive */
   const tex = 2 * half / R.SH, c = M4.xform(view, ctr); view[12] -= c[0] - Math.round(c[0] / tex) * tex; view[13] -= c[1] - Math.round(c[1] / tex) * tex;
