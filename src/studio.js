@@ -258,13 +258,17 @@ function studioBroadcast() { const has = n => STUDIO.cams.some(c => c.name === n
   if (!has('Helicopter')) { const c = camDefaults('orbit'); c.car = 0; c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: 0 }; c.lens.fov = 24; c.stab.amt = .9; camAdd(c, 'Helicopter'); } }
 /* head-on long lenses: at the end of every long straight, off to the side and low, looking back up it at the corner the trucks come round,
    so they drift round in the distance and haul straight at the camera, squashed together by the long lens. Fixed aim: they never pan */
-function studioHeadOn() { if (STUDIO.cams.some(c => c.group === 'headon')) return; const P = RALLY.path, M = P.length, d = rallyDir(), hw = RALLY.hw, runs = [];
+function studioHeadOn() { STUDIO.cams = STUDIO.cams.filter(c => c.group !== 'headon' || c.hv === 2); if (STUDIO.cams.some(c => c.group === 'headon')) return;
+  /* dead centre down each long straight, from beyond its far end (out past the bend, off the road), at headlight height, never moving or tracking:
+     the trucks come down the whole straight at the lens */
+  const P = RALLY.path, M = P.length, d = rallyDir(), hw = RALLY.hw, runs = [];
   const sm = P.map((p, i) => { let a = 0; for (let j = -8; j <= 8; j++) a += Math.abs(P[(i + j + M) % M].k); return a / 17; });
-  let st = -1; for (let i = 0; i < M * 2; i++) { const j = i % M, ok = sm[j] < .006; if (ok && st < 0) st = i; if ((!ok || i === M * 2 - 1) && st >= 0) { const len = (i - st) * 2; if (len >= 70 && st < M) runs.push([st, i - 1]); st = -1; } }
-  let n = 0; for (const [a, b] of runs.slice(0, 10)) { const iA = (d > 0 ? a : b) % M, iB = (d > 0 ? b : a) % M, A = P[iA], B = P[iB], sd = n % 2 ? 1 : -1, off = hw + 3;
-    const x = clamp(B.x + B.n[0] * off * sd + B.t[0] * d * 6, -495, 495), z = clamp(B.z + B.n[1] * off * sd + B.t[1] * d * 6, -495, 495), y = groundH(x, z) + 3.6;
-    const tx = A.x, tz = A.z, ty = groundH(tx, tz) + 1.2, dx = tx - x, dy = ty - y, dz = tz - z, L = Math.hypot(dx, dz);
-    const c = camDefaults('tripod'); c.pos = [x, y, z]; c.yaw = Math.atan2(dz, dx); c.pitch = Math.atan2(dy, L); c.track.mode = 'manual'; c.lens.fov = clamp(900 / L, 8, 18); c.lens.dof = false; c.group = 'headon'; c.span = [iA, iB];
+  let st = -1; for (let i = 0; i < M * 2; i++) { const j = i % M, ok = sm[j] < .006; if (ok && st < 0) st = i; if ((!ok || i === M * 2 - 1) && st >= 0) { const len = (i - st) * 2; if (len >= 60 && st < M) runs.push([st, i - 1]); st = -1; } }
+  const offRoad = (x, z) => { let b = 1e9; for (let i = 0; i < M; i += 2) { const q = P[i]; b = Math.min(b, Math.hypot(q.x - x, q.z - z)); } return b > hw + 3; };
+  let n = 0; for (const [a, b] of runs.slice(0, 10)) { const iA = (d > 0 ? a : b) % M, iB = (d > 0 ? b : a) % M, A = P[iA], B = P[iB], ux = B.x - A.x, uz = B.z - A.z, L0 = Math.hypot(ux, uz), u = [ux / L0, uz / L0];
+    let s2 = hw + 6, x = 0, z = 0; for (; s2 < 160; s2 += 2) { x = B.x + u[0] * s2; z = B.z + u[1] * s2; if (Math.abs(x) > 495 || Math.abs(z) > 495 || offRoad(x, z)) break; }
+    x = clamp(x, -495, 495); z = clamp(z, -495, 495); const y = Math.max(groundH(x, z), SCEN.wat ? SCEN.wat[0] : -1e9) + .7, ty = groundH(A.x, A.z) + .7, dx = A.x - x, dz = A.z - z, L = Math.hypot(dx, dz);
+    const c = camDefaults('tripod'); c.pos = [x, y, z]; c.yaw = Math.atan2(dz, dx); c.pitch = Math.atan2(ty - y, L); c.track.mode = 'manual'; c.lens.fov = clamp(700 / L, 5, 16); c.lens.dof = false; c.group = 'headon'; c.hv = 2; c.span = [iA, iB];
     camAdd(c, 'Head-on ' + (n + 1)); c.slot = n ? 72 + n : 11; n++; } }
 /* the crowd's view: a camera at eye height just behind the spectators on the outside of each bend, looking over their shoulders at the road,
    so the trucks blast past right in front of them. Fixed aim */
