@@ -49,7 +49,9 @@ function ejOfRec(rec, k, t, pas) { if (!rec || !rec.ej) return null; for (const 
 /* the ejection for truck k now, live or in the replay */
 function ejNow(k, pas) { if (REPLAY.on) return ejOfRec(REPLAY.rec, k, REPLAY.t, pas); return ejLive(k, pas); }
 /* the camera that rides the arc: ahead of him along his flight, a little above, looking back at his face */
-function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]); let vh = V.norm(a.v); if (a.st === 'land') vh = V.norm([a.v[0], 0, a.v[2]]);
+function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]), ev = a.ev, raw = a.st === 'land' ? [a.v[0], 0, a.v[2]] : a.v;
+  /* the way he is going; once he has stopped (the body lies still) keep the last good heading: a zero heading made the camera fail and show only blue sky */
+  let vh = V.len(raw) > .3 ? V.norm(raw) : (ev._camH || V.norm([ev.v0[0] || 1, 0, ev.v0[2]])); if (!vh.every(Number.isFinite)) vh = [1, 0, 0]; ev._camH = vh;
   let u = V.sub([0, 1, 0], V.mul(vh, vh[1])); u = V.len(u) < .05 ? [1, 0, 0] : V.norm(u); const side = V.norm(V.cross(vh, u));
   const k = a.st === 'land' ? smooth(clamp((a.dt - a.ev.tl) / .8, 0, 1)) : 0, wob = Math.sin(a.dt * 7) * .12;
   const pos = V.add(head, V.add(V.add(V.mul(vh, 1.7 + .6 * k), V.mul(u, .85 + .9 * k)), V.mul(side, .35 + wob)));   /* on the ground it stays close enough to see his face */

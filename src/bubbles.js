@@ -7,16 +7,18 @@ const BUB_RAM = ['HEY! WATCH IT!', 'YOU @#$%&!', 'LEARN TO DRIVE, @#$%!', 'WHAT 
 const BUB_WAKE = ['OH MY GOD!', 'OH MY GOD OH MY GOD!', 'OH MY GOD!!', 'WHERE AM I?!', 'NOOOOO!'];
 function bubSay(key, at, text, dur) { if (BUB.seen.has(key)) return; BUB.seen.add(key); if (BUB.seen.size > 500) BUB.seen.clear(); BUB.list.push({ at, text, t: 0, dur: dur || 1.8, el: null }); }
 function bubTick(dt) { if (S.raceBubbles === false || typeof drvSource !== 'function') { bubClear(); return; }
+  /* only seen from your own cab (what the others yell at you), or while you are the one flying (what fliers shout); never from the outside cameras */
+  const inCab = S.camMode === 'cab' && !(typeof REPLAY !== 'undefined' && REPLAY.on), flying = typeof EJ !== 'undefined' && !!EJ.cur && !(typeof REPLAY !== 'undefined' && REPLAY.on); if (!inCab && !flying) { bubClear(); return; }
   const [rec, t] = drvSource(); if (!rec || !rec.frames || !rec.frames.length) { bubClear(); return; }
   if (BUB.rec !== rec.id) { bubClear(); BUB.rec = rec.id; BUB.seen.clear(); BUB.cool.clear(); }
   /* rammed: a hard knock this moment with another truck right there */
   const r = recAt(rec, t), i = r[0], F = rec.frames;
-  for (let k = 0; k < rec.n; k++) { if ((BUB.cool.get(k) || -9) > t - 5) continue; let kn = 0; for (let j = i; j >= 0 && F[j][0] > t - .12; j--) kn = Math.max(kn, F[j][1 + k * RF + 17]); if (kn < 4.5) continue;
+  for (let k = 0; k < rec.n && inCab; k++) { if ((BUB.cool.get(k) || -9) > t - 10) continue; let kn = 0; for (let j = i; j >= 0 && F[j][0] > t - .12; j--) kn = Math.max(kn, F[j][1 + k * RF + 17]); if (kn < 4.5) continue;
     const me = recCar(rec, k, t).p; if (V.len(V.sub(me, CAM.pos)) > 70) continue; let near = false; for (let j = 0; j < rec.n && !near; j++) if (j !== k && V.len(V.sub(recCar(rec, j, t).p, me)) < 7.5) near = true; if (!near) continue;
-    if (typeof ejNow === 'function' && ejOfRec(rec, k, t)) continue; BUB.cool.set(k, t); let n = Math.floor(hash1(t * 3.7 + k * 1.3) * BUB_RAM.length); while (BUB.list.some(b => b.text === BUB_RAM[n])) n = (n + 1) % BUB_RAM.length;   /* two drivers never yell the same thing at once */
+    if (typeof ejNow === 'function' && ejOfRec(rec, k, t)) continue; BUB.cool.set(k, t); if (hash1(t * 1.9 + k) < .5) continue;   /* only every other ram gets a line */ let n = Math.floor(hash1(t * 3.7 + k * 1.3) * BUB_RAM.length); while (BUB.list.some(b => b.text === BUB_RAM[n])) n = (n + 1) % BUB_RAM.length;   /* two drivers never yell the same thing at once */
     bubSay('r' + k + ':' + Math.round(t * 10), () => { const [r2, t2] = drvSource(); const c = recCar(r2, k, t2); return V.add(c.p, Q.rot(c.q, [-.1, 2.3, -.3])); }, BUB_RAM[n], 1.9); }
   /* a flier who comes round after fainting */
-  for (const ev of rec.ej || []) { const a = typeof ejAt === 'function' ? ejAt(ev, t) : null; if (!a || a.st !== 'fly' || ejHeart(ev, a.dt) !== 4) continue;
+  for (const ev of rec.ej || []) { if (!flying) break; const a = typeof ejAt === 'function' ? ejAt(ev, t) : null; if (!a || a.st !== 'fly' || ejHeart(ev, a.dt) !== 4) continue;
     const fs = ejFaints(ev), w = fs.findIndex(([s, e]) => a.dt >= e && a.dt < e + .6); if (w < 0) continue;
     bubSay('w' + ev.k + (ev.pas ? 'p' : '') + ':' + ev.t0.toFixed(2) + ':' + w, () => { const [, t2] = drvSource(), b = ejAt(ev, t2); return b ? V.add(b.p, [0, .9, 0]) : null; }, BUB_WAKE[Math.floor(hash1(ev.t0 + w * 7.7) * BUB_WAKE.length)], 1.3); }
   bubDraw(dt); }
