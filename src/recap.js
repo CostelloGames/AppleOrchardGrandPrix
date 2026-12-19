@@ -54,7 +54,12 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
     if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
     if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
   for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1 }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
-  return all.filter((c, i, A) => i === 0 || c.cam !== A[i - 1].cam || c.spd !== A[i - 1].spd); }
+  /* a long lens following "the nearest truck" swings round when a different truck becomes the nearest: never let it. At that moment cut instead,
+     to the camera on the side of the truck it would have swung to */
+  const out = []; all.forEach((c, i) => { out.push(c); const cam = STUDIO.cams.find(x => x.id === c.cam); if (!cam || !cam.track || cam.track.mode !== 'nearest') return;
+    const end = i + 1 < all.length ? all[i + 1].t : D; let who = nearestCar(cam.pos, c.t + .05);
+    for (let tt = c.t + .1; tt < end - .3; tt += .1) { const w = nearestCar(cam.pos, tt); if (w !== who) { out.push({ t: tt, cam: cams[w].side.id, sub: -1 }); break; } } });
+  return out.filter((c, i, A) => i === 0 || c.cam !== A[i - 1].cam || c.spd !== A[i - 1].spd); }
 function recapStart(R) { if (RECAP.on || typeof replayStart !== 'function') return; const hud = document.getElementById('rallyhud'), html = hud ? hud.innerHTML : '';
   if (!replayStart()) return; RECAP.on = true; RECAP.R = R; STUDIO.showUI = false; try { STUDIO.cuts = recapEdit(REPLAY.rec); STUDIO.mode = 'program'; } catch (e) { console.warn('recap', e); }
   REPLAY.t = 0; REPLAY.playing = true; REPLAY.speed = 1;
