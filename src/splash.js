@@ -27,7 +27,7 @@ function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key
     const c2 = [c[0] + out[0] * .3, c[1], c[2] + out[2] * .3];
     SPL.w.push({ p0: c2.slice(), p1: c2.slice(), p2: c2.slice(), v0: v.map(x => x * .35), v1: e1, v2: e2, t: 0, life: (.55 + Math.random() * .2) * splS('splashLife', 1) * (.7 + .3 * sz), a: (isFront ? 1 : .75) * k, seed: Math.random() }); }
   /* ripples: rings racing out from the tyre, a big slow swell now and then */
-  if (S.raceRipples !== false && SPL.r.length < 300) { SPL.r.push({ c, t: 0, life: 1.1 + Math.random() * .5, r0: .25, gr: (1.6 + a * .07) * splS('rippleSize', 1), seed: Math.random() });
+  if (S.raceRipples !== false && SPL.r.length < 600) { SPL.r.push({ c, t: 0, life: 1.1 + Math.random() * .5, r0: .25, gr: (1.6 + a * .07) * splS('rippleSize', 1), seed: Math.random() });
     if (Math.random() < .3) SPL.r.push({ c: c.map((x, i) => x + (i === 1 ? 0 : (Math.random() - .5) * .8)), t: 0, life: 2.2, r0: .6, gr: (1 + a * .05) * splS('rippleSize', 1), seed: Math.random() + 1 }); } }
 /* drifting through water: the side of the truck sliding into it hits the water like a bat, a wall of it thrown out sideways along that whole side */
 function splashDrift(Bx, fwd, right, hubs, wet, v, dt, key) { const lat = v[0] * right[0] + v[2] * right[2], al = Math.abs(lat), k = splS('splashDrift', 1); if (al < 1 || k <= 0) { SPL[key] = 0; return; }
@@ -39,10 +39,10 @@ function splashDrift(Bx, fwd, right, hubs, wet, v, dt, key) { const lat = v[0] *
     const e1 = [0, 1, 2].map(i => (out[i] * (1.2 * al + 1.5) * wd + [0, 1, 0][i] * (2.2 + al * .4) + f[i] * along * al * .15) * sp * sz + v[i] * .3 + j());
     const e2 = [0, 1, 2].map(i => (out[i] * (.7 * al + 1) * wd + [0, 1, 0][i] * (1.1 + al * .18) + f[i] * (along - 1) * al * .2) * sp * sz + v[i] * .3 + j());
     SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .3), v1: e1, v2: e2, t: 0, life: (.6 + Math.random() * .25) * splS('splashLife', 1), a: 1, seed: Math.random() }); }
-  if (S.raceRipples !== false && SPL.r.length < 320) { const h = pts[0]; SPL.r.push({ c: [h[0] + out[0] * 1.5, groundH(h[0], h[2]) + .02, h[2] + out[2] * 1.5], t: 0, life: 1.6, r0: .8, gr: (2 + al * .15) * splS('rippleSize', 1), seed: Math.random() + 3 }); } }
+  if (S.raceRipples !== false && SPL.r.length < 640) { const h = pts[0]; SPL.r.push({ c: [h[0] + out[0] * 1.5, groundH(h[0], h[2]) + .02, h[2] + out[2] * 1.5], t: 0, life: 1.6, r0: .8, gr: (2 + al * .15) * splS('rippleSize', 1), seed: Math.random() + 3 }); } }
 function splashSim(dt) { if (!(dt > 0)) return; const g = 9.8 * .8;
   for (const W of SPL.w) { W.t += dt; for (const [p, v, gr] of [[W.p0, W.v0, 0], [W.p1, W.v1, 1], [W.p2, W.v2, 1]]) { if (gr) { v[1] -= g * dt; const d = 1 - dt * .8; v[0] *= d; v[2] *= d; } for (let i = 0; i < 3; i++) p[i] += v[i] * dt; } }
-  for (const Rr of SPL.r) Rr.t += dt; SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
+  for (const Rr of SPL.r) Rr.t += dt / Math.max(.2, splS('rippleLife', 2));   /* ripples last longer with the duration slider */ SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
 function splashGather(dt) { const R0 = TRUCK_BASE.wheelR * sv('wheelSize');
   if (typeof REPLAY !== 'undefined' && REPLAY.on && REPLAY.rec) { const rec = REPLAY.rec; for (let k = 0; k < rec.n; k++) { const C = recCar(rec, k, REPLAY.t); if (!C) continue; const fwd = Q.rot(C.q, [1, 0, 0]), right = Q.rot(C.q, [0, 0, 1]);
       if (Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2]) > 90) continue; splashDrift(C.p, fwd, right, C.wheels.map(w => w.hub), C.wheels.map(w => splashWet(w.cg)), C.v, dt, 'd' + k); C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
