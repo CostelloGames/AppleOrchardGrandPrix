@@ -238,7 +238,7 @@ function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nex
   { const c = camDefaults('orbit'); c.car = 0; camAdd(c, 'Orbit · ' + rec.cars[0].name); }
   { const c = camDefaults('eject'); c.car = -1; c.lens.fov = 64; camAdd(c, 'Ejection cam'); }
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [.6, 1.82, .1]; const d = [-.75, -.16, -.22]; c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; camAdd(c, 'Cab cam · facing the drivers'); }
-  { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; camAdd(c, 'Wheel cam'); }
+  { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; camAdd(c, 'Wheel cam'); }
   { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .5)) % M]; c.pos = [p.x - p.n[0] * 22, groundH(p.x - p.n[0] * 22, p.z - p.n[1] * 22) + 9, p.z - p.n[1] * 22]; c.track.mode = 'nearest'; c.lens.fov = 22; c.lens.dof = true; c.lens.dofAmt = 1; camAdd(c, 'Halfway · nearest'); }
   STUDIO.active = STUDIO.cams[0].id; STUDIO.sub = -1; }
 function studioProject() { return { v: 1, rec: STUDIO.recId, cams: STUDIO.cams, cuts: STUDIO.cuts, presets: STUDIO.presets, nextId: STUDIO.nextId, active: STUDIO.active }; }
@@ -385,6 +385,7 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   chk(T, 'lens.dof', 'Depth of field'); if (T.lens.dof) { num(T, 'lens.dofAmt', 'Blur', 0, 3, .05); sel(T, 'lens.focusMode', 'Focus on', [['tracked', 'The truck it follows'], ['nearest', 'The nearest truck'], ['manual', 'A set distance']]); if (T.lens.focusMode === 'manual') num(T, 'lens.focusDist', 'Distance', 1, 400, .5, v => v.toFixed(1) + 'm'); num(T, 'lens.focusSpeed', 'Focus pull', 0, 3, .05, v => v.toFixed(2) + 's'); }
   sec('SHAKE AND BLUR'); chk(T, 'fx.shake', 'Shake'); if (T.fx.shake) { num(T, 'fx.shakeAmt', 'Intensity', 0, 4, .05); num(T, 'fx.shakeSens', 'Sensitivity', 0, 4, .05); }
   chk(T, 'fx.blur', 'Motion blur'); if (T.fx.blur) { num(T, 'fx.blurAmt', 'Intensity', 0, 3, .05); num(T, 'fx.shutter', 'Shutter', 10, 360, 5, v => v + '°'); }
+  if (camIsCar(T)) { sec('DIRT ON THE LENS'); chk(T, 'fx.lens', 'Dirt and water on the lens'); if (T.fx.lens) num(T, 'fx.lensAmt', 'Amount', 0, 3, .05); }
   sec('GROUND'); num(cam, 'ground.clear', 'Clearance', .05, 3, .05, v => v.toFixed(2) + 'm'); num(cam, 'ground.recover', 'Recovery', .1, 4, .05, v => v.toFixed(2) + 's');
   sec('CONTROLS'); num(STUDIO, 'moveSpd', 'Move speed', .2, 60, .1, v => v.toFixed(1) + 'm/s'); num(STUDIO, 'rotSpd', 'Turn speed', 2, 180, 1, v => v + '°/s'); chk(STUDIO, 'fine', 'Fine (×0.1)');
   sel(STUDIO, 'dofQ', 'DOF quality', [[12, 'Low'], [24, 'Medium'], [40, 'High']]); chk(STUDIO, 'standings', 'Race order'); }

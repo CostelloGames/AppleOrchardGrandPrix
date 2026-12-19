@@ -22,11 +22,7 @@ function sprayEmit(B, w, spd, dt, near) {
     SPR.p[o] = px; SPR.p[o + 1] = py; SPR.p[o + 2] = pz; SPR.v[o] = fw[0] * out + B.v[0] * .55 + right[0] * (r1 - .5) * 1.6; SPR.v[o + 1] = upv + B.v[1] * .4; SPR.v[o + 2] = fw[2] * out + B.v[2] * .55 + right[2] * (r1 - .5) * 1.6;
     SPR.age[i] = 0; SPR.life[i] = (kind === 0 ? .55 : .75) + r3 * .3; SPR.size[i] = (kind === 0 ? .28 : .15) + r2 * (kind === 0 ? .26 : .14) * big; SPR.kind[i] = kind;
     SPR.rgb[o] = Math.min(255, c[0] * tone); SPR.rgb[o + 1] = Math.min(255, c[1] * tone); SPR.rgb[o + 2] = Math.min(255, c[2] * tone); } if (w._sp > 3) w._sp = 0; }
-/* called once a frame while the objects are drawn: move the puffs, throw new ones, build the little mesh and draw it */
-function sprayDraw(gl, U, ID) {
-  if (S.raceSpray === false) { SPR.n = 0; return; }
-  const now = performance.now() / 1000, dt = S.pause ? 0 : Math.min(.05, SPR.t ? now - SPR.t : .016); SPR.t = now;
-  if (dt > 0) {
+function spraySim(dt) { if (!(dt > 0)) return;
     const cam = CAM.pos, list = [TRUCK]; if (typeof AIS !== 'undefined' && typeof aiOn !== 'undefined' && aiOn) for (const A of AIS) list.push(A);
     for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2]); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
       for (const w of T.wheels) sprayEmit(B, w, spd, dt, near); }
@@ -34,6 +30,16 @@ function sprayDraw(gl, U, ID) {
       const k = SPR.kind[i]; SPR.v[o + 1] -= 9.8 * (k === 0 ? .75 : 1) * dt; const dr = 1 - dt * (k === 0 ? 1.4 : 1.1); SPR.v[o] *= dr; SPR.v[o + 2] *= dr; SPR.p[o] += SPR.v[o] * dt; SPR.p[o + 1] += SPR.v[o + 1] * dt; SPR.p[o + 2] += SPR.v[o + 2] * dt;
       if (SPR.v[o + 1] < 0 && SPR.p[o + 1] < groundH(SPR.p[o], SPR.p[o + 2]) + .03) SPR.life[i] = 0; }
     let w = 0; for (let i = 0; i < SPR.n; i++) if (SPR.life[i] > 0) { if (w !== i) { SPR.p.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.v.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.rgb.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.age[w] = SPR.age[i]; SPR.life[w] = SPR.life[i]; SPR.size[w] = SPR.size[i]; SPR.kind[w] = SPR.kind[i]; } w++; } SPR.n = w; }
+/* called once a frame while the objects are drawn: move the puffs, throw new ones, build the little mesh and draw it */
+function sprayDraw(gl, U, ID) {
+  if (S.raceSpray === false) { SPR.n = 0; return; }
+  const now = performance.now() / 1000; let dt = S.pause ? 0 : Math.min(.05, SPR.t ? now - SPR.t : .016); SPR.t = now;
+  /* in a replay the puffs run on the replay's own clock, so they slow down in slow motion and stop when it is paused; after a jump
+     (scrubbing, a cut back in time) the last half second before the new moment is thrown again from the recording, so the dust is already there */
+  if (typeof REPLAY !== 'undefined' && REPLAY.on) { const R = REPLAY, d = R.t - (SPR.rt ?? -9); SPR.rt = R.t; dt = 0;
+    if (d > 0 && d < .25) dt = Math.min(.05, d); else if (d !== 0) { SPR.n = 0; for (let s = Math.max(0, R.t - .5); s < R.t; s += 1 / 30) { replayApply(R.rec, s); spraySim(1 / 30); } replayApply(R.rec, R.t); } }
+  else SPR.rt = undefined;
+  spraySim(dt);
   if (!SPR.n) return;
   if (!SPR.vao) { const NV = SPR.max * 9, idx = new Uint16Array(SPR.max * 24); for (let i = 0; i < SPR.max; i++) for (let k = 0; k < 8; k++) { const q = i * 24 + k * 3; idx[q] = i * 9; idx[q + 1] = i * 9 + 1 + k; idx[q + 2] = i * 9 + 1 + (k + 1) % 8; }
     SPR.vao = gl.createVertexArray(); gl.bindVertexArray(SPR.vao); SPR.bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, SPR.bp); gl.bufferData(gl.ARRAY_BUFFER, NV * 12, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
