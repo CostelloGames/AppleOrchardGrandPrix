@@ -37,10 +37,11 @@ const ROADS = [
   { name: 'ridge drop', w: 2.3, pts: [[-210, -150], [-176, -80], [-150, -30], [-110, -10]] },
   { name: 'logging spur', w: 2.2, pts: [[40, -330], [62, -378], [112, -396]] },
   { name: 'west spur', w: 2.2, pts: [[-220, -290], [-298, -330], [-336, -282]] } ];
-if (typeof RACE !== 'undefined' || true) ROADS.length = 0;   /* the racing game: the old farm lanes and tracks are gone, the land is open */
 for (const R of ROADS) R.kind = ['farm lane', 'lot road', 'creek road'].includes(R.name) ? 'gravel' : 'track';
 for (const R of ROADS) { R.seg = []; for (let i = 0; i < R.pts.length - 1; i++) R.seg.push([R.pts[i], R.pts[i + 1]]); }
-function roadDist(x, z) { let best = 1e9, w = 3, kd = 'track', sg = 1; for (const R of ROADS) for (const [a, b] of R.seg) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1),
+/* the racing game: the old farm lanes are gone and the land is open, but the puddles that lay along them stay (they are still worked out from where the lanes ran) */
+const PUDDLE_ROADS = ROADS.slice(); ROADS.length = 0;
+function roadDist(x, z, list = ROADS) { let best = 1e9, w = 3, kd = 'track', sg = 1; for (const R of list) for (const [a, b] of R.seg) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1),
   d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; w = R.w; kd = R.kind; sg = Math.sign(dx * (z - a[1]) - dz * (x - a[0])) || 1; } } return [best, w, kd, sg]; }
 const roughAt = (x, z) => clamp((Math.hypot(x - MAP.home[0], z - MAP.home[1]) - 60) / 700, 0, 1);   // 0 near home, 1 at the far edges
 function rawHeight(x, z) {
@@ -89,7 +90,8 @@ function buildGround() { const N = MAP.n; buildLot();
     for (const P of PLACES) { const dp = Math.hypot(x - P.at[0], z - P.at[1]); if (dp < 24) { const tp = 1 - smooth(clamp((dp - 14) / 10, 0, 1)); HG[k] = lerp(HG[k], P.h, tp); if (dp < 16) t = Math.max(t, .6); } }
     /* ground fields for the shader (road, mud, puddle, forest, rock) and a ground type for the tyres */
     const forest = smooth(clamp((-(z + 110) + (fbm(x * .02, 3) - .5) * 60) / 25, 0, 1));
-    const mudF = clamp(MUD_K * clamp((fl - .5 + r * .1) * 5, 0, 1) * clamp((fbm(x * .08 + 9, z * .08, 2) - .42) * 5, 0, 1) + t * clamp((fbm(x * .1 + 4, z * .1, 2) - .45) * 4, 0, 1), 0, 1) * (1 - forest * .4);
+    const tP = Math.max(t, (() => { const [d2, w2] = roadDist(x, z, PUDDLE_ROADS); return d2 < w2 * 2.2 ? 1 - smooth(clamp((d2 - w2) / (w2 * 1.2), 0, 1)) : 0; })());
+    const mudF = clamp(MUD_K * clamp((fl - .5 + r * .1) * 5, 0, 1) * clamp((fbm(x * .08 + 9, z * .08, 2) - .42) * 5, 0, 1) + tP * clamp((fbm(x * .1 + 4, z * .1, 2) - .45) * 4, 0, 1), 0, 1) * (1 - forest * .4);
     const pud = mudF * clamp((fbm(x * .15 + 2, z * .15 + 5, 2) - .46) * 7, 0, 1);
     if (pud > .3) HG[k] -= .05 * pud;
     const o = k * 4; GF[o] = t * 255; GF[o + 1] = mudF * 255; GF[o + 2] = pud * 255; GF[o + 3] = forest * 255;
