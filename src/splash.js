@@ -5,9 +5,12 @@
    anything nearer (the truck's own body hides it). Behind the truck the puddle boils with ripples instead of tyre marks. Settings > Water splash. */
 const SPL = { w: [], r: [], t: 0, rt: null, prog: null, buf: null, vao: null };
 function splS(k, d) { const v = +S[k]; return Number.isFinite(v) ? v : d; }
+/* on looks that paint the mud as water (the beach looks: turquoise where the mud would be), the mud counts as water too */
+function splashMudWet() { const K = typeof rtMap === 'function' ? rtMap() : null, p = K && K.pal; return !!(p && p[17] > p[15] + .15 && p[17] > .45); }
+function splashWet(g) { return g === 3 || (g === 2 && splashMudWet()); }
 function splashOn() { return S.raceSplash !== false; }
 function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key, v, slip = 0) {
-  const a = Math.hypot(v[0], v[2]); if (a < 1.5) return; const wet = cg === 3 || (SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1); if (!wet) { SPL[key] = 0; return; }
+  const a = Math.hypot(v[0], v[2]); if (a < 1.5) return; const wet = splashWet(cg) || (SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1); if (!wet) { SPL[key] = 0; return; }
   const sgn = (v[0] * fwd[0] + v[2] * fwd[2]) >= 0 ? 1 : -1, st = wheelSteer || 0, fw = V.norm([fwd[0] * Math.cos(st) + right[0] * Math.sin(st), 0, fwd[2] * Math.cos(st) + right[2] * Math.sin(st)]);
   const rt = V.norm([-fw[2], 0, fw[0]]), side = Math.sign((hub[0] - B[0]) * rt[0] + (hub[2] - B[2]) * rt[2]) || 1, gy = SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1 ? SCEN.wat[0] : groundH(hub[0], hub[2]);
   const c = [hub[0], gy + .02, hub[2]], sz = splS('splashSize', 1) * (isFront ? 1 : splS('splashRear', 0.6)), sp = splS('splashSpeed', 1), wd = splS('splashWidth', 1), sc = splS('splashScatter', 1);

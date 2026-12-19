@@ -10,7 +10,7 @@ function sprayCols(kind) { const K = rtMap(), P = K.pal, f = (i, d, m) => (P ? [
   if (kind === 2) return f(9, [150, 122, 92], .95);                                              /* dirt: the road's own colour */
   if (kind === 3) return f(12, [96, 82, 52], 1);                                                 /* clods thrown from grass: soil under it */
   return f(18, [160, 156, 148], 1); }                                                            /* dust off rock and concrete */
-function sprayKindOf(w) { if (SCEN.wat && w.hub[1] - .45 < SCEN.wat[0] + .1) return 0; const g = w.gt; return g === 3 ? 0 : g === 2 ? 1 : g === 1 ? 2 : (g === 0 || g === 4) ? 3 : 4; }
+function sprayKindOf(w) { if (S.raceSplash !== false && w.gt === 2 && typeof splashMudWet === 'function' && splashMudWet()) return 0; if (SCEN.wat && w.hub[1] - .45 < SCEN.wat[0] + .1) return 0; const g = w.gt; return g === 3 ? 0 : g === 2 ? 1 : g === 1 ? 2 : (g === 0 || g === 4) ? 3 : 4; }
 function sprayEmit(B, w, spd, dt, near) {
   if (!w.contact || !w.hub) return; const kind = sprayKindOf(w), up = [0, 1, 0], a = Math.abs(spd), slip = Math.min(1, Math.abs(w.slip || 0) / 7 + Math.abs(w.vy || 0) / 5);
   let rate = kind === 0 ? (a > 1.2 && S.raceSplash === false ? 12 + a * 4.5 : 0) : kind === 1 ? (a > .8 ? 8 + a * 3.5 + slip * 36 : 0) : kind === 2 ? (a > 2.5 || slip > .25 ? 3 + a * 1.4 + slip * 30 : 0) : kind === 3 ? (a > 6 ? a * .9 + slip * 20 : slip * 14) : (a > 6 ? a * .7 : 0);

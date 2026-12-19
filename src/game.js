@@ -251,7 +251,7 @@ function updateParticles(dt) { updateWet(dt);
       const pt = [w.hub[0], 0, w.hub[2]]; if (!w.lastT) w.lastT = pt; const dd = Math.hypot(pt[0] - w.lastT[0], pt[2] - w.lastT[2]);
       if (dd > 3) w.lastT = pt; else if (dd > .45) { let col = null;
         if (S.snow && gt !== 6) col = [150, 156, 170]; else if (gt === 2 || gt === 3) col = [38, 28, 18]; else if (gt === 4) col = [40, 32, 24]; else if (gt === 0) col = [52, 56, 30]; else if (gt === 1) col = [70, 56, 40]; else if (muddy) col = [58, 42, 26];
-        if (col && (soft || muddy) && !(gt === 3 && S.raceSplash !== false)) addTrack(w.lastT, pt, R0 * .55, col); if (gt === 6 && muddy) w.mud = Math.max(0, w.mud - .015); w.lastT = pt; } }
+        if (col && (soft || muddy) && !((gt === 3 || (gt === 2 && typeof splashMudWet === 'function' && splashMudWet())) && S.raceSplash !== false)) addTrack(w.lastT, pt, R0 * .55, col); if (gt === 6 && muddy) w.mud = Math.max(0, w.mud - .015); w.lastT = pt; } }
     /* splashes in puddles */
     if (w.contact && w.gt === 3 && S.raceSplash === false) { const sp = Math.abs(isT ? TRUCK.speed : (w.vx || 0)); if (sp > 1.5) for (let k = 0; k < Math.min(8, sp * .8); k++) emit(V.add(w.hub, [0, -R0 + .1, 0]), [(Math.random() - .5) * sp * .5 + B.v[0] * .3, 1 + Math.random() * sp * .35, (Math.random() - .5) * sp * .5 + B.v[2] * .3], [70, 80, 95, 255], .6 + Math.random() * .5); } }
   for (let i = 0; i < PART.n; i++) { if (PART.life[i] <= 0) continue; PART.life[i] -= dt; const o = i * 3;
