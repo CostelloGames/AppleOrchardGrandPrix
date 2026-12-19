@@ -1,0 +1,77 @@
+/* ===== water: see-through splash sheets off the tyres, and ripples on the puddles =====
+   A tyre going through water throws a long thin V of water out of the wheel well: each wing a triangle from where the tyre touches the water, fanning out
+   sideways, up and back. Once thrown, a wing flies on its own (turning the wheel only aims the next one). It starts as a thick glassy sheet and, further out,
+   tears into drops and mist, spreading wider and fading. The front tyres throw more than the rear. It is drawn into the same picture as the rain, behind
+   anything nearer (the truck's own body hides it). Behind the truck the puddle boils with ripples instead of tyre marks. Settings > Water splash. */
+const SPL = { w: [], r: [], t: 0, rt: null, prog: null, buf: null, vao: null };
+function splS(k, d) { const v = +S[k]; return Number.isFinite(v) ? v : d; }
+function splashOn() { return S.raceSplash !== false; }
+function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key, v, slip = 0) {
+  const a = Math.hypot(v[0], v[2]); if (a < 1.5) return; const wet = cg === 3 || (SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1); if (!wet) { SPL[key] = 0; return; }
+  const sgn = (v[0] * fwd[0] + v[2] * fwd[2]) >= 0 ? 1 : -1, st = wheelSteer || 0, fw = V.norm([fwd[0] * Math.cos(st) + right[0] * Math.sin(st), 0, fwd[2] * Math.cos(st) + right[2] * Math.sin(st)]);
+  const rt = V.norm([-fw[2], 0, fw[0]]), side = Math.sign((hub[0] - B[0]) * rt[0] + (hub[2] - B[2]) * rt[2]) || 1, gy = SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1 ? SCEN.wat[0] : groundH(hub[0], hub[2]);
+  const c = [hub[0], gy + .02, hub[2]], sz = splS('splashSize', 1) * (isFront ? 1 : splS('splashRear', 0.6)), sp = splS('splashSpeed', 1), wd = splS('splashWidth', 1), sc = splS('splashScatter', 1);
+  /* wings: one out the side of the truck, a smaller one in under it (the body hides most of that) */
+  SPL[key] = (SPL[key] || 0) + dt; const every = Math.max(.018, .05 - a * .0012); if (SPL[key] < every) return; SPL[key] = 0;
+  /* how the tyre is going through: rolling (the plain V), spinning up under power (a taller tail thrown straight back), or braking (it shoves a low wave out ahead and wide) */
+  const spin = clamp(slip * sgn / 6, 0, 1), brake = clamp(-slip * sgn / 4, 0, 1), slow = clamp(1 - a / 8, 0, 1);
+  if (SPL.w.length < 700) for (const [s, k] of [[side, 1], [-side, .45]]) { const j = () => (Math.random() - .5) * sc * (.6 + a * .05);
+    const out = rt.map(x => x * s), back = -sgn * (1 - 1.6 * brake), wide = 1 + brake * .8 + slow * .3, tall = 1 + spin * .9 - brake * .45 - slow * .4;
+    const e1 = [0, 1, 2].map(i => (out[i] * (1.3 + .17 * a) * wd * wide * (1 - spin * .4) + [0, 1, 0][i] * (1.7 + .12 * a) * tall + fw[i] * back * .2 * a) * sp * sz * k * 1.6 + v[i] * .5 + j());
+    const e2 = [0, 1, 2].map(i => (out[i] * (.45 + .06 * a) * wd * wide + [0, 1, 0][i] * (.9 + .06 * a) * tall + fw[i] * back * (.5 + spin * .5) * a) * sp * sz * k * 1.6 + v[i] * .5 + j());
+    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .35), v1: e1, v2: e2, t: 0, life: (.55 + Math.random() * .2) * splS('splashLife', 1) * (.7 + .3 * sz), a: (isFront ? 1 : .75) * k, seed: Math.random() }); }
+  /* ripples: rings racing out from the tyre, a big slow swell now and then */
+  if (S.raceRipples !== false && SPL.r.length < 300) { SPL.r.push({ c, t: 0, life: 1.1 + Math.random() * .5, r0: .25, gr: (1.6 + a * .07) * splS('rippleSize', 1), seed: Math.random() });
+    if (Math.random() < .3) SPL.r.push({ c: c.map((x, i) => x + (i === 1 ? 0 : (Math.random() - .5) * .8)), t: 0, life: 2.2, r0: .6, gr: (1 + a * .05) * splS('rippleSize', 1), seed: Math.random() + 1 }); } }
+function splashSim(dt) { if (!(dt > 0)) return; const g = 9.8 * .8;
+  for (const W of SPL.w) { W.t += dt; for (const [p, v, gr] of [[W.p0, W.v0, 0], [W.p1, W.v1, 1], [W.p2, W.v2, 1]]) { if (gr) { v[1] -= g * dt; const d = 1 - dt * .8; v[0] *= d; v[2] *= d; } for (let i = 0; i < 3; i++) p[i] += v[i] * dt; } }
+  for (const Rr of SPL.r) Rr.t += dt; SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
+function splashGather(dt) { const R0 = TRUCK_BASE.wheelR * sv('wheelSize');
+  if (typeof REPLAY !== 'undefined' && REPLAY.on && REPLAY.rec) { const rec = REPLAY.rec; for (let k = 0; k < rec.n; k++) { const C = recCar(rec, k, REPLAY.t); if (!C) continue; const fwd = Q.rot(C.q, [1, 0, 0]), right = Q.rot(C.q, [0, 0, 1]);
+      if (Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2]) > 90) continue; C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
+  const list = [TRUCK]; if (typeof AIS !== 'undefined') for (const A of AIS) list.push(A);
+  for (const T of list) { const B = T.body; if (!B || !T.wheels || Math.hypot(B.x[0] - CAM.pos[0], B.x[2] - CAM.pos[2]) > 90) continue; const fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]);
+    T.wheels.forEach((w, i) => { if (!w.contact || !w.hub) return; splashEmit(B.x, fwd, right, [0, 1, 0], w.hub, w.steer, w.gt, R0, dt, !!w.front, (T === TRUCK ? 'p' : 'a' + AIS.indexOf(T)) + '_' + i, B.v, w.slip || 0); }); } }
+function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length = 0; return; }
+  const now = performance.now() / 1000; let dt = S.pause ? 0 : Math.min(.05, SPL.t ? now - SPL.t : .016); SPL.t = now;
+  if (typeof REPLAY !== 'undefined' && REPLAY.on) { const d = REPLAY.t - (SPL.rt ?? -9); SPL.rt = REPLAY.t; dt = d > 0 && d < .25 ? d : 0; if (d < 0 || d > .25) { SPL.w.length = 0; SPL.r.length = 0; } } else SPL.rt = null;
+  if (dt > 0) { splashGather(dt); splashSim(dt); } if (!SPL.w.length && !SPL.r.length) return;
+  if (!SPL.prog) { SPL.prog = R.prog(`layout(location=0) in vec3 aP; layout(location=1) in vec4 aU; layout(location=2) in float aA; uniform mat4 uVP; out vec4 vU; out float vA;
+      void main(){ vU = aU; vA = aA; gl_Position = uVP * vec4(aP, 1.); }`,
+    `in vec4 vU; in float vA; out vec4 o; uniform vec3 uCol; uniform float uAlpha;
+      float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){ float a; vec3 c = uCol;
+        if (vU.z < .5) { float u = vU.x, v = vU.y, s = vU.w;
+          /* the sheet: thick and glassy near the tyre with streaks running out along it; further out it tears into drops and mist */
+          float streak = .55 + .45 * sin(v * 38. + s * 40.) * sin(v * 13. - s * 7.);
+          vec2 q = vec2(u * 14., v * 22.) + s * 31.; vec2 cell = floor(q), f = fract(q) - .5; float r = h1(cell), drop = smoothstep(.32, .12, length(f + (vec2(h1(cell + 3.), h1(cell + 7.)) - .5) * .5)) * step(.45, r);
+          float tear = smoothstep(.3, .75, u), mist = .35 * (1. - u);
+          a = mix(.75 * streak, drop * .9 + mist, tear) * smoothstep(0., .12, min(v, 1. - v) + u * .1) * smoothstep(0., .06, u);
+          c = mix(c, vec3(1.), .25 + .45 * drop * tear + .3 * smoothstep(.02, .0, abs(v - .5) - .45 + u * .4) );
+          a *= vA; }
+        else { vec2 p = vU.xy; float d = length(p), s = vU.w;
+          /* ripples: a few sharp bright crests with darker troughs between, rough as if churned */
+          float w = sin(d * 22. - s * 9. + sin(atan(p.y, p.x) * 5. + s * 20.) * .6);
+          a = smoothstep(1., .82, d) * smoothstep(.0, .35, d) * vA; float crest = smoothstep(.55, 1., w); a *= crest * .9 + .15; c = mix(c, vec3(1.), crest * .5); }
+        o = vec4(c, clamp(a * uAlpha, 0., 1.)); }`); SPL.buf = gl.createBuffer(); SPL.vao = gl.createVertexArray(); gl.bindVertexArray(SPL.vao); gl.bindBuffer(gl.ARRAY_BUFFER, SPL.buf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 28); gl.bindVertexArray(null); }
+  const out = new Float32Array((SPL.w.length * 3 + SPL.r.length * 6) * 8); let n = 0; const put = (p, u, v, k, s, al) => { out.set([p[0], p[1], p[2], u, v, k, s, al], n * 8); n++; };
+  for (const W of SPL.w) { const f = W.t / W.life, al = W.a * (1 - f) * (1 - f) * Math.min(1, W.t * 25); put(W.p0, 0, .5, 0, W.seed, al); put(W.p1, 1, 0, 0, W.seed, al); put(W.p2, 1, 1, 0, W.seed, al); }
+  for (const Rr of SPL.r) { const f = Rr.t / Rr.life, rad = Rr.r0 + Rr.gr * Rr.t * (1 - f * .4), al = (1 - f) * (1 - f) * .9, [x, y, z] = Rr.c, P = (i, j) => [x + i * rad, y, z + j * rad];
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) put(P(i, j), i, j, 1, Rr.seed, al); }
+  const lum = clamp((SKY.amb[0] + SKY.amb[1] + SKY.amb[2]) / 3 + (SKY.keyC[0] + SKY.keyC[1] + SKY.keyC[2]) / 3 * 1.1, .25, 1.15), base = [.78, .9, .96].map((v, i) => (v * .6 + SKY.hor[i] * .4) * lum);
+  const P = SPL.prog; gl.useProgram(P.p); gl.uniformMatrix4fv(P.U.uVP, false, VP); gl.uniform3fv(P.U.uCol, base); gl.uniform1f(P.U.uAlpha, splS('splashAlpha', 0.55));
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE);
+  gl.bindVertexArray(SPL.vao); gl.bindBuffer(gl.ARRAY_BUFFER, SPL.buf); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, n * 8), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n); gl.bindVertexArray(null);
+  gl.blendFunc(gl.ONE, gl.ONE); }
+
+/* a truck rolling into water: the water catches it. A big blast of water shoved out ahead, chunky cartoon water puffs and sheets in every direction */
+function splashBlast(B, k) { if (!splashOn()) return; const v = B.v, a = Math.hypot(v[0], v[2]); if (a < 1) return; const d = [v[0] / a, 0, v[2] / a], gy = groundH(B.x[0], B.x[2]);
+  const n = Math.round(14 * k); for (let q = 0; q < n && SPR.n < SPR.max; q++) { const i = SPR.n++, o = i * 3, r = () => Math.random() - .5, c = sprayCols(0);
+    SPR.p[o] = B.x[0] + d[0] * 1.6 + r() * 2.4; SPR.p[o + 1] = gy + .2 + Math.random() * .5; SPR.p[o + 2] = B.x[2] + d[2] * 1.6 + r() * 2.4;
+    SPR.v[o] = d[0] * a * (.6 + Math.random() * .7) + r() * 6; SPR.v[o + 1] = 3 + Math.random() * (4 + a * .3); SPR.v[o + 2] = d[2] * a * (.6 + Math.random() * .7) + r() * 6;
+    SPR.age[i] = 0; SPR.life[i] = .8 + Math.random() * .6; SPR.size[i] = .5 + Math.random() * .7; SPR.kind[i] = 0; const t = .88 + Math.random() * .25; SPR.rgb[o] = Math.min(255, c[0] * t); SPR.rgb[o + 1] = Math.min(255, c[1] * t); SPR.rgb[o + 2] = Math.min(255, c[2] * t); }
+  for (let q = 0; q < 6 * k && SPL.w.length < 760; q++) { const ang = Math.atan2(d[2], d[0]) + (Math.random() - .5) * 2.4, o = [Math.cos(ang), 0, Math.sin(ang)], c = [B.x[0] + o[0] * 1.2, gy + .03, B.x[2] + o[2] * 1.2], s = 1 + a * .12;
+    const e1 = [o[0] * (4 + Math.random() * 4) * s, (4 + Math.random() * 3) * s * .8, o[2] * (4 + Math.random() * 4) * s], side = [-o[2], 0, o[0]], e2 = e1.map((x, i) => x * .6 + side[i] * (Math.random() - .5) * 6);
+    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: [0, 0, 0], v1: e1, v2: e2, t: 0, life: .9 + Math.random() * .4, a: 1, seed: Math.random() }); }
+  if (S.raceRipples !== false) for (let q = 0; q < 3; q++) SPL.r.push({ c: [B.x[0], gy + .02, B.x[2]], t: q * .15, life: 2.6, r0: 1.5, gr: 4 + a * .2, seed: Math.random() + 2 }); }

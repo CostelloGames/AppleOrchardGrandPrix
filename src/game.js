@@ -251,9 +251,9 @@ function updateParticles(dt) { updateWet(dt);
       const pt = [w.hub[0], 0, w.hub[2]]; if (!w.lastT) w.lastT = pt; const dd = Math.hypot(pt[0] - w.lastT[0], pt[2] - w.lastT[2]);
       if (dd > 3) w.lastT = pt; else if (dd > .45) { let col = null;
         if (S.snow && gt !== 6) col = [150, 156, 170]; else if (gt === 2 || gt === 3) col = [38, 28, 18]; else if (gt === 4) col = [40, 32, 24]; else if (gt === 0) col = [52, 56, 30]; else if (gt === 1) col = [70, 56, 40]; else if (muddy) col = [58, 42, 26];
-        if (col && (soft || muddy)) addTrack(w.lastT, pt, R0 * .55, col); if (gt === 6 && muddy) w.mud = Math.max(0, w.mud - .015); w.lastT = pt; } }
+        if (col && (soft || muddy) && !(gt === 3 && S.raceSplash !== false)) addTrack(w.lastT, pt, R0 * .55, col); if (gt === 6 && muddy) w.mud = Math.max(0, w.mud - .015); w.lastT = pt; } }
     /* splashes in puddles */
-    if (w.contact && w.gt === 3) { const sp = Math.abs(isT ? TRUCK.speed : (w.vx || 0)); if (sp > 1.5) for (let k = 0; k < Math.min(8, sp * .8); k++) emit(V.add(w.hub, [0, -R0 + .1, 0]), [(Math.random() - .5) * sp * .5 + B.v[0] * .3, 1 + Math.random() * sp * .35, (Math.random() - .5) * sp * .5 + B.v[2] * .3], [70, 80, 95, 255], .6 + Math.random() * .5); } }
+    if (w.contact && w.gt === 3 && S.raceSplash === false) { const sp = Math.abs(isT ? TRUCK.speed : (w.vx || 0)); if (sp > 1.5) for (let k = 0; k < Math.min(8, sp * .8); k++) emit(V.add(w.hub, [0, -R0 + .1, 0]), [(Math.random() - .5) * sp * .5 + B.v[0] * .3, 1 + Math.random() * sp * .35, (Math.random() - .5) * sp * .5 + B.v[2] * .3], [70, 80, 95, 255], .6 + Math.random() * .5); } }
   for (let i = 0; i < PART.n; i++) { if (PART.life[i] <= 0) continue; PART.life[i] -= dt; const o = i * 3;
     if (PART.stuck[i] === 2) { const wd = .3 * WX.wind; PART.v[o] += (Math.random() - .5) * dt * .6 + wd * dt * .4; PART.v[o + 2] += (Math.random() - .5) * dt * .6 + wd * dt * .2; for (let a = 0; a < 3; a++) { PART.v[o + a] *= 1 - dt * .6; PART.p[o + a] += PART.v[o + a] * dt; } PART.v[o + 1] += dt * .05; continue; }
     if (!PART.stuck[i]) { PART.v[o + 1] -= GRAV * dt; for (let a = 0; a < 3; a++) PART.p[o + a] += PART.v[o + a] * dt; const h = groundH(PART.p[o], PART.p[o + 2]); if (PART.p[o + 1] < h + .01) { PART.p[o + 1] = h + .01; PART.stuck[i] = 1; if (PART.col[i * 4 + 3] > 0) PART.life[i] = 0; } } }
@@ -443,6 +443,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   if (R.pFire && typeof whFires === 'function') { const F = whFires(); if (F.length) { gl.useProgram(R.pFire.p); const Uf = R.pFire.U; gl.blendFunc(gl.ONE, gl.ONE);
       gl.uniformMatrix4fv(Uf.uVP, false, VP); gl.uniform3fv(Uf.uCam, CAM.pos); gl.uniform1f(Uf.uTime, TIME); gl.uniform1f(Uf.uPx, H); gl.uniform3f(Uf.uWind, 2.5 * WX.wind, 0, 1.2 * WX.wind);
       const a = new Float32Array(32); F.forEach((p, i) => a.set([p[0], p[1], p[2], 1], i * 4)); gl.uniform4fv(Uf.uFire, a); gl.uniform1i(Uf.uNF, F.length); gl.drawArrays(gl.POINTS, 0, F.length * 300); } }
+  if (typeof splashDraw === 'function') try { splashDraw(gl, VP); } catch (e) { console.warn('splash', e); }
   gl.disable(gl.BLEND);
   /* mud, splashes and the contact debug dots */
   let n = PART.n; const dbg = S.showContacts ? CONTACTS.slice(0, 400) : [];

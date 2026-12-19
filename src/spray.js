@@ -13,7 +13,7 @@ function sprayCols(kind) { const K = rtMap(), P = K.pal, f = (i, d, m) => (P ? [
 function sprayKindOf(w) { if (SCEN.wat && w.hub[1] - .45 < SCEN.wat[0] + .1) return 0; const g = w.gt; return g === 3 ? 0 : g === 2 ? 1 : g === 1 ? 2 : (g === 0 || g === 4) ? 3 : 4; }
 function sprayEmit(B, w, spd, dt, near) {
   if (!w.contact || !w.hub) return; const kind = sprayKindOf(w), up = [0, 1, 0], a = Math.abs(spd), slip = Math.min(1, Math.abs(w.slip || 0) / 7 + Math.abs(w.vy || 0) / 5);
-  let rate = kind === 0 ? (a > 1.2 ? 12 + a * 4.5 : 0) : kind === 1 ? (a > .8 ? 8 + a * 3.5 + slip * 36 : 0) : kind === 2 ? (a > 2.5 || slip > .25 ? 3 + a * 1.4 + slip * 30 : 0) : kind === 3 ? (a > 6 ? a * .9 + slip * 20 : slip * 14) : (a > 6 ? a * .7 : 0);
+  let rate = kind === 0 ? (a > 1.2 && S.raceSplash === false ? 12 + a * 4.5 : 0) : kind === 1 ? (a > .8 ? 8 + a * 3.5 + slip * 36 : 0) : kind === 2 ? (a > 2.5 || slip > .25 ? 3 + a * 1.4 + slip * 30 : 0) : kind === 3 ? (a > 6 ? a * .9 + slip * 20 : slip * 14) : (a > 6 ? a * .7 : 0);
   rate *= near; w._sp = (w._sp || 0) + rate * dt; if (w._sp < 1) return; const fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]), st = w.steer || 0, sgn = spd >= 0 ? 1 : -1;
   const fw = V.norm([fwd[0] * Math.cos(st) + right[0] * Math.sin(st), 0, fwd[2] * Math.cos(st) + right[2] * Math.sin(st)]), c = sprayCols(kind);
   while (w._sp >= 1 && SPR.n < SPR.max) { w._sp -= 1; const i = SPR.n++, o = i * 3, r1 = Math.random(), r2 = Math.random(), r3 = Math.random(), big = kind === 0 ? 1 : .55, tone = .84 + Math.random() * .3;
