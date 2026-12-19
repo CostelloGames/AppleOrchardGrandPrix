@@ -262,7 +262,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   /* bends: chevron boards on the outside, tape and the crowd behind it, hay bales on the inside */
   const fans = [], pal = [[200, 60, 50], [60, 90, 170], [230, 190, 60], [60, 140, 80], [220, 220, 214], [40, 40, 44], [230, 120, 40], [120, 70, 150]];
   for (let i = 0; i < M; i += 1) { const p = P[i], bend = Math.abs(p.k) > 1 / 170, nearX = RALLY.bridge && (rallyDs(p.s, 0) < 28 || rallyDs(p.s, RALLY.sLow) < 28);
-    if (bend && !nearX && i % 10 === 0) { const sd = -Math.sign(p.k), o = hw + 2.2, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o, y = groundH(x, z);   /* chevron board: black, white arrow pointing into the bend */
+    if (bend && !nearX && i % 10 === 0) { const sd = -Math.sign(p.k), o = hw + 2.2, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o, y = groundH(x, z); (RALLY.props = RALLY.props || []).push([x, z]);   /* chevron board: black, white arrow pointing into the bend */
       const yaw = yawOf(p.t); for (const e of [-.42, .42]) box([x - p.n[0] * sd * e, y + .6, z - p.n[1] * sd * e], [.04, .6, .04], [70, 70, 70], 10, yaw);
       box([x, y + 1.45, z], [.03, .38, .55], [26, 26, 28], 10, yaw);
       const dirIn = [p.n[0] * -sd, 0, p.n[1] * -sd];   /* the arrow points across the board towards the inside of the bend */
@@ -282,7 +282,8 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   for (let i = 0; i < M; i += 1) { const p = P[i]; if (Math.abs(p.k) < 1 / 110 || i % 14 !== 0 || (RALLY.bridge && (rallyDs(p.s, 0) < 40 || rallyDs(p.s, RALLY.sLow) < 40))) continue; const sd = Math.sign(p.k);
     for (let n = -1; n <= 1; n++) { const o = hw + 1.4, x = p.x + p.n[0] * sd * o + p.t[0] * n * 1.3, z = p.z + p.n[1] * sd * o + p.t[1] * n * 1.3, y = groundH(x, z); mbBox(b, [x, y + .45, z], [.6, .45, .6], [255, 255, 255], 39, { px: 'hay', nx: 'hay', py: 'hay', ny: 'hay', pz: 'hay', nz: 'hay' }, rotY(yawOf(p.t))); addObst({ x, z, y, r: .7, h: .9 }); } }
   /* the crowd: little blocky people facing the road, some cheering */
-  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
+  RALLY.props = (RALLY.props || []);   /* where the spectators and boards stand, so a camera can be put where none of them is in its way */
+  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
     const shirt = pal[Math.floor(R() * pal.length)], pants = R() < .5 ? [52, 58, 80] : [70, 62, 52], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], sc = .9 + R() * .2, pose = R();
     const q = Q.axis([0, 1, 0], face), L = (lp, hh, col) => mbBox(b, V.add([x, y, z], Q.rot(q, lp.map(v => v * sc))), hh.map(v => v * sc), col, 10, null, pp => Q.rot(q, pp));
     L([0, .42, -.11], [.07, .42, .07], pants); L([0, .42, .11], [.07, .42, .07], pants); L([0, 1.12, 0], [.1, .3, .19], shirt); L([0, 1.58, 0], [.11, .13, .1], skin);

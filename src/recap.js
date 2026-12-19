@@ -92,6 +92,18 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
   if (S.raceRecapLong) for (const c of out) { const cam = STUDIO.cams.find(x => x.id === c.cam); if (!cam || cam.group === 'trackside' || cam.group === 'headon' || cam.track && cam.track.mode === 'car' && cam.lens.fov < 20) continue;
     const k = cam.car >= 0 ? cam.car : leader(c.t), p = pos(k, c.t), h = heads.find(x => { const A = RALLY.path[x.span[0]], B = RALLY.path[x.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2; return u > -.15 && u < .9; });
     const tc = trackNear(p); c.cam = h ? h.id : tc && V.len(V.sub(tc.pos, p)) < 150 ? tc.id : cams[k].heli.id; }
+  /* test switch: straightaway shots only. At each moment the straightaway camera whose straight a truck is on (or about to come onto) is
+     the shot; it holds while trucks are on it */
+  if (S.raceRecapStraight) { const G = STUDIO.cams.filter(c => c.group === 'straight' && c.span);
+    if (G.length) { const _on = (c, t) => { const A = RALLY.path[c.span[0]], B = RALLY.path[c.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], L = Math.sqrt(L2); let best = -1;
+        for (let k = 0; k < N; k++) { const p = pos(k, t), u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2, side = Math.abs((p[0] - A.x) * ab[1] - (p[2] - A.z) * ab[0]) / L; if (u > -25 / L && u < 1 && side < 30) best = Math.max(best, 1 - u); } return best; };
+      /* how well a camera sees the race at a moment: the trucks inside its picture (and not too far), the one furthest up the straight scoring
+         most, so a cut lands just as a truck comes round the bend */
+      const sees = (c, t) => { const f = [Math.cos(c.pitch) * Math.cos(c.yaw), Math.sin(c.pitch), Math.cos(c.pitch) * Math.sin(c.yaw)], h = c.lens.fov * Math.PI / 360 * 1.6; let v = -1;
+        for (let k = 0; k < N; k++) { const r = V.sub(pos(k, t), c.pos), dd = V.len(r), along = V.dot(r, f); if (along < 6 || dd > 400 || Math.acos(Math.min(1, along / dd)) > h) continue; v = Math.max(v, dd); } return v; };
+      const sc = []; let cur = null, since = 0; for (let t = 0; t < D; t += .25) { const live = cur && sees(cur, t) >= 0; if (live && t - since < 7) continue;
+        let pick = null, pv = -1; for (const c of G) { if (c === cur && live) continue; const v = sees(c, t + .4); if (v > pv) { pv = v; pick = c; } } if (pick && pv >= 0) { sc.push({ t, cam: pick.id, sub: -1 }); cur = pick; since = t; } }
+      if (sc.length) { sc[0].t = 0; out.splice(0, out.length, ...sc); } } }
   /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
      (worked out in real time, so the slow-motion stretches are allowed for) */
   const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;
