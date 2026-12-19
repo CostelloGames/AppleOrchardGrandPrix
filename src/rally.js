@@ -19,10 +19,10 @@ const COURSES = [
 COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: [], grip: 1.3, hw: 14, start: { at: [-10, -400] }, build: () => rallyPathRect(-40, 400, -400, -160, 45), smooth: 48, flat: true, pad: 50, bank: .22,
   /* a gigantic loop right round the Big oval: four long straights, 28 m wide, with the oval and its grandstands in the middle (you see the others flying on the far side).
      Monster gaps right across the road (clear them or drop into the pit), tabletops you can land on, and lane jumps on one side you can take or drive round. */
-  gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, table: true }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, table: true },
+  gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, bowl: true }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, bowl: true },
     { at: [245, -400], lane: 7, w: 12, H: 3.4, up: 14, gap: 16, dn: 18, table: true }, { at: [300, -400], H: 4.5, up: 18, gap: 24, dn: 26, table: true },
-    { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, table: true },
-    { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, table: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, table: true },
+    { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, bowl: true },
+    { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, bowl: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, bowl: true },
     { at: [-40, -215], H: 5, up: 20, gap: 28, dn: 30, table: true }] });
 function rallyPathRect(x0, x1, z0, z1, Rr) { const P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
   const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
@@ -34,7 +34,7 @@ function rallyPathLong(xs, cz, Rr) { const P = [], line = (a, b) => { const n = 
 /* the height a gap jump adds at a point of the road: s along the course, so sideways from the centre line (lane jumps only on their lane) */
 function rallyGapH(C, s, so) { let h = 0; for (const F of C.gaps || []) { if (F.s0 === undefined) continue; let u = s - F.s0; const L = C.L || RALLY.L; if (u < -L / 2) u += L; if (u > L / 2) u -= L;
     if (u < 0 || u > F.up + F.gap + F.dn) continue; let lw = 1; if (F.lane !== undefined) { const e = Math.abs(so - F.lane) - F.w / 2; if (e > 1.5) continue; lw = e > 0 ? 1 - e / 1.5 : 1; }
-    let y = 0; if (u < F.up) y = F.H * Math.pow(u / F.up, 1.6); else if (u < F.up + F.gap) y = F.table ? F.H : -F.pit;   /* a tabletop is flat across the top; a gap is a pit */ else y = F.H * (1 - (u - F.up - F.gap) / F.dn); h += y * lw; } return h; }
+    let y = 0; if (u < F.up) y = F.H * Math.pow(u / F.up, 1.6); else if (u < F.up + F.gap) y = F.bowl ? F.H * (.5 + .5 * Math.cos(2 * Math.PI * (u - F.up) / F.gap)) : F.table ? F.H : -F.pit;   /* a bowl: miss the jump and you roll down into a smooth half-pipe and drive up the far side */   /* a tabletop is flat across the top; a gap is a pit */ else y = F.H * (1 - (u - F.up - F.gap) / F.dn); h += y * lw; } return h; }
 const KART_CP = [[30, -255], [100, -255], [116, -270], [100, -285], [30, -285], [15, -300], [30, -315], [100, -315], [116, -330], [100, -345], [30, -345], [2, -342], [-6, -320], [-6, -275], [4, -258]];
 const WHOOPS_CP = [[150, 270], [330, 270], [362, 250], [362, 210], [330, 190], [190, 190], [168, 176], [168, 154], [190, 140], [330, 140], [360, 116], [360, 84], [330, 60], [190, 60], [140, 62], [108, 90], [105, 150], [105, 220], [112, 256], [130, 270]];
 function rallyPathCP(Cp, iters) { const n = Cp.length, P = [];
