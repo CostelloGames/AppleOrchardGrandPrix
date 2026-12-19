@@ -15,6 +15,13 @@ function drvTex(gl) { if (DRV.tex) return DRV.tex; if (!DRV.img) { DRV.img = new
 function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.uDrvT ? drvTex(gl) : null; if (!U.uDrvT) return false; if (!t) { gl.uniform4f(U.uDrvT, 0, 0, 0, 0); return false; }
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); const band = Math.floor(face / 35), f34 = DRV_NO34 ? -1 : DRV_34(face);   /* the atlas is in bands of 35 columns; w carries the three-quarter frame, if there is one */
   gl.uniform4f(U.uDrvT, 1, row + band * 21, face % 35, f34 >= 0 ? row * 128 + f34 + 1 : 0); return true; }
+/* the second Deluxe sheet (flying bodies, torsos), on its own texture so neither sheet grows past 4096 px */
+function drvTex2(gl) { if (DRV.tex2) return DRV.tex2; if (typeof DELUXE2_PNG === 'undefined') return null; if (!DRV.img2) { DRV.img2 = new Image(); DRV.img2.src = DELUXE2_PNG; } if (!DRV.img2.complete || !DRV.img2.naturalWidth) return null;
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, DRV.img2);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.activeTexture(gl.TEXTURE0); return DRV.tex2 = t; }
+function drvDeluxe2Set(gl, U, row, col) { if (!U.uDrvT || !U.uDrvTex2 || S.raceDeluxe === false) return false; const t = drvTex2(gl); if (!t) return false;
+  gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex2, 10); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 2, row, col, 0); return true; }
 /* a glance at the mirror: his eyes dart up to it for about half a second, every three seconds or so, at uneven times */
 function drvDart(t, k) { const n = Math.floor((t + k * 1.3) / 3), ph = (t + k * 1.3) / 3 - n, at = .15 + .55 * hash1(n * 3.7 + k); return ph >= at && ph < at + .15; }
 /* the three-quarter drawing of a front face, where the owner's sheets have one (-1 where not: then the front one is squeezed) */
@@ -82,8 +89,11 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
     const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
     gl.uniform4f(U.uDrvA, sec, Math.sign(Rl[0]) || 1, side, pas); gl.uniform4f(U.uDrvB, pas ? 0 : st.steer, clamp(bx, -2.6, 2.6), clamp(st.b[1], -1.6, 1.6), clamp(hx, -2, 2));
     gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); if (typeof ejBodyCols === 'function') { ejBodyCols(gl, U, pas ? 20 : clamp(skin, 0, 19), false); { const r0 = DELUXE_BODY[pas ? 20 : clamp(skin, 0, 19)]; gl.uniform4f(U.uDrvE, r0[0][0] / 255, r0[0][1] / 255, r0[0][2] / 255, n[2]); gl.uniform4f(U.uDrvG, r0[2][0] / 255, r0[2][1] / 255, r0[2][2] / 255, n[0]); }   /* where the truck's forward points in the picture, for the wheel */ { const f = st.face || 0, both = [53, 71, 72, 73].includes(f), one = [41, 51, 76, 79, 80].includes(f), c = DELUXE_BODY[pas ? 20 : clamp(skin, 0, 19)][1];
-      gl.uniform4f(U.uDrvF, c[0] / 255, c[1] / 255, c[2] / 255, (S.raceWheelFlat ? 1 : 0) + (both || one ? 2 : 0) + (both ? 4 : 0)); } }   /* faces drawn with a hand up: that hand comes off the wheel */ draw(drvMesh(), U, M); }
-  if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0);
+      gl.uniform4f(U.uDrvF, c[0] / 255, c[1] / 255, c[2] / 255, (S.raceWheelFlat ? 1 : 0) + (both || one ? 2 : 0) + (both ? 4 : 0)); }
+      /* the Section 9 torso under him, leaning with the steering */
+      if (U.uDrvTorso) { const t2 = S.raceTorso !== false && U.uDrvTex2 ? drvTex2(gl) : null; if (t2) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, t2); gl.uniform1i(U.uDrvTex2, 10); gl.activeTexture(gl.TEXTURE0);
+          const sv0 = (st.steer ?? 0), lean = sv0 > .35 ? 22 : sv0 < -.35 ? 21 : 20; gl.uniform2f(U.uDrvTorso, lean, pas ? 20 : clamp(skin, 0, 19)); } else gl.uniform2f(U.uDrvTorso, -1, 0); } }   /* faces drawn with a hand up: that hand comes off the wheel */ draw(drvMesh(), U, M); }
+  if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvTorso) gl.uniform2f(U.uDrvTorso, -1, 0);
   lkPaintOff(gl, U); }
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */

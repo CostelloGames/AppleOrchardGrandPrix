@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
+  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform sampler2D uDrvTex2; uniform vec2 uDrvTorso; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
@@ -363,8 +363,9 @@ const OBJ_FS = `
   vec3 drvCoat(vec3 c, vec2 px){ if (uDrvD.w <= 0.) return c; vec2 b = floor(px / 2.); float n = fract(sin(dot(b, vec2(12.9898, 78.233))) * 43758.5453), m = fract(sin(dot(floor(px), vec2(39.3468, 11.135))) * 24634.6345);
     float k = (n * .7 + m * .3); return k < uDrvD.w ? uDrvD.rgb * (.82 + .3 * m) : c; }
   /* landed (Deluxe art, sheet 'Section 5'): a whole lying body, 64 px ≈ 1.5 m, the cell's ground line (7 px up) on the ground; uDrvB.x < 0 mirrors it */
-  vec4 drvBody(vec2 p){ vec2 d = vec2(p.x * .04 / .024 * (uDrvB.x < 0. ? -1. : 1.) + 32., p.y * .04 / .024 + 7.); if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
-    vec4 c = texelFetch(uDrvTex, ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)), 0); return c.a > .5 ? vec4(drvCoat(c.rgb, d), 1.) : vec4(0.); }
+  /* uDrvT.x = 2: the second sheet (Section 8 flying bodies, Section 9 torsos); uDrvC.w > 0: the cell's height that sits on the anchor (32 = the middle, for a flier) */
+  vec4 drvBody(vec2 p){ vec2 d = vec2(p.x * .04 / .024 * (uDrvB.x < 0. ? -1. : 1.) + 32., p.y * .04 / .024 + (uDrvC.w > .5 ? uDrvC.w : 7.)); if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
+    ivec2 tc = ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)); vec4 c = uDrvT.x > 1.5 ? texelFetch(uDrvTex2, tc, 0) : texelFetch(uDrvTex, tc, 0); return c.a > .5 ? vec4(drvCoat(c.rgb, d), 1.) : vec4(0.); }
   vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
     bool dlx = uDrvT.x > .5, limbs = uDrvE.w < .5;   /* uDrvE.w = 1: the head and shoulders only (the ragdoll draws its own body) */
     vec3 pants = dlx ? uDrvF.rgb : vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
@@ -397,7 +398,10 @@ const OBJ_FS = `
     if (uDrvT.x > .5 && sec <= 1 && uDrvT.w < .5 && !pas) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec2 pb = vec2(pd.x / .9, (pd.y - 7.) / .9 + 7.); vec4 dl = drvDeluxe(pb, sec == 1 ? .86 : 1.); if ((pb.y * .04 + .07) / .009 < 15.) dl.a = 0.;
       vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.);
       /* a plain body in his shirt colour from under the drawing straight down behind the dashboard, so he is not a floating head when he bounces */
-      if (r.a < .5 && abs(pb.x) < 5.2 - max(0., pb.y - 1.2) * .6 && pb.y < 2.2 && pb.y > -13.) r = vec4(uDrvE.rgb * (.82 + .06 * step(abs(pb.x), 1.)), 1.);
+      /* his body under the drawing: the Section 9 torso (shoulders, chest and lap) when there is one (uDrvTorso.x = its column on the second sheet), else plain shirt colour */
+      if (r.a < .5 && uDrvTorso.x > 19.5) { vec2 dd = (pb * .04 + vec2(0., .07)) / .009; dd.x = dd.x / (sec == 1 ? .86 : 1.) + 32.; float ty = 15. - dd.y;
+        if (dd.x >= 0. && dd.x < 64. && ty >= 0. && ty < 64.) { vec4 tc = texelFetch(uDrvTex2, ivec2(int(dd.x) + int(uDrvTorso.x + .5) * 64, int(uDrvTorso.y + .5) * 64 + int(ty)), 0); if (tc.a > .5) r = vec4(tc.rgb, 1.); } }
+      else if (r.a < .5 && abs(pb.x) < 5.2 - max(0., pb.y - 1.2) * .6 && pb.y < 2.2 && pb.y > -13.) r = vec4(uDrvE.rgb * (.82 + .06 * step(abs(pb.x), 1.)), 1.);
       float a = st * 1.4, fx = uDrvE.w, fz = clamp(abs(uDrvG.w), .18, 1.);
       /* the wheel where it really is: out in front of him toward the windscreen (fx = how far the truck's forward points across the picture),
          and seen at the angle you are looking from (fz: face-on from straight ahead, narrow from the side); tilted back toward him, so a little flattened */

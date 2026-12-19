@@ -188,7 +188,21 @@ function ejDrawBody(gl, U, draw, a, k) { const ev = a.ev, row = ev.pas ? 20 : cl
   rtPaint(gl, U, null, k === 0, k - 1); gl.uniform4f(U.uDrvA, 0, 1, 1, 4); gl.uniform4f(U.uDrvB, fl, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0);
   if (U.uDrvD) { const c = ejCoat(ev); gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, clamp(.25 + a.lt * .25, 0, .5)); }
   draw(ejBodyMesh(), U, M); gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); lkPaintOff(gl, U); return true; }
-function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' && a.rag) { ejDrawRag(gl, U, draw, a, k); return; } if (a.st === 'land' && ejDrawBody(gl, U, draw, a, k)) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
+/* which Section 8 flying body: the face's mood picks the pose; otherwise arms windmilling and legs kicking, and once he is tipped past sideways,
+   eyes hunting for the ground (down, up, left or right, wherever the ground is on his drawing) */
+function ejFlyPose(ev, dt, hf, an) { const ff = ejFlyFace(ev, dt, hf);
+  if (hf === 2) return 8; const M = { 73: 0, 6: 0, 51: 9, 49: 7, 50: 1, 71: 5, 52: 11, 53: 6 }; if (M[ff] !== undefined) return M[ff];
+  const c = Math.cos(an), sn = Math.sin(an); if (c < .4) return c < -.6 ? 17 : (sn > 0 ? 19 : 18);
+  const seg = Math.floor(dt / .7), h = hash1(ev.t0 * 3.1 + ev.k + seg * 1.7); if (h < .18) return 10; if (h < .26) return 1; if (h < .32) return 3;
+  return 12 + Math.floor(dt * 11) % 4; }
+function ejFlyMesh() { if (EJ.fmesh) return EJ.fmesh; const b = MB(), v = [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.fmesh = mbFinish(b); }
+function ejDrawFly(gl, U, draw, a, k) { if (a.st !== 'fly' || S.raceFlyBodies === false) return false; const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), hf = ejHeart(a.ev, a.dt), an = ejSpin(a);
+  if (!drvDeluxe2Set(gl, U, row, ejFlyPose(a.ev, a.dt, hf, an))) return false; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
+  let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N));
+  const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04, M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
+  rtPaint(gl, U, null, k === 0, k - 1); gl.uniform4f(U.uDrvA, 0, 1, 1, 4); gl.uniform4f(U.uDrvB, 1, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 32); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0);
+  draw(ejFlyMesh(), U, M); gl.uniform4f(U.uDrvT, 0, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 0, 0, 0); lkPaintOff(gl, U); return true; }
+function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' && a.rag) { ejDrawRag(gl, U, draw, a, k); return; } if (a.st === 'land' && ejDrawBody(gl, U, draw, a, k)) return; if (ejDrawFly(gl, U, draw, a, k)) return; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
   let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N)), an = ejSpin(a);
   const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04;
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
