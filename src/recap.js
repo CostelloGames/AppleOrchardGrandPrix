@@ -64,8 +64,12 @@ function recapStart(R) { if (RECAP.on || typeof replayStart !== 'function') retu
   el.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:6px">RACE RECAP</div>' + html;
   const bar = document.createElement('div'); bar.style.cssText = 'margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap';
   const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:bold 14px ui-monospace,monospace;padding:8px 14px;border:0;border-radius:8px;cursor:pointer;background:#ffe24a;color:#16130a'; b.onclick = e => { e.stopPropagation(); f(); }; bar.append(b); };
-  btn('Race again', () => recapEnd('again')); btn('Courses', () => recapEnd('menu')); btn('Hide results', () => { el.style.display = 'none'; }); btn('Open in the studio', () => recapEnd('studio'));
-  el.append(bar); document.body.append(el); }
+  btn('Race again', () => recapEnd('again')); btn('Courses', () => recapEnd('menu')); btn('Hide results', () => { el.style.display = 'none'; });  btn('Open in the studio', () => recapEnd('studio'));
+  el.append(bar); document.body.append(el);
+  /* after four seconds the results tuck away small into the top right corner, so the recap plays clear; click them to bring them back */
+  el.style.transition = 'all .8s ease'; const tuck = () => { if (!RECAP.on || RECAP.el !== el) return; Object.assign(el.style, { left: 'auto', right: '10px', top: '10px', transform: 'scale(.55)', transformOrigin: 'top right', opacity: '.7' }); el.dataset.tucked = '1'; };
+  const centre = () => { Object.assign(el.style, { left: '50%', right: 'auto', top: '50%', transform: 'translate(-50%,-50%)', transformOrigin: '', opacity: '1' }); el.dataset.tucked = ''; clearTimeout(RECAP.tt); RECAP.tt = setTimeout(tuck, 6000); };
+  el.onclick = () => { if (el.dataset.tucked) centre(); }; RECAP.tt = setTimeout(tuck, 4000); }
 function recapEnd(how) { if (!RECAP.on) return; RECAP.on = false; if (RECAP.el) RECAP.el.remove(); RECAP.el = null; for (const id of ['rallyhud', 'rallyboard', 'msg', 'studio', 'replaybtn']) { const e = document.getElementById(id); if (e) e.style.visibility = ''; }
   if (how === 'studio') { STUDIO.showUI = true; STUDIO.mode = 'program'; REPLAY.playing = false; if (typeof stopRallyRace === 'function') { const keep = REPLAY.saved; stopRallyRace(); } return; }
   if (REPLAY.on) replayStop(); if (typeof stopRallyRace === 'function') stopRallyRace();
