@@ -2,12 +2,11 @@
    The editor reads the recording for what happened (drivers thrown out, big hits, jumps, overtakes) and puts the right camera on each:
    a nearby driver's cab just before someone crashes out (you see him look), the ejection cam with a touch of slow motion, then his reaction;
    a wheel cam on a big hit; a long lens from the trackside on a jump; a camera low at the back of a truck as it gets passed. Between the
-   moments: the leader's chase cam, the trackside cameras, the helicopter, and the cabs of drivers who are fighting each other. It loops. */
+   moments: cameras bolted to the trucks (side, bonnet, cab, wheel, back), the trackside cameras, the helicopter, and the cabs of drivers who are fighting each other. It loops. */
 const RECAP = { on: false, el: null, R: null };
 function recapCam(type, name, k, set) { const have = STUDIO.cams.find(c => c.auto && c.name === name); if (have) return have; const c = camDefaults(type); c.car = k; set(c); camAdd(c, name); c.slot = -1; c.auto = true; return c; }
 function recapCamsFor(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); };
   return {
-    chase: recapCam('chase', 'Auto · chase ' + k, k, c => { }),
     cab: recapCam('rigid', 'Auto · cab ' + k, k, c => { c.pos = [.6, 1.82, .1]; dir(c, [-.75, -.16, -.22]); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; }),
     wheel: recapCam('gimbal', 'Auto · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
     rear: recapCam('gimbal', 'Auto · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
@@ -36,29 +35,30 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
       /* when did he start to lose it? Look back from the ejection for the moment the truck tipped past 45 degrees */
       let rs = e.t - .8; for (let tt = e.t; tt > e.t - 6 && tt > 0; tt -= .1) { const q = recCar(rec, e.k, tt).q; if (Q.rot(q, [0, 1, 0])[1] > .7) { rs = tt; break; } }
       rs = Math.min(rs, e.t - .6); const a0 = Math.max(0, rs - 4.5), tcA = trackNear(pos(e.k, rs - 1.5)), tcB = trackNear(pos(e.k, e.t + fl * .5));
-      /* his drive (chase), the outside from a distance, back in over the bonnet as he loses it, his face panicking as it goes over,
+      /* his drive (the camera on his side), the outside from a distance, back in over the bonnet as he loses it, his face panicking as it goes over,
          then thrown out seen from a distance (or from another driver's bonnet if he can see it), then that driver's reaction. No ejection cam */
       let seeW = false; if (w >= 0) { const wq = recCar(rec, w, e.t).q, l = Q.rot(Q.inv(wq), V.sub(pos(e.k, e.t), pos(w, e.t))); seeW = l[0] > 4 && Math.abs(l[2]) < l[0] * .6; }
-      if (free(a0, e.t + fl + 1.6)) { put(a0, rs - 2.8, C.chase.id); put(rs - 2.8, rs - 1.2, tcA && V.len(V.sub(tcA.pos, pos(e.k, rs))) < 110 ? tcA.id : C.heli.id); put(rs - 1.2, rs, C.hood.id); put(rs, e.t, C.cab.id, .7);
+      if (free(a0, e.t + fl + 1.6)) { put(a0, rs - 2.8, C.side.id); put(rs - 2.8, rs - 1.2, tcA && V.len(V.sub(tcA.pos, pos(e.k, rs))) < 110 ? tcA.id : C.heli.id); put(rs - 1.2, rs, C.hood.id); put(rs, e.t + .6, C.cab.id, .7);   /* stay on him until he is out of the seat, so you see him go */
         /* any other truck that can see him: its bonnet camera if he is ahead of it, its back-wheel camera if he is behind it */
         const seen = []; for (let j = 0; j < N; j++) if (j !== e.k) { const pj = pos(j, e.t), d = V.len(V.sub(pos(e.k, e.t), pj)); if (d > 70) continue; const l = Q.rot(Q.inv(recCar(rec, j, e.t).q), V.sub(pos(e.k, e.t), pj));
           if (l[0] > 4 && Math.abs(l[2]) < l[0] * .7) seen.push(cams[j].hood.id); else if (l[0] < -4 && Math.abs(l[2]) < -l[0] * .7) seen.push(cams[j].rear.id); }
-        const far = seen.length ? seen[Math.floor(hash1(e.t * 3.3 + e.k) * seen.length) % seen.length] : seeW ? cams[w].hood.id : tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 110 ? tcB.id : C.heli.id; put(e.t, e.t + 1.2, far, .5); put(e.t + 1.2, e.t + fl, far);
+        const far = seen.length ? seen[Math.floor(hash1(e.t * 3.3 + e.k) * seen.length) % seen.length] : seeW ? cams[w].hood.id : tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 110 ? tcB.id : C.heli.id; put(e.t + .6, e.t + 1.6, far, .5); put(e.t + 1.6, e.t + fl + .3, far);
         if (w >= 0) put(e.t + fl, e.t + fl + 1.6, cams[w].cab.id); } }
     else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); if (w >= 0) put(e.t + 1.4, e.t + 2.8, cams[w].cab.id); } }
     else if (e.kind === 'air') { const tc = trackNear(pos(e.k, e.t)); put(e.t - .8, e.t + 2.2, tc && V.len(V.sub(tc.pos, pos(e.k, e.t))) < 90 ? tc.id : C.heli.id); }
     else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) put(e.t - 2.2, e.t + .8, cams[e.b].rear.id); }
   /* the start and the finish */
-  const st = STUDIO.cams.find(c => c.name && c.name.startsWith('Start straight')); put(0, 4, st ? st.id : cams[0].heli.id); put(D - 4, D, cams[0].chase.id);
+  const st = STUDIO.cams.find(c => c.name && c.name.startsWith('Start straight')); put(0, 4, st ? st.id : cams[0].heli.id); { const tc = trackNear(pos(0, D - 2)); put(D - 4, D, tc ? tc.id : cams[0].hood.id); }
   shots.sort((a, b) => a.a - b.a); const all = []; let t = 0, n = 0;
   const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++;
-    if (r < .3) return cams[L].chase.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
+    if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
     if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
   for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1 }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
   return all.filter((c, i, A) => i === 0 || c.cam !== A[i - 1].cam || c.spd !== A[i - 1].spd); }
 function recapStart(R) { if (RECAP.on || typeof replayStart !== 'function') return; const hud = document.getElementById('rallyhud'), html = hud ? hud.innerHTML : '';
   if (!replayStart()) return; RECAP.on = true; RECAP.R = R; STUDIO.showUI = false; try { STUDIO.cuts = recapEdit(REPLAY.rec); STUDIO.mode = 'program'; } catch (e) { console.warn('recap', e); }
   REPLAY.t = 0; REPLAY.playing = true; REPLAY.speed = 1;
+  if (typeof RADIO !== 'undefined' && RADIO.el) { try { RADIO.el.currentTime = 0; RADIO.shown = ''; } catch (e) { } }   /* the song from the top under the recap */
   for (const id of ['rallyhud', 'rallyboard', 'msg', 'studio', 'replaybtn']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
   const el = RECAP.el = document.createElement('div'); el.id = 'recap'; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:rgba(10,10,20,.72);color:#fff;font:14px ui-monospace,monospace;padding:16px 20px;border-radius:14px;max-width:80vw;max-height:80vh;overflow:auto;text-align:center';
   el.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:6px">RACE RECAP</div>' + html;
