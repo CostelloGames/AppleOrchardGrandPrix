@@ -9,7 +9,7 @@ function ejOn() { return S.raceEject !== false && RACE.newTruck; }
 function ejQuick() { return S.raceLandBack !== false; }   /* "After landing: straight back in the truck" (the owner's choice) or lie there as a ragdoll */
 function ejAt(ev, now) { const r = ejAt0(ev, now); if (r && ejQuick() && r.st !== 'fly') { if (r.rag) { r.fi = 0; const P = r.rag; r.p = [P.p[0], P.p[1], P.p[2]]; r.v = [0, 0, 0]; } if (r.dt > ev.tl + .45) r.st = 'done'; }   /* lands, stops dead, gone */ if (r && ev.end !== undefined && r.dt > ev.end) r.st = 'done'; if (r && ev.dead && r.st === 'fly') r.dead = true; return r; }
 function ejAt0(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
-  if (ev.tl === undefined) { let t = 0; for (; t < 6; t += 1 / 120) { const y = ev.p0[1] + ev.v0[1] * t + .5 * EJ.G * t * t, x = ev.p0[0] + ev.v0[0] * t, z = ev.p0[2] + ev.v0[2] * t; if (t > .25 && y < groundH(x, z) + .3) break; } ev.tl = t; }
+  if (ev.tl === undefined) { let t = 0; for (; t < 6; t += 1 / 120) { const y = ev.p0[1] + ev.v0[1] * t + .5 * EJ.G * t * t, x = ev.p0[0] + ev.v0[0] * t, z = ev.p0[2] + ev.v0[2] * t; if (t > .25 && y < groundH(x, z, y) + .3) break; } ev.tl = t; }
   const ft = Math.min(dt, ev.tl), p = [ev.p0[0] + ev.v0[0] * ft, ev.p0[1] + ev.v0[1] * ft + .5 * EJ.G * ft * ft, ev.p0[2] + ev.v0[2] * ft], v = [ev.v0[0], ev.v0[1] + EJ.G * ft, ev.v0[2]];
   if (dt <= ev.tl) return { st: 'fly', p, v, dt, ev };
   /* on the ground: the worked-out path (bounces, rolls, lying still, a slow roll down a slope) */
@@ -24,7 +24,7 @@ function ejAt0(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
    Every hit is noted (where, and how fast he came down) for the dust, the blood and the mark it leaves. Modes: 0 rolling, 1 in the air (bounce), 2 lying. */
 function ejRagOn() { return S.raceRagdoll !== false && S.raceDeluxe !== false; }
 function ejPath(ev) { const rag = ejRagOn(); if (ev.path && !!ev.path.rag === rag) return ev.path; if (rag) return ev.path = ejRagPath(ev); const G = EJ.G, dt = 1 / 60, tl = ev.tl;
-  const p = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl], v = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]]; p[1] = groundH(p[0], p[2]) + .3;
+  const p = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl], v = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]]; p[1] = groundH(p[0], p[2], ev.p0[1] + ev.v0[1] * tl + .5 * G * tl * tl) + .3;   /* on the bridge deck if he came down on it */
   const H = q => hash1(ev.t0 * 3.71 + ev.k * 1.37 + (ev.pas ? 7.7 : 0) + q * 5.19), MAX = 60 * 14, out = { p: new Float32Array(MAX * 3), v: new Float32Array(MAX * 3), roll: new Float32Array(MAX), F: new Uint16Array(MAX), imp: [], n: 0 };
   let air = false, pose = 0, roll = 0, still = 0, n = 0;
   const hit = () => { const vi = Math.max(0, -v[1]), k = out.imp.length; out.imp.push({ t: n * dt, p: [p[0], p[1] - .3, p[2]], vi, dir: V.norm([v[0] || 1e-3, 0, v[2]]) });
@@ -33,12 +33,12 @@ function ejPath(ev) { const rag = ejRagOn(); if (ev.path && !!ev.path.rag === ra
     else { air = false; v[1] = 0; v[0] *= .8; v[2] *= .8; } };
   hit(); const lie = Math.floor(H(99) * 7) % 7;
   for (; n < MAX; n++) {
-    if (air) { v[1] += G * dt; p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt; const g = groundH(p[0], p[2]) + .3; if (p[1] <= g && v[1] < 0) { p[1] = g; hit(); } }
-    else { const e = .4, gx = (groundH(p[0] + e, p[2]) - groundH(p[0] - e, p[2])) / (2 * e), gz = (groundH(p[0], p[2] + e) - groundH(p[0], p[2] - e)) / (2 * e);
+    if (air) { v[1] += G * dt; p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt; const g = groundH(p[0], p[2], p[1]) + .3; if (p[1] <= g && v[1] < 0) { p[1] = g; hit(); } }
+    else { const e = .4, gx = (groundH(p[0] + e, p[2], p[1]) - groundH(p[0] - e, p[2], p[1])) / (2 * e), gz = (groundH(p[0], p[2] + e, p[1]) - groundH(p[0], p[2] - e, p[1])) / (2 * e);
       const sp = Math.hypot(v[0], v[2]), ax = -9.8 * gx, az = -9.8 * gz, sa = Math.hypot(ax, az), fr = 1.6 + 1.2 * sp;   /* downhill pull; rolling drag */
       if (sp < .05 && sa < 3) { v[0] = v[2] = 0; }   /* too flat to start him rolling again */
       else { const ux = sp > 1e-3 ? v[0] / sp : 0, uz = sp > 1e-3 ? v[2] / sp : 0; v[0] += (ax - ux * fr) * dt; v[2] += (az - uz * fr) * dt; const s2 = Math.hypot(v[0], v[2]); if (sp > 1e-3 && (v[0] * ux + v[2] * uz) < 0 && sa < 3) { v[0] = v[2] = 0; } roll += s2 * dt; }
-      p[0] += v[0] * dt; p[2] += v[2] * dt; p[1] = groundH(p[0], p[2]) + .3; v[1] = 0; }
+      p[0] += v[0] * dt; p[2] += v[2] * dt; p[1] = groundH(p[0], p[2], p[1]) + .3; v[1] = 0; }
     const sp = Math.hypot(v[0], v[2]), mode = air ? 1 : sp > .25 ? 0 : 2; still = mode === 2 ? still + dt : 0;
     const o = n * 3; out.p[o] = p[0]; out.p[o + 1] = p[1]; out.p[o + 2] = p[2]; out.v[o] = v[0]; out.v[o + 1] = v[1]; out.v[o + 2] = v[2]; out.roll[n] = roll; out.F[n] = mode | ((mode === 1 ? pose : lie) << 2);
     if (still > (+S.raceLieTime || 4)) { n++; break; } }
@@ -231,7 +231,7 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' &
 const RAG = { L: [[0, .62, 0], [0, .42, 0], [0, .38, -.17], [0, .38, .17], [0, .1, -.09], [0, .1, .09], [.04, .24, -.25], [.08, .12, -.27], [.04, .24, .25], [.08, .12, .27], [.06, -.04, -.1], [0, -.18, -.11], [.06, -.04, .1], [0, -.18, .11]],
   R: [.2, .06, .06, .06, .07, .07, .045, .05, .045, .05, .05, .06, .05, .06], BLOCK: [0, 1, 2, 3, 4, 5], LIMB: [[2, 6], [6, 7], [3, 8], [8, 9], [4, 10], [10, 11], [5, 12], [12, 13]] };
 function ejRagPath(ev) { const G = EJ.G, dt = 1 / 60, tl = ev.tl, N = 14, MAX = 60 * 14, H = q => hash1(ev.t0 * 3.71 + ev.k * 1.37 + (ev.pas ? 7.7 : 0) + q * 5.19);
-  const v0 = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]], c0 = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl]; c0[1] = groundH(c0[0], c0[2]) + .32;
+  const v0 = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]], c0 = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl]; c0[1] = groundH(c0[0], c0[2], ev.p0[1] + ev.v0[1] * tl + .5 * G * tl * tl) + .32;
   /* a random way up to land in, and a tumble about a random axis, faster the faster he came in */
   const ax = V.norm([H(1) - .5, H(2) - .5, H(3) - .5]), an = (H(4) - .5) * 1.2, qa = [ax[0] * Math.sin(an / 2), ax[1] * Math.sin(an / 2), ax[2] * Math.sin(an / 2), Math.cos(an / 2)];
   const hd = V.norm([v0[0] || .01, 0, v0[2]]), yaw = Math.atan2(-hd[2], hd[0]), qy = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
@@ -248,7 +248,7 @@ function ejRagPath(ev) { const G = EJ.G, dt = 1 / 60, tl = ev.tl, N = 14, MAX = 
     for (let i = 0; i < N; i++) { const o = i * 3, vx = (x[o] - px[o]) * .995, vy = (x[o + 1] - px[o + 1]) * .995, vz = (x[o + 2] - px[o + 2]) * .995; px[o] = x[o]; px[o + 1] = x[o + 1]; px[o + 2] = x[o + 2]; x[o] += vx; x[o + 1] += vy + G * dt * dt; x[o + 2] += vz; }
     for (let it = 0; it < 6; it++) { for (const c of rest) { const a = c[0] * 3, b = c[1] * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
         if (c[3] && d >= c[2] * .55) continue; const k = (c[3] ? (d - c[2] * .55) : (d - c[2])) / d * .5; x[a] += dx * k; x[a + 1] += dy * k; x[a + 2] += dz * k; x[b] -= dx * k; x[b + 1] -= dy * k; x[b + 2] -= dz * k; }
-      for (let i = 0; i < N; i++) { const o = i * 3, g = groundH(x[o], x[o + 2]) + RAG.R[i]; if (x[o + 1] < g) { const vy = (x[o + 1] - px[o + 1]) / dt;
+      for (let i = 0; i < N; i++) { const o = i * 3, g = groundH(x[o], x[o + 2], x[o + 1] + .5) + RAG.R[i]; if (x[o + 1] < g) { const vy = (x[o + 1] - px[o + 1]) / dt;
           if (it === 0 && (i === 0 || i === 4) && vy < -3 && t - lastHit > .35 && t > .2) { lastHit = t; out.imp.push({ t, p: [x[o], g - RAG.R[i], x[o + 2]], vi: -vy, dir: V.norm([x[o] - px[o] || .01, 0, x[o + 2] - px[o + 2]]) }); }
           x[o + 1] = g; px[o + 1] = vy < 0 ? g + vy * dt * .32 : g;   /* stopped by the ground, with a little bounce */ if (it === 0) { const f = +(S.raceRagGrip ?? .05); px[o] += (x[o] - px[o]) * f; px[o + 2] += (x[o + 2] - px[o + 2]) * f; } }   /* drag along the ground, once a step */ } }   /* drag along the ground */
     let cx = 0, cy = 0, cz = 0, sp = 0; for (let i = 0; i < N; i++) { const o = i * 3; cx += x[o]; cy += x[o + 1]; cz += x[o + 2]; sp = Math.max(sp, Math.hypot(x[o] - px[o], x[o + 1] - px[o + 1], x[o + 2] - px[o + 2]) / dt); }
