@@ -15,6 +15,8 @@ function drvTex(gl) { if (DRV.tex) return DRV.tex; if (!DRV.img) { DRV.img = new
 function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.uDrvT ? drvTex(gl) : null; if (!U.uDrvT) return false; if (!t) { gl.uniform4f(U.uDrvT, 0, 0, 0, 0); return false; }
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); const band = Math.floor(face / 35), f34 = DRV_NO34 ? -1 : DRV_34(face);   /* the atlas is in bands of 35 columns; w carries the three-quarter frame, if there is one */
   gl.uniform4f(U.uDrvT, 1, row + band * 21, face % 35, f34 >= 0 ? row * 128 + f34 + 1 : 0); return true; }
+/* a glance at the mirror: his eyes dart up to it for about half a second, every three seconds or so, at uneven times */
+function drvDart(t, k) { const n = Math.floor((t + k * 1.3) / 3), ph = (t + k * 1.3) / 3 - n, at = .15 + .55 * hash1(n * 3.7 + k); return ph >= at && ph < at + .15; }
 /* the three-quarter drawing of a front face, where the owner's sheets have one (-1 where not: then the front one is squeezed) */
 function DRV_34(f) { return f === 0 || f === 70 ? 82 : f >= 7 && f <= 14 ? f + 8 : f >= 38 && f <= 53 ? f + 16 : f >= 71 && f <= 81 ? f + 12 : -1; }
 function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 14], [-11, 14]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
@@ -46,7 +48,7 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
       if (F[j][0] > t - 2.5 && Q.rot(q, [0, 1, 0])[1] < .35) wasOver = true; if (Math.abs(f[o + 13]) > .6) still = false; }
     /* what he looks at: a flying driver within 30 m comes first, else the nearest truck within 12 m; eyes to whichever side it is on
        (frame 8 = his right, 9 = his left; anything behind him = 9, as if checking the mirror) */
-    let look = 0, rammed = false; { const mc = recCar(rec, k, t), me = mc.p, qi = Q.inv(mc.q), side = p => { const l = Q.rot(qi, V.sub(p, me)); return l[0] < -2 ? (Math.abs(l[2]) < 1.2 ? (V.len(l) < 7 && hash1(Math.floor(t / 2) + k * 3.3) < .5 ? 77 : 42) : l[2] > 0 ? 45 : 44) : l[2] > 0 ? 8 : 9; };   /* right on his tail: sometimes a nervous sweat */   /* behind: the mirror, or over that shoulder */
+    let look = 0, rammed = false; { const mc = recCar(rec, k, t), me = mc.p, qi = Q.inv(mc.q), side = p => { const l = Q.rot(qi, V.sub(p, me)); return l[0] < -2 ? (Math.abs(l[2]) < 1.2 ? (V.len(l) < 7 && hash1(Math.floor(t / 2) + k * 3.3) < .5 ? 77 : drvDart(t, k) ? 42 : 0) : l[2] > 0 ? 45 : 44) : l[2] > 0 ? 8 : 9; };   /* right on his tail: sometimes a nervous sweat */   /* behind: the mirror, or over that shoulder */
       var behindHit = false, dazed = false, incoming = false;
       { let kn = 0, tk = 0, big = 0; for (let j = i; j >= 0 && F[j][0] > t - 2.5; j--) { const v = F[j][1 + k * RF + 17]; if (F[j][0] > t - 1.6 && v > kn) { kn = v; tk = F[j][0]; } big = Math.max(big, v); }
         if (kn > 4.5) for (let j = 0; j < rec.n && !rammed; j++) if (j !== k) { const p = recCar(rec, j, t).p; if (V.len(V.sub(p, me)) < 9) { rammed = true; if (Q.rot(qi, V.sub(p, me))[0] < -1 && t - tk < .6) behindHit = true; } }   /* hit from behind: whiplash first */
@@ -70,7 +72,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
   /* in the cab, live: when you look round, so does he (behind you = the mirror: eyes to the right as you see him) */
   if (typeof EJ !== 'undefined' && EJ.cut && EJ.cut.k === k && !REPLAY.on) st = Object.assign({}, st, { face: TIME - EJ.cut.t0 < 1.1 ? 2 : 3 });   /* the reaction shot: a gasp, then a laugh */
   if (k === 0 && S.camMode === 'cab' && !REPLAY.on && rec) { const y = Math.atan2(Math.sin(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)), Math.cos(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)));
-    if (Math.abs(y) > .6 && [0, 4, 7, 8, 9, 14, 42, 44, 45].includes(st.face || 0)) { st = Object.assign({}, st, { face: Math.abs(y) > 2.6 ? 42 : Math.abs(y) > 1.7 ? (y > 0 ? 44 : 45) : y > 0 ? 9 : 8 }); } }   /* behind you: the mirror; back over a shoulder: that shoulder */
+    if (Math.abs(y) > .6 && [0, 4, 7, 8, 9, 14, 42, 44, 45].includes(st.face || 0)) { st = Object.assign({}, st, { face: Math.abs(y) > 2.6 ? (drvDart(TIME, 0) ? 42 : st.face) : Math.abs(y) > 1.7 ? (y > 0 ? 44 : 45) : y > 0 ? 9 : 8 }); } }   /* behind you: the mirror; back over a shoulder: that shoulder */
   if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }
   const skin = k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1), seats = [[-.12, 1.43, -.36, 0]]; if (skin === 18) seats.push([-.12, 1.43, .36, 1]);
   rtPaint(gl, U, null, k === 0, k - 1);
