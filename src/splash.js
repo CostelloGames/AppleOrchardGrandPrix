@@ -91,9 +91,9 @@ function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length 
    big V, both sides, plus a churned wave of ripples */
 function splashBlast(B, k) { if (!splashOn()) return; const v = B.v, a = Math.hypot(v[0], v[2]); if (a < 1) return; const d = [v[0] / a, 0, v[2] / a], sd = [-d[2], 0, d[0]], gy = groundH(B.x[0], B.x[2]), sz = splS('splashSize', 1), sp = splS('splashSpeed', 1);
   const f = (3 + a * .7) * sp * sz * k, h = (4.5 + a * .5) * sp * sz * Math.sqrt(k), nose = [B.x[0] + d[0] * 1.4, gy + .03, B.x[2] + d[2] * 1.4], r = () => (Math.random() - .5) * 1.5;
-  for (const s of [-1, 1]) { const tip = [B.x[0] + sd[0] * s * 1.6 - d[0] * .6, gy + .03, B.x[2] + sd[2] * s * 1.6 - d[2] * .6];
+  for (let L = 0; L < 1 + Math.floor(k * 1.5); L++) for (const s of [-1, 1]) { const vr = .6 + Math.random() * .8, tip = [B.x[0] + sd[0] * s * (1.2 + Math.random()) - d[0] * (.2 + Math.random()), gy + .03, B.x[2] + sd[2] * s * (1.2 + Math.random()) - d[2] * (.2 + Math.random())];
     /* each arm of the V: its foot from the nose back to the side, thrown forward and out */
-    splashCurtain(nose, tip, [d[0] * f + sd[0] * s * f * .25 + r(), h * (.9 + Math.random() * .3), d[2] * f + sd[2] * s * f * .25 + r()], [d[0] * f * .5 + sd[0] * s * f * .7 + r(), h * (.7 + Math.random() * .3), d[2] * f * .5 + sd[2] * s * f * .7 + r()], v.map(x => x * .4), (.8 + Math.random() * .4) * splS('splashLife', 1)); }
+    splashCurtain(nose, tip, [d[0] * f * vr + sd[0] * s * f * .25 * vr + r(), h * vr * (.9 + Math.random() * .3), d[2] * f * vr + sd[2] * s * f * .25 * vr + r()], [d[0] * f * .5 * vr + sd[0] * s * f * .7 * vr + r(), h * vr * (.7 + Math.random() * .3), d[2] * f * .5 * vr + sd[2] * s * f * .7 * vr + r()], v.map(x => x * .4), (.8 + Math.random() * .4) * splS('splashLife', 1)); }
   /* and a heave of water straight up from under the truck */
   const lft = [B.x[0] + sd[0] * 1.2, gy + .03, B.x[2] + sd[2] * 1.2], rgt = [B.x[0] - sd[0] * 1.2, gy + .03, B.x[2] - sd[2] * 1.2];
   splashCurtain(lft, rgt, [d[0] * f * .4 + sd[0] * 2 + r(), h * 1.3, d[2] * f * .4 + sd[2] * 2 + r()], [d[0] * f * .4 - sd[0] * 2 + r(), h * 1.3, d[2] * f * .4 - sd[2] * 2 + r()], v.map(x => x * .4), (.9 + Math.random() * .3) * splS('splashLife', 1));
