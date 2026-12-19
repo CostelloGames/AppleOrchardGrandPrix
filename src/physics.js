@@ -163,7 +163,7 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     B.imp(V.mul(up, F * dt), hub);
     /* the tyre: forward and sideways grip, sharing one friction circle */
     w.gt = groundType(cp[0], cp[2], cp[1] + .05);
-    let mu = 1.05 * (T.gripMul || 1) * (typeof RALLY !== 'undefined' && RALLY.course && RALLY.course.grip || 1) * (S.raceTrackGrip ?? 1) * sv(w.front ? 'gripF' : 'gripR') * GRIP[w.gt] * (w.gt === 2 || w.gt === 3 ? sv('mudGrip') : 1) * (S.snow ? .55 : 1) * (1 - .15 * (sv('wet') - 1) * .5);
+    let mu = 1.05 * (T.gripMul || 1) * sv(w.front ? 'gripF' : 'gripR') * GRIP[w.gt] * (w.gt === 2 || w.gt === 3 ? sv('mudGrip') : 1) * (S.snow ? .55 : 1) * (1 - .15 * (sv('wet') - 1) * .5);
     const st = w.front ? T.steer * (1 + w.side * T.steer * .12) : 0; w.steer = st;
     let fw = V.add(V.mul(fwd, Math.cos(st)), V.mul(right, Math.sin(st))); fw = V.norm(V.sub(fw, V.mul(n, V.dot(fw, n)))); const sd = V.cross(n, fw).map(v => -v);
     const vc = B.velAt(cp), vx = V.dot(vc, fw), vy = V.dot(vc, sd);

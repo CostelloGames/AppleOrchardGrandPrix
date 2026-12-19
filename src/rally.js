@@ -9,14 +9,14 @@ const COURSES = [
   { id: 'ridge', name: 'Ridge sprint', bridge: false, jumpsN: 0, mudS: [], start: { at: [-88, 366] }, build: () => rallyPathRidge(), smooth: 22, dips: [{ at: [-90, 185], h: 2.6, len: 70 }] },
   { id: 'speedway', name: 'Speedway', bridge: false, jumpsN: 0, mudS: [], start: { at: [-306, -134] }, build: () => rallyPathSpeedway(), smooth: 48, flat: true, pad: 60 },
   /* the big oval: long, smooth and wide for drifting side by side, banked a little in the turns, grandstands all round the outside */
-  { id: 'oval', name: 'Big oval', bridge: false, jumpsN: 0, mudS: [], grip: 1.3, hw: 9, start: { at: [225, -325] }, build: () => rallyPathOval(), smooth: 48, flat: true, pad: 60, bank: .35, stands: true },
+  { id: 'oval', name: 'Big oval', bridge: false, jumpsN: 0, mudS: [], hw: 9, start: { at: [225, -325] }, build: () => rallyPathOval(), smooth: 48, flat: true, pad: 60, bank: .35, stands: true },
   /* Whoopsie Daisy: a motocross track for trucks. Three doubles on the first straight, a hard stop into a tight bermed hairpin, a row of whoops,
      walls to ride of every size, and a big jump just before the finish line. Wide enough to go side by side. */
-  { id: 'whoops', name: 'Whoopsie Daisy', bridge: false, jumpsN: 0, mudS: [], grip: 1.3, hw: 8, start: { at: [175, 270] }, build: () => rallyPathCP(WHOOPS_CP, 4), smooth: 10, flat: true, pad: 50, bank: .6,
+  { id: 'whoops', name: 'Whoopsie Daisy', bridge: false, jumpsN: 0, mudS: [], hw: 8, start: { at: [175, 270] }, build: () => rallyPathCP(WHOOPS_CP, 4), smooth: 10, flat: true, pad: 50, bank: .6,
     feats: [{ at: [215, 270], type: 'double' }, { at: [255, 270], type: 'double' }, { at: [295, 270], type: 'double' }, { at: [105, 175], type: 'big' }] } ];
 /* Big Air: a long, very wide, smooth oval along the south edge. Monster gap jumps right across the road that everyone has to clear (a kicker,
    a deep pit, a long landing: clear it or drop in), and smaller jumps on just one lane that you can hit or drive round. 28 m wide, so five can go side by side. */
-COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: [], grip: 1.3, hw: 14, start: { at: [-10, -400] }, build: () => rallyPathRect(-40, 400, -400, -160, 45), smooth: 48, flat: true, pad: 50, bank: .22,
+COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: [], hw: 14, start: { at: [-10, -400] }, build: () => rallyPathRect(-40, 400, -400, -160, 45), smooth: 48, flat: true, pad: 50, bank: .22,
   /* a gigantic loop right round the Big oval: four long straights, 28 m wide, with the oval and its grandstands in the middle (you see the others flying on the far side).
      Monster gaps right across the road (clear them or drop into the pit), tabletops you can land on, and lane jumps on one side you can take or drive round. */
   gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, bowl: true }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, bowl: true },
@@ -120,7 +120,7 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
   for (const F of C.feats || []) { let bi = 0, bd = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - F.at[0], p.z - F.at[1]); if (d < bd) { bd = d; bi = i; } }); const s0 = path[bi].s;
     const shape = u => { if (F.type === 'whoops') { const n = F.n || 8; return u >= 0 && u < n * 6 ? .75 * .5 * (1 - Math.cos(u / 6 * Math.PI * 2)) : 0; }
       const big = F.type === 'big', H = big ? 3.4 : 1.7, up = big ? 18 : 10, gap = big ? 16 : 9, dn = big ? 24 : 13;
-      if (u >= 0 && u < up) return H * Math.pow(u / up, 1.4); if (u >= up && u < up + gap) return -.2; if (u >= up + gap && u < up + gap + dn) return H * (1 - (u - up - gap) / dn); return 0; };
+      if (u >= 0 && u < up) return H * Math.pow(u / up, 1.4); if (u >= up && u < up + gap) return H * (1 - .65 * .5 * (1 - Math.cos((u - up) / gap * Math.PI * 2)));   /* the gap is a gentle bowl, not a hole: come up short and you drive out the far side */ if (u >= up + gap && u < up + gap + dn) return H * (1 - (u - up - gap) / dn); return 0; };
     for (const p of path) { let u = p.s - s0; if (u < -RALLY.L / 2) u += RALLY.L; if (u > RALLY.L / 2) u -= RALLY.L; const h = shape(u); if (h) { p.y += h; p.jump = true; } } }
   /* banks: the outside of each corner rises into a wall to ride, taller the tighter the corner (smoothed along the road) */
   for (const F of C.gaps || []) { let bi = 0, bd = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - F.at[0], p.z - F.at[1]); if (d < bd) { bd = d; bi = i; } }); F.s0 = path[bi].s;
