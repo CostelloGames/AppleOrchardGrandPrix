@@ -325,7 +325,10 @@ function quipShow() { let el = document.getElementById('quip'); if (!el) { el = 
    The same driver for the whole shot. Switch: Settings > Graphics > Reaction shot. ---- */
 function ejCutStart(p) { if (S.raceCutaway === false || typeof AIS === 'undefined' || !AIS.length) return; let best = -1, bd = 1e9;
   AIS.forEach((A, i) => { if (!A.body || A.ejected) return; const d = V.len(V.sub(A.body.x, p)) + (A.body.ghostT > 0 ? 500 : 0); if (d < bd) { bd = d; best = i; } });   /* prefer one that has not just been put back on the road */ if (best < 0) return;
-  EJ.cut = { k: best + 1, t0: TIME, until: TIME + 2.4 }; if (AIS[best].body) AIS[best].body.ghostT = 0; }   /* never see-through on camera */
+  EJ.cut = { k: best + 1, t0: TIME, until: TIME + +(S.raceCutTime ?? 2.4) }; if (AIS[best].body) AIS[best].body.ghostT = 0; }   /* never see-through on camera */
 function ejCutCam() { const C = EJ.cut; if (!C || REPLAY.on) return false; if (TIME > C.until) { EJ.cut = null; return false; } const A = AIS[C.k - 1]; if (!A || !A.body) { EJ.cut = null; return false; }
-  const B = A.body, lag = PHYS.aiLag || 0, W = lp => V.add(B.toW(V.sub(lp, B.com)), V.mul(B.v, lag)), up = B.dirW([0, 1, 0]);   /* fixed to the truck as it is DRAWN (AI trucks are drawn a touch ahead of their physics on the lighter AI physics), so no jitter and never inside the bonnet */ CAM.pos = W([2.7, 2.15, -.3]); CAM.at = W([-.12, 1.7, -.36]); CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
+  const B = A.body, lag = PHYS.aiLag || 0, W = lp => V.add(B.toW(V.sub(lp, B.com)), V.mul(B.v, lag)), up = B.dirW([0, 1, 0]);   /* fixed to the truck as it is DRAWN (AI trucks are drawn a touch ahead of their physics on the lighter AI physics), so no jitter and never inside the bonnet */ const tp = W([1.2 + +(S.raceCutDist ?? 1.5), 1.75 + +(S.raceCutHeight ?? .4), -.3]), ta = W([-.12, 1.7, -.36]), k = clamp(+(S.raceCutSmooth ?? .5), 0, .95);
+  /* steadied: the camera eases after its spot on the bonnet instead of being bolted to it (the "steadiness" slider) */
+  if (!C.p || TIME - C.t0 < .05) { C.p = tp; C.a = ta; } else { C.p = V.add(V.mul(C.p, k), V.mul(tp, 1 - k)); C.a = V.add(V.mul(C.a, k), V.mul(ta, 1 - k)); }
+  CAM.pos = C.p; CAM.at = C.a; CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
 { const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejCutCam(); } catch (e) { EJ.cut = null; } }; }

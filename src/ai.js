@@ -17,7 +17,8 @@ function makeAI(x, z, yaw, k, yHint) { const B = new Body(TRUCK_BASE.mass * sv('
 function aiTune(A) { A.gripMul = A.powerMul = A.topMul = 1; }
 function aiClear() { AIS.length = 0; }
 /* put it back on the course where it got to (after a roll or getting lost) */
-function aiReset(A) { const P = RALLY.path, d = rallyDir(), p = P[A.idx], t = [p.t[0] * d, p.t[1] * d], keep = { idx: A.idx, prog: A.prog, lap: A.lap, time: A.time, launched: true, n: A.n, col: A.col, name: A.name, jitter: A.jitter, liv: A.liv, lk: A.lk, bestLap: A.bestLap, lapStart: A.lapStart, done: A.done };
+function aiClearIdx(i, me) { const P = RALLY.path, M = P.length, d = rallyDir(); for (let n = 0; n < 12; n++) { const j = ((i - n * 4 * d) % M + M) % M, q = P[j]; if (![TRUCK, ...AIS].some(T => T !== me && T.body && Math.hypot(T.body.x[0] - q.x, T.body.x[2] - q.z) < 9)) return j; } return i; }   /* a spot on the road with nobody on it */
+function aiReset(A) { const P = RALLY.path, d = rallyDir(), p = P[aiClearIdx(A.idx, A)], t = [p.t[0] * d, p.t[1] * d], keep = { idx: A.idx, prog: A.prog, lap: A.lap, time: A.time, launched: true, n: A.n, col: A.col, name: A.name, jitter: A.jitter, liv: A.liv, lk: A.lk, bestLap: A.bestLap, lapStart: A.lapStart, done: A.done };
   const B = makeAI(p.x + p.n[0] * 1.5, p.z + p.n[1] * 1.5, Math.atan2(-t[1], t[0]), A.n, p.y); Object.assign(A, B, keep); A.body.ghostT = 3; }
 
 /* the racing line: an elastic band pulled tight inside the road (uses the width to straighten the corners), then a speed for every

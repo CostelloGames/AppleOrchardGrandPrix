@@ -349,7 +349,7 @@ function rallyStartButton(R) { let b = document.getElementById('rallystart');
 /* in a race, the reset button puts you back on the middle of the road where your progress stands (never further on), facing the right way,
    and for three seconds you're a see-through ghost the others pass through */
 function rallyResetTruck() { const R = RALLY.race; if (!R || R.st !== 'run' || R.spectate || !RALLY.path || DRIVE.plane || DRIVE.hoe) return false;
-  const P = RALLY.path, p = P[R.idx], d = rallyDir(), t = [p.t[0] * d, p.t[1] * d]; placeTruck(p.x, p.z, Math.atan2(-t[1], t[0]));
+  const P = RALLY.path, p = P[typeof aiClearIdx === 'function' ? aiClearIdx(R.idx, TRUCK) : R.idx], d = rallyDir(), t = [p.t[0] * d, p.t[1] * d]; placeTruck(p.x, p.z, Math.atan2(-t[1], t[0]));
   if (p.y !== undefined) { const B = TRUCK.body; B.x[1] += groundH(p.x, p.z, p.y + 1) - groundH(p.x, p.z); }
   TRUCK.body.ghostT = 3; R.off = false; R.wrongT = 0; say('Back on the road', 1.2); return true; }
 
