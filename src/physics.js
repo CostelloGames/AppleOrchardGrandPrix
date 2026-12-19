@@ -199,7 +199,7 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
   const loaded = T.wheels.filter(w => w.contact && w.load > 500).length, hsp = Math.hypot(B.v[0], B.v[2]);
   if ((S.raceUnstick ?? true) && !T.park && T.throttle > .3 && up[1] > .6 && hsp < 1.2 && loaded < 3) T.stuckT = (T.stuckT || 0) + dt; else T.stuckT = 0;
   /* water drags at the tyres (slider), and a truck rolling over into a puddle is caught: a blast of water and it stops */
-  { let wetN = 0; for (const w of T.wheels) if (w.contact && (w.gt === 3 || (w.gt === 2 && typeof splashMudWet === 'function' && splashMudWet()))) wetN++; const dr = (S.raceWaterDrag ?? .5) * .08 * wetN; if (dr > 0) { const k = Math.max(0, 1 - dr * dt); B.v[0] *= k; B.v[2] *= k; }
+  { let wetN = 0; for (const w of T.wheels) if (w.contact && w.gt === 3) wetN++;   /* only real puddles drag: mud painted as water on the beach looks splashes but doesn't slow you */ const dr = (S.raceWaterDrag ?? .5) * .08 * wetN; if (dr > 0) { const k = Math.max(0, 1 - dr * dt); B.v[0] *= k; B.v[2] *= k; }
     /* in the water anywhere under the body (its middle or any corner), low, tipped well over and still moving */
     const wetAt = (x, z) => { const g = groundType(x, z); return g === 3 || (g === 2 && typeof splashMudWet === 'function' && splashMudWet()) || (typeof SCEN !== 'undefined' && SCEN.wat && groundH(x, z) < SCEN.wat[0]); };
     const inW = [[0, 0], [1.6, .9], [1.6, -.9], [-1.6, .9], [-1.6, -.9]].some(([a, b]) => wetAt(B.x[0] + fwd[0] * a + right[0] * b, B.x[2] + fwd[2] * a + right[2] * b));
