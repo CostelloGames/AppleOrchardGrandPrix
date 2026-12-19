@@ -300,3 +300,9 @@ function ejHits() { if (REPLAY.on || !ejOn()) return; const cars = [TRUCK, ...AI
       EJ.live.push(nev); if (EJ.cur === ev) EJ.cur = nev; try { if (typeof voxOof === 'function') voxOof(a.p, 14, !!ev.pas); auNoiseHit(140, 1, .5, .5 * sv('vol'), 'lowpass'); } catch (e) { }
       if (typeof splat === 'function') splat(a.p, B.v, 30, true); break; } } }
 { const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejHits(); } catch (e) { console.warn('eject hits', e); } }; }
+
+/* ---- nobody at the wheel: while a driver is out of his truck it does not drive (no throttle, no steering, brakes on) ---- */
+{ const o = controls; controls = function (dt) { o(dt); if (typeof REPLAY !== 'undefined' && REPLAY.on) return; if (ejOn() && ejLive(0)) { TRUCK.throttle = 0; TRUCK.brake = .6; TRUCK.steerIn = 0; } }; }
+{ const o = aiDrive; aiDrive = function (dt, A) { o(dt, A); if (A && A.ejected) { A.throttle = 0; A.brake = .6; A.steerIn = 0; } }; }
+/* ---- "Right the truck" (the PlayStation centre button / touchpad by default) while you are thrown out: straight back into the race ---- */
+{ const o = resetTruck; resetTruck = function () { if (EJ.cur && ejLive(0) && !(typeof REPLAY !== 'undefined' && REPLAY.on) && !EJ.inReset) { ejSkip(); EJ.inReset = true; try { EJ.live = EJ.live.filter(ev => { if (ev === EJ.cur || (ev.k === 0 && !ev.pas)) return false; return true; }); EJ.cur = null; EJ.coolK.set(0, TIME + 2.5); EJ.rs.delete(0); return o.apply(this, arguments); } finally { EJ.inReset = false; } } return o.apply(this, arguments); }; }
