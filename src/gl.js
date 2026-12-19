@@ -395,7 +395,10 @@ const OBJ_FS = `
     /* Deluxe, seen from the front, at the wheel: his drawing without its own wheel, a touch further back in the seat, bouncing on his springs;
        the wheel in front of him stays put with the truck and turns with the steering, his hands on it and his arms reaching from his shoulders */
     if (uDrvT.x > .5 && sec <= 1 && uDrvT.w < .5 && !pas) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec2 pb = vec2(pd.x / .9, (pd.y - 7.) / .9 + 7.); vec4 dl = drvDeluxe(pb, sec == 1 ? .86 : 1.); if ((pb.y * .04 + .07) / .009 < 15.) dl.a = 0.;
-      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); float a = st * 1.4, fx = uDrvE.w, fz = clamp(abs(uDrvG.w), .18, 1.);
+      vec4 r = dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.);
+      /* a plain body in his shirt colour from under the drawing straight down behind the dashboard, so he is not a floating head when he bounces */
+      if (r.a < .5 && abs(pb.x) < 5.2 - max(0., pb.y - 1.2) * .6 && pb.y < 2.2 && pb.y > -13.) r = vec4(uDrvE.rgb * (.82 + .06 * step(abs(pb.x), 1.)), 1.);
+      float a = st * 1.4, fx = uDrvE.w, fz = clamp(abs(uDrvG.w), .18, 1.);
       /* the wheel where it really is: out in front of him toward the windscreen (fx = how far the truck's forward points across the picture),
          and seen at the angle you are looking from (fz: face-on from straight ahead, narrow from the side); tilted back toward him, so a little flattened */
       float fw = uDrvF.w; bool wflat = mod(fw, 2.) > .5, noR = mod(floor(fw / 2.), 2.) > .5, noL = floor(fw / 4.) > .5;   /* the face drawing uses his right hand / left hand: leave that one off the wheel */

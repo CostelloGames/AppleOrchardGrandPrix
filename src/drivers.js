@@ -19,7 +19,7 @@ function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.
 function drvDart(t, k) { const n = Math.floor((t + k * 1.3) / 3), ph = (t + k * 1.3) / 3 - n, at = .15 + .55 * hash1(n * 3.7 + k); return ph >= at && ph < at + .15; }
 /* the three-quarter drawing of a front face, where the owner's sheets have one (-1 where not: then the front one is squeezed) */
 function DRV_34(f) { return f === 0 || f === 70 ? 82 : f >= 7 && f <= 14 ? f + 8 : f >= 38 && f <= 53 ? f + 16 : f >= 71 && f <= 81 ? f + 12 : -1; }
-function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 14], [-11, 14]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
+function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -14], [11, -14], [11, 14], [-11, 14]]   /* tall enough for the plain body below the drawing */.map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
 /* velocity and rotation only, for the springs: no wheel objects made */
 function recVQ(rec, k, t) { const r = recAt(rec, t); if (!r) return null; const [i, j, u] = r, A = rec.frames[i], B = rec.frames[j], o = 1 + k * RF;
   return { v: [A[o + 7] + (B[o + 7] - A[o + 7]) * u, A[o + 8] + (B[o + 8] - A[o + 8]) * u, A[o + 9] + (B[o + 9] - A[o + 9]) * u], q: nlerpQ([A[o + 3], A[o + 4], A[o + 5], A[o + 6]], [B[o + 3], B[o + 4], B[o + 5], B[o + 6]], u) }; }
