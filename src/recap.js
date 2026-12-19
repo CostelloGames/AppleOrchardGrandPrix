@@ -87,6 +87,11 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
     if (mounted(pk)) { const tc = trackNear(pos(L, c.t)); if (tc) opts.push(tc.id); const h = heads.find(x => onRun(x, c.t)); if (h) opts.push(h.id); opts.push(cams[L].heli.id); }
     else { for (let k = 0; k < N; k++) { const w = nearestTo(k, c.t, 15); if (w >= 0) opts.push(cams[k].cab.id); } opts.push(cams[L].side.id, cams[L].hood.id, cams[L].wheel.id, cams[L].rear.id); }
     const pick = opts.find(id => kind(id) !== pk && !recent.includes(id)); if (pick) c.cam = pick; }
+  /* test switch: long-distance cameras only. Each shot keeps its moment but is seen from far off: the head-on camera if the truck is on its
+     straight, else the nearest trackside long lens, else the helicopter */
+  if (S.raceRecapLong) for (const c of out) { const cam = STUDIO.cams.find(x => x.id === c.cam); if (!cam || cam.group === 'trackside' || cam.group === 'headon' || cam.track && cam.track.mode === 'car' && cam.lens.fov < 20) continue;
+    const k = cam.car >= 0 ? cam.car : leader(c.t), p = pos(k, c.t), h = heads.find(x => { const A = RALLY.path[x.span[0]], B = RALLY.path[x.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2; return u > -.15 && u < .9; });
+    const tc = trackNear(p); c.cam = h ? h.id : tc && V.len(V.sub(tc.pos, p)) < 150 ? tc.id : cams[k].heli.id; }
   /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
      (worked out in real time, so the slow-motion stretches are allowed for) */
   const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;
