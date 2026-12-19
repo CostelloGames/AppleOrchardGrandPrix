@@ -3,6 +3,8 @@
    mid-air: "OH MY GOD!". The bubble hangs over the driver's head and follows him for a moment, then fades. Worked out from the race
    recording, so the replay shows the same bubbles at the same moments. Switch: Settings > Graphics > Speech bubbles. */
 const BUB = { list: [], el: null, seen: new Set(), cool: new Map() };
+/* the owner switched these off for now: turn them off once for everyone who had them on */
+if (!store.get('bubblesOffV1', false)) { store.set('bubblesOffV1', true); try { setS('raceBubbles', false); } catch (e) { S.raceBubbles = false; } }
 const BUB_RAM = ['HEY! WATCH IT!', 'YOU @#$%&!', 'LEARN TO DRIVE, @#$%!', 'WHAT THE #@$%?!', 'MY PAINT!!', 'OH, COME ON!', '@#$%&!!!', 'HEY, YOU @#$%!', 'SERIOUSLY?!'];
 const BUB_WAKE = ['OH MY GOD!', 'OH MY GOD OH MY GOD!', 'OH MY GOD!!', 'WHERE AM I?!', 'NOOOOO!'];
 function bubSay(key, at, text, dur) { if (BUB.seen.has(key)) return; BUB.seen.add(key); if (BUB.seen.size > 500) BUB.seen.clear(); BUB.list.push({ at, text, t: 0, dur: dur || 1.8, el: null }); }

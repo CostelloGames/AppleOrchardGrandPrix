@@ -68,6 +68,7 @@ let DRV_NOPAS = false, DRV_NO34 = false;   /* DRV_NO34: in your own cab, the fac
 function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
   const [rec, t] = drvSource(); let st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
   /* in the cab, live: when you look round, so does he (behind you = the mirror: eyes to the right as you see him) */
+  if (typeof EJ !== 'undefined' && EJ.cut && EJ.cut.k === k && !REPLAY.on) st = Object.assign({}, st, { face: TIME - EJ.cut.t0 < 1.1 ? 2 : 3 });   /* the reaction shot: a gasp, then a laugh */
   if (k === 0 && S.camMode === 'cab' && !REPLAY.on && rec) { const y = Math.atan2(Math.sin(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)), Math.cos(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)));
     if (Math.abs(y) > .6 && [0, 4, 7, 8, 9, 14, 42, 44, 45].includes(st.face || 0)) { st = Object.assign({}, st, { face: Math.abs(y) > 2.6 ? 42 : Math.abs(y) > 1.7 ? (y > 0 ? 44 : 45) : y > 0 ? 9 : 8 }); } }   /* behind you: the mirror; back over a shoulder: that shoulder */
   if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }
@@ -78,7 +79,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
     const Rw = Q.rot(q, Rl), Uw = Q.rot(q, [0, 1, 0]), Nw = Q.rot(q, n), s = .04, M = [Rw[0] * s, Rw[1] * s, Rw[2] * s, 0, Uw[0] * s, Uw[1] * s, Uw[2] * s, 0, Nw[0], Nw[1], Nw[2], 0, pw[0], pw[1], pw[2], 1];
     const bx = st.b[0] * Rl[0] + st.b[2] * Rl[2], hx = st.h[0] * Rl[0] + st.h[2] * Rl[2], side = sec === 2 ? (cl[2] < 0 ? 1 : -1) : Math.sign(Rl[0]) || 1;
     gl.uniform4f(U.uDrvA, sec, Math.sign(Rl[0]) || 1, side, pas); gl.uniform4f(U.uDrvB, pas ? 0 : st.steer, clamp(bx, -2.6, 2.6), clamp(st.b[1], -1.6, 1.6), clamp(hx, -2, 2));
-    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); draw(drvMesh(), U, M); }
+    gl.uniform4f(U.uDrvC, clamp(st.h[1], -1.4, 1.4), pas ? (st.ex === 1 ? 1 : 0) : st.ex, st.blink, sec <= 1 ? st.glance : 0); drvDeluxeSet(gl, U, pas ? 20 : clamp(skin, 0, 19), st.face || 0); if (typeof ejBodyCols === 'function') ejBodyCols(gl, U, pas ? 20 : clamp(skin, 0, 19), false); draw(drvMesh(), U, M); }
   if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0);
   lkPaintOff(gl, U); }
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }

@@ -6,7 +6,8 @@
 const EJ = { cur: null, cool: 0, G: -8.5 };
 function ejOn() { return S.raceEject !== false && RACE.newTruck; }
 /* where an ejected driver is at `now` (same clock as ev.t0): his hips, his heading, and whether he is flying, landed or done */
-function ejAt(ev, now) { const r = ejAt0(ev, now); if (r && ev.end !== undefined && r.dt > ev.end) r.st = 'done'; if (r && ev.dead && r.st === 'fly') r.dead = true; return r; }
+function ejQuick() { return S.raceLandBack !== false; }   /* "After landing: straight back in the truck" (the owner's choice) or lie there as a ragdoll */
+function ejAt(ev, now) { const r = ejAt0(ev, now); if (r && ejQuick() && r.st !== 'fly') { if (r.rag) { r.fi = 0; const P = r.rag; r.p = [P.p[0], P.p[1], P.p[2]]; r.v = [0, 0, 0]; } if (r.dt > ev.tl + .45) r.st = 'done'; }   /* lands, stops dead, gone */ if (r && ev.end !== undefined && r.dt > ev.end) r.st = 'done'; if (r && ev.dead && r.st === 'fly') r.dead = true; return r; }
 function ejAt0(ev, now) { const dt = now - ev.t0; if (dt < 0) return null;
   if (ev.tl === undefined) { let t = 0; for (; t < 6; t += 1 / 120) { const y = ev.p0[1] + ev.v0[1] * t + .5 * EJ.G * t * t, x = ev.p0[0] + ev.v0[0] * t, z = ev.p0[2] + ev.v0[2] * t; if (t > .25 && y < groundH(x, z) + .3) break; } ev.tl = t; }
   const ft = Math.min(dt, ev.tl), p = [ev.p0[0] + ev.v0[0] * ft, ev.p0[1] + ev.v0[1] * ft + .5 * EJ.G * ft * ft, ev.p0[2] + ev.v0[2] * ft], v = [ev.v0[0], ev.v0[1] + EJ.G * ft, ev.v0[2]];
@@ -71,7 +72,9 @@ function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n+
   SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
 /* one hit on the ground: a pop of dust the size of the hit; on Blood, little drops of blood as well, only from a hard hit, more the harder it was */
 function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { } if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
-  const n = Math.round(clamp(8 + m.vi * 4.5, 8, 70)); for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], big ? 4.2 : 1.8, big ? 6 : 2.6, big ? 1.1 : .7, big ? .55 : .3);
+  const giant = ejQuick() && m.t === 0, n = giant ? 110 : Math.round(clamp(8 + m.vi * 4.5, 8, 70));   /* the quick landing: one giant poof */
+  for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], giant ? 6.5 : big ? 4.2 : 1.8, giant ? 7.5 : big ? 6 : 2.6, giant ? 1.5 : big ? 1.1 : .7, giant ? .8 : big ? .55 : .3);
+  if (giant && !REPLAY.on && ev.k === 0 && !ev.pas) { if (typeof quipShow === 'function') quipShow(); ejCutStart(m.p); }
   const sev = ejSev(m.vi); if ((S.raceSplat || 'Dirt') === 'Blood' && sev > 0) { const nb = Math.round(25 + sev * 140); for (let k = 0; k < nb; k++) puff([p[0], p[1] + .1, p[2]], v, BLOOD[k % 3], 2 + sev * 4, 3 + sev * 4, .8, .05); }
   if (!REPLAY.on) EJ.marks.push({ rid: REC.cur && REC.cur.id, p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? sev : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); if (EJ.marks.length > 80) EJ.marks.shift(); }
 EJ.marks = [];
@@ -168,9 +171,9 @@ function ejFaints(ev) { if (ev._fs) return ev._fs; const L = [], H = q => hash1(
   for (let n = 0; n < 4; n++) { const len = .45 + .4 * H(2 + n), e = t + len; if (e > ev.tl - .35) break; L.push([t, e]); t = e + .6 + .5 * H(10 + n); } return ev._fs = L; }
 /* he starts near upright and turns slowly in front of the camera: each flight its own start tilt, speed and direction (worked out from the
    event, so the replay matches); on landing he rights himself */
-function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev.pas ? 5.3 : 0)), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9 + (ev.pas ? 2.9 : 0)), a0 = (h1 - .5) * 1.1, w = (h2 < .5 ? -1 : 1) * (.9 + 1.4 * Math.abs(h2 - .5) * 2);
+function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev.pas ? 5.3 : 0)), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9 + (ev.pas ? 2.9 : 0)), a0 = (h1 - .5) * 1.1, w = -(.9 + 1.4 * Math.abs(h2 - .5) * 2);   /* always counterclockwise */
   /* the whip: he leaves spinning as hard as the truck was tumbling (clockwise), and the spin dies away quickly to the slow turn */
-  const W0 = clamp(ev.ws ?? 10, 6, 16), tau = .35, whip = t => W0 * tau * (1 - Math.exp(-t / tau));
+  const W0 = clamp((ev.ws ?? 10) * +(S.raceEjectSpin ?? 1.6), 4, 40), tau = .45,   /* the slider scales it */ whip = t => -W0 * tau * (1 - Math.exp(-t / tau));   /* counterclockwise on screen */
   if (a.st === 'fly') return a0 + w * a.dt + whip(a.dt); const at = a0 + w * ev.tl + whip(ev.tl), lt = a.dt - ev.tl, s = w < 0 ? -1 : 1, roll = at + s * 7 * .55 * (1 - Math.exp(-lt / .55));
   const lie = Math.round((at + s * 7 * .55 - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; return roll + (lie - roll) * smooth(clamp((lt - 1) / .6, 0, 1)); }
 /* on the ground, with the Deluxe art: the owner's whole-body sprites. While he is still sliding he goes through the 8-frame roll (one frame per
@@ -306,3 +309,23 @@ function ejHits() { if (REPLAY.on || !ejOn()) return; const cars = [TRUCK, ...AI
 { const o = aiDrive; aiDrive = function (dt, A) { o(dt, A); if (A && A.ejected) { A.throttle = 0; A.brake = .6; A.steerIn = 0; } }; }
 /* ---- "Right the truck" (the PlayStation centre button / touchpad by default) while you are thrown out: straight back into the race ---- */
 { const o = resetTruck; resetTruck = function () { if (EJ.cur && ejLive(0) && !(typeof REPLAY !== 'undefined' && REPLAY.on) && !EJ.inReset) { ejSkip(); EJ.inReset = true; try { EJ.live = EJ.live.filter(ev => { if (ev === EJ.cur || (ev.k === 0 && !ev.pas)) return false; return true; }); EJ.cur = null; EJ.coolK.set(0, TIME + 2.5); EJ.rs.delete(0); return o.apply(this, arguments); } finally { EJ.inReset = false; } } return o.apply(this, arguments); }; }
+
+/* ---- the cutaway: the moment you hit the ground you are back in your truck, with a line on screen ---- */
+const QUIPS = ['JESUS, SLOW DOWN.', 'THE BRAKE IS THE ONE NEXT TO THE GAS.', 'SEATBELTS: STILL OPTIONAL.', 'YOUR INSURANCE HAS BEEN NOTIFIED.', "THAT'S ONE WAY TO LEAVE A TRUCK.",
+  'GRAVITY 1, YOU 0.', 'TRY KEEPING THE SHINY SIDE UP.', "WALKING WOULD'VE BEEN FASTER.", 'YOUR MOTHER WOULD BE SO PROUD.', 'NICE LANDING. NOT.', 'FLIGHT CANCELLED.', 'THE ROAD IS DOWN THERE, CHAMP.',
+  'WHEELS GO ON THE BOTTOM.', 'TEN OUT OF TEN. FOR STYLE.', 'HAVE YOU TRIED NOT DOING THAT?'];
+function quipShow() { let el = document.getElementById('quip'); if (!el) { el = document.createElement('div'); el.id = 'quip';
+    el.style.cssText = 'position:fixed;left:50%;top:76%;transform:translate(-50%,-50%) scale(.6);z-index:40;pointer-events:none;font:900 44px/1.1 ui-monospace,Menlo,Consolas,monospace;color:#fff;text-align:center;letter-spacing:2px;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:0 6px 0 #000;opacity:0;transition:transform .18s cubic-bezier(.3,1.8,.5,1),opacity .18s;max-width:90vw';
+    document.body.appendChild(el); }
+  let n = Math.floor(Math.random() * QUIPS.length); if (n === EJ.lastQuip) n = (n + 1) % QUIPS.length; EJ.lastQuip = n; el.textContent = QUIPS[n];
+  el.style.opacity = '1'; el.style.transform = 'translate(-50%,-50%) scale(1)'; clearTimeout(EJ.qt); EJ.qt = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%,-50%) scale(.85)'; }, 2300);
+  if (S.raceSplat === 'Blood') try { auNoiseHit(90, .7, .3, .6 * sv('vol'), 'lowpass'); } catch (e) { } }
+
+/* ---- the reaction shot: when you hit the ground, cut to the nearest other driver in his cab for a couple of seconds: a gasp, then a laugh.
+   The same driver for the whole shot. Switch: Settings > Graphics > Reaction shot. ---- */
+function ejCutStart(p) { if (S.raceCutaway === false || typeof AIS === 'undefined' || !AIS.length) return; let best = -1, bd = 1e9;
+  AIS.forEach((A, i) => { if (!A.body || A.ejected) return; const d = V.len(V.sub(A.body.x, p)); if (d < bd) { bd = d; best = i; } }); if (best < 0) return;
+  EJ.cut = { k: best + 1, t0: TIME, until: TIME + 2.4 }; }
+function ejCutCam() { const C = EJ.cut; if (!C || REPLAY.on) return false; if (TIME > C.until) { EJ.cut = null; return false; } const A = AIS[C.k - 1]; if (!A || !A.body) { EJ.cut = null; return false; }
+  const B = A.body, W = lp => B.toW(V.sub(lp, B.com)), up = B.dirW([0, 1, 0]); CAM.pos = W([2.7, 2.15, -.3]); CAM.at = W([-.12, 1.7, -.36]); CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
+{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejCutCam(); } catch (e) { EJ.cut = null; } }; }
