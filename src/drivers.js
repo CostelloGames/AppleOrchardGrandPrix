@@ -13,7 +13,7 @@ function drvTex(gl) { if (DRV.tex) return DRV.tex; if (!DRV.img) { DRV.img = new
   gl.activeTexture(gl.TEXTURE0); return DRV.tex = t; }
 /* bind the sheet and say which character and face to use; returns whether the Deluxe art is on */
 function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.uDrvT ? drvTex(gl) : null; if (!U.uDrvT) return false; if (!t) { gl.uniform4f(U.uDrvT, 0, 0, 0, 0); return false; }
-  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); const band = Math.floor(face / 35), f34 = DRV_34(face);   /* the atlas is in bands of 35 columns; w carries the three-quarter frame, if there is one */
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); const band = Math.floor(face / 35), f34 = DRV_NO34 ? -1 : DRV_34(face);   /* the atlas is in bands of 35 columns; w carries the three-quarter frame, if there is one */
   gl.uniform4f(U.uDrvT, 1, row + band * 21, face % 35, f34 >= 0 ? row * 128 + f34 + 1 : 0); return true; }
 /* the three-quarter drawing of a front face, where the owner's sheets have one (-1 where not: then the front one is squeezed) */
 function DRV_34(f) { return f === 0 || f === 70 ? 82 : f >= 7 && f <= 14 ? f + 8 : f >= 38 && f <= 53 ? f + 16 : f >= 71 && f <= 81 ? f + 12 : -1; }
@@ -63,7 +63,7 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
   if (DRV.cache.size > 400) DRV.cache.clear(); DRV.cache.set(key, out); return out; }
 /* which recording and moment the drivers are drawn from: the replay, or the race being recorded right now */
 function drvSource() { if (REPLAY.on) return [REPLAY.rec, REPLAY.t]; if (REC.cur && REC.cur.frames.length) return [REC.cur, TIME - REC.cur.T0]; return [null, 0]; }
-let DRV_NOPAS = false;   /* set while the passenger is out of the truck */
+let DRV_NOPAS = false, DRV_NO34 = false;   /* DRV_NO34: in your own cab, the faces are the front drawings (the owner prefers them there) */   /* set while the passenger is out of the truck */
 /* draw one driver (and, in the old pickup, the passenger) in truck T (the player is k = 0, AI truck k-1 is k) */
 function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
   const [rec, t] = drvSource(); let st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
@@ -84,7 +84,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
-    { const B = TRUCK.body; drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, false);   /* the cab camera sits in the middle of the cab, so the driver is always there beside it */ }
+    { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on; try { drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, false); } finally { DRV_NO34 = false; }   /* the cab camera sits in the middle of the cab, so the driver is always there beside it */ }
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
