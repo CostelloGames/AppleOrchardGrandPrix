@@ -36,9 +36,10 @@ function splashDrift(Bx, fwd, right, hubs, wet, v, dt, key) { const lat = v[0] *
   /* the same big triangles the tyres throw going straight, but all off the side sliding into the water, bigger, each a different size */
   const ga = h => SCEN.wat && h[1] < SCEN.wat[0] + .6 ? SCEN.wat[0] : groundH(h[0], h[2]), fs = v[0] * f[0] + v[2] * f[2], hf = lead[0];
   for (const h of lead) for (let m = 0; m < 2; m++) { const vr = .6 + Math.random() * .9, c = [h[0] + out[0] * .3, ga(h) + .03, h[2] + out[2] * .3], j = () => (Math.random() - .5) * sc * (.6 + al * .05), along = (Math.random() - .5) * .8;
-    const e1 = [0, 1, 2].map(i => (out[i] * (1.3 + .17 * al) * wd + [0, 1, 0][i] * (1.7 + .12 * al) + f[i] * (along * al * .3 - fs * .2)) * sp * sz * vr * 1.6 + v[i] * .3 + j());
-    const e2 = [0, 1, 2].map(i => (out[i] * (.45 + .06 * al) * wd + [0, 1, 0][i] * (.9 + .06 * al) + f[i] * ((along - .5) * al * .4 - fs * .4)) * sp * sz * vr * 1.6 + v[i] * .3 + j());
-    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .3), v1: e1, v2: e2, t: 0, life: (.55 + Math.random() * .25) * splS('splashLife', 1) * (.8 + .2 * vr), a: 1, seed: Math.random() }); }
+    /* hit like a ball: the water leaves faster than the truck is sliding, so it flies out ahead of the side, never trailing behind it */
+    const e1 = [0, 1, 2].map(i => v[i] + (out[i] * (.9 * al + 3) * wd + [0, 1, 0][i] * (1.7 + .12 * al) + f[i] * (along * al * .3 - fs * .2)) * sp * sz * vr + j());
+    const e2 = [0, 1, 2].map(i => v[i] + (out[i] * (.5 * al + 1.5) * wd + [0, 1, 0][i] * (.9 + .06 * al) + f[i] * ((along - .5) * al * .4 - fs * .4)) * sp * sz * vr + j());
+    SPL.w.push({ p0: c.slice(), p1: c.slice(), p2: c.slice(), v0: v.map(x => x * .8), v1: e1, v2: e2, t: 0, life: (.55 + Math.random() * .25) * splS('splashLife', 1) * (.8 + .2 * vr), a: 1, seed: Math.random() }); }
   if (S.raceRipples !== false && SPL.r.length < 640) { const h = hf; SPL.r.push({ c: [h[0] + out[0] * 1.5, groundH(h[0], h[2]) + .02, h[2] + out[2] * 1.5], t: 0, life: 1.6, r0: .8, gr: (2 + al * .15) * splS('rippleSize', 1), seed: Math.random() + 3 }); } }
 /* a curtain: a wall of water whose foot runs from b1 to b2 on the water and whose top edge is thrown off with velocities t1, t2 (two triangles) */
 function splashCurtain(b1, b2, t1, t2, vb, life) { if (SPL.w.length > 900) return; const seed = Math.random();
