@@ -60,6 +60,14 @@ const SC_KINDS = {
       scPoly(b, X, Y, Z, a, s, [[-.15, 0], [.15, 0], [lean + .09, h], [lean - .09, h]], C.t);
       for (const sd of [-1, 1]) for (let f = 0; f < 3; f++) { const mx = [1.2, 1.4, 1.0][f], my = [.8, .35, -.3][f], tx = [2.5, 2.7, 1.9][f], ty = [.1, -.9, -2][f];
         scPoly(b, X, Y, Z, a, s, [[lean, h], [lean + sd * mx, h + my + .32], [lean + sd * tx, h + ty], [lean + sd * mx, h + my - .24]], (f + (sd > 0 ? 1 : 0)) % 2 ? C.a : C.b); } } },
+  /* the tropics: mostly palms (some with coconuts), flowering hibiscus bushes, and now and then a striped beach umbrella */
+  tropic(b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.14;
+    if (q < .58) { SC_KINDS.palm(b, X, Y, Z, s * (.9 + R() * .45), R, C); if (R() < .5) for (let k = 0; k < 3; k++) scPoly(b, X, Y, Z, a0, s, [[-.2 + k * .2, 5.0], [k * .2, 4.8], [.2 + k * .2, 5.0], [k * .2, 5.2]], [120, 84, 40], .12); return; }
+    if (q < .88) { const rr = 1.1 + R() * .5, cy = 1.1 + rr * .5; for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, pts = []; for (let n = 0; n < 9; n++) pts.push([Math.cos(n / 9 * 6.283) * rr * 1.25, cy + Math.sin(n / 9 * 6.283) * rr]);
+        scPoly(b, X, Y, Z, a, s, pts, k ? C.a : C.b); for (let f = 0; f < 6; f++) { const fx = (R() - .5) * rr * 1.8, fy = cy + (R() - .5) * rr * 1.4, fr = .22 + R() * .12, col = R() < .5 ? C.c : C.d;
+          scPoly(b, X, Y, Z, a, s, [[fx - fr, fy], [fx, fy - fr], [fx + fr, fy], [fx, fy + fr]], col, .1); scPoly(b, X, Y, Z, a, s, [[fx - fr, fy], [fx, fy - fr], [fx + fr, fy], [fx, fy + fr]], col, -.1); } } return; }
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, [[-.05, 0], [.05, 0], [.05, 2.6], [-.05, 2.6]], [235, 232, 220]);
+      for (let w = 0; w < 6; w++) { const x0 = -1.8 + w * .6; scPoly(b, X, Y, Z, a, s, [[0, 3.1], [x0, 2.3], [x0 + .6, 2.3]], w % 2 ? C.e : [250, 248, 240]); } } },
   /* a tall saguaro with two arms, two planes at right angles */
   cactus(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h0 = 2.8 + R() * 1.4;
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, h = h0 * (k ? .92 : 1);
