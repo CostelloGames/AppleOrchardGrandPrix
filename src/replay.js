@@ -89,7 +89,7 @@ function replayTick(dt) { const R = REPLAY, rec = R.rec, D = recDur(rec);
 { const o = updateCamera; updateCamera = function (dt) { if (!REPLAY.on) return o(dt); replayTick(dt); if (typeof studioFrame === 'function') studioFrame(dt); else o(dt); }; }
 
 /* ---- saving and loading recordings: a small binary file (header + every frame), gzipped where the browser can ---- */
-async function recToBlob(rec) { const head = JSON.stringify({ v: 1, id: rec.id, n: rec.n, cars: rec.cars, head: rec.head, T0: rec.T0, nf: rec.frames.length, rf: RF, ej: (rec.ej || []).map(e => ({ k: e.k, t0: e.t0, p0: e.p0, v0: e.v0, skin: e.skin, pas: e.pas ? 1 : 0, end: e.end, dead: e.dead ? 1 : 0 })) }), hb = new TextEncoder().encode(head), L = 1 + rec.n * RF;
+async function recToBlob(rec) { const head = JSON.stringify({ v: 1, id: rec.id, n: rec.n, cars: rec.cars, head: rec.head, T0: rec.T0, nf: rec.frames.length, rf: RF, ej: (rec.ej || []).map(e => ({ k: e.k, t0: e.t0, p0: e.p0, v0: e.v0, skin: e.skin, pas: e.pas ? 1 : 0, end: e.end, dead: e.dead ? 1 : 0, ws: e.ws })) }), hb = new TextEncoder().encode(head), L = 1 + rec.n * RF;
   const body = new Float32Array(rec.frames.length * L); rec.frames.forEach((f, i) => body.set(f, i * L)); const pre = new Uint32Array([0x52474f41, hb.length]);
   let blob = new Blob([pre, hb, body.buffer]); if (typeof CompressionStream !== 'undefined') blob = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob(); return blob; }
 async function recFromBuffer(buf) { let u8 = new Uint8Array(buf); if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

@@ -123,8 +123,8 @@ function ejAim(T, p0, v0) { if (Math.random() >= +(S.raceEjectAim ?? .1)) return
     const dv = Math.hypot(need[0] - v0[0], need[2] - v0[2]); if (dv > 4 + nat * .45) continue; if (!best || dv < best.dv) best = { dv, need }; }
   if (best) { v0[0] = best.need[0]; v0[2] = best.need[2]; } }
 function ejStart(k, T, pas) { const rec = REC.cur, L = ejLaunch(T, pas), seat = L.p0, v0 = L.v0, skin = k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1);
-  const ev = { k, t0: TIME, p0: seat, v0, skin }; if (pas) ev.pas = 1; EJ.live.push(ev); if (k === 0 && !pas) EJ.cur = ev;
-  if (rec) { rec.ej = rec.ej || []; const r = { k, t0: TIME - rec.T0, p0: seat, v0, skin }; if (pas) r.pas = 1; rec.ej.push(r); }
+  const ws = +V.len(T.body.w).toFixed(2), ev = { k, t0: TIME, p0: seat, v0, skin, ws }; if (pas) ev.pas = 1; EJ.live.push(ev); if (k === 0 && !pas) EJ.cur = ev;
+  if (rec) { rec.ej = rec.ej || []; const r = { k, t0: TIME - rec.T0, p0: seat, v0, skin, ws }; if (pas) r.pas = 1; rec.ej.push(r); }
   if (pas) { try { if (V.len(V.sub(seat, CAM.pos)) < 45) auNoiseHit(260, 1, 1.2, .45 * sv('vol'), 'bandpass'); } catch (e) { } return; }
   const near = V.len(V.sub(seat, CAM.pos)) < 45; try { if (near) auNoiseHit(200, 1, 1.4, .5 * sv('vol'), 'bandpass'); } catch (e) { }
   if (typeof announce === 'function') announce(k === 0 ? 'Ejected!' : ((AIS[k - 1] && AIS[k - 1].name) || 'A truck') + ': driver ejected!'); }
@@ -169,7 +169,9 @@ function ejFaints(ev) { if (ev._fs) return ev._fs; const L = [], H = q => hash1(
 /* he starts near upright and turns slowly in front of the camera: each flight its own start tilt, speed and direction (worked out from the
    event, so the replay matches); on landing he rights himself */
 function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev.pas ? 5.3 : 0)), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9 + (ev.pas ? 2.9 : 0)), a0 = (h1 - .5) * 1.1, w = (h2 < .5 ? -1 : 1) * (.9 + 1.4 * Math.abs(h2 - .5) * 2);
-  if (a.st === 'fly') return a0 + w * a.dt; const at = a0 + w * ev.tl, lt = a.dt - ev.tl, s = w < 0 ? -1 : 1, roll = at + s * 7 * .55 * (1 - Math.exp(-lt / .55));
+  /* the whip: he leaves spinning as hard as the truck was tumbling (clockwise), and the spin dies away quickly to the slow turn */
+  const W0 = clamp(ev.ws ?? 10, 6, 16), tau = .35, whip = t => W0 * tau * (1 - Math.exp(-t / tau));
+  if (a.st === 'fly') return a0 + w * a.dt + whip(a.dt); const at = a0 + w * ev.tl + whip(ev.tl), lt = a.dt - ev.tl, s = w < 0 ? -1 : 1, roll = at + s * 7 * .55 * (1 - Math.exp(-lt / .55));
   const lie = Math.round((at + s * 7 * .55 - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; return roll + (lie - roll) * smooth(clamp((lt - 1) / .6, 0, 1)); }
 /* on the ground, with the Deluxe art: the owner's whole-body sprites. While he is still sliding he goes through the 8-frame roll (one frame per
    ~15 cm he travels, so a fast landing rolls him over and over); once he stops he lies in one of the 7 landed poses, picked per ejection */
