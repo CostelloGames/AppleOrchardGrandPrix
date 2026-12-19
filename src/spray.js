@@ -37,7 +37,8 @@ function sprayDraw(gl, U, ID) {
   /* in a replay the puffs run on the replay's own clock, so they slow down in slow motion and stop when it is paused; after a jump
      (scrubbing, a cut back in time) the last half second before the new moment is thrown again from the recording, so the dust is already there */
   if (typeof REPLAY !== 'undefined' && REPLAY.on) { const R = REPLAY, d = R.t - (SPR.rt ?? -9); SPR.rt = R.t; dt = 0;
-    if (d > 0 && d < .25) dt = Math.min(.05, d); else if (d !== 0) { SPR.n = 0; for (let s = Math.max(0, R.t - .5); s < R.t; s += 1 / 30) { replayApply(R.rec, s); spraySim(1 / 30); } replayApply(R.rec, R.t); } }
+    const ej = (x, y) => { if (typeof ejRecSplats === 'function' && S.raceEject !== false) ejRecSplats(R.rec, x, y); };   /* the ejected driver's landing splat */
+    if (d > 0 && d < .25) { dt = Math.min(.05, d); ej(R.t - d, R.t); } else if (d !== 0) { SPR.n = 0; for (let s = Math.max(0, R.t - 1.2); s < R.t; s += 1 / 30) { replayApply(R.rec, s); ej(s - 1 / 30, s); spraySim(1 / 30); } replayApply(R.rec, R.t); } }
   else SPR.rt = undefined;
   spraySim(dt);
   if (!SPR.n) return;

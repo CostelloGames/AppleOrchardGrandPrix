@@ -29,12 +29,15 @@ function ejCamPose(a) { const head = V.add(a.p, [0, .3, 0]); let vh = V.norm(a.v
 function splatCols() { const m = S.raceSplat || 'Dirt'; if (m === 'Snow') return [[244, 248, 255], [212, 226, 244], [255, 255, 255]]; if (m === 'Blood') return [[196, 12, 22], [140, 6, 14], [230, 40, 40]];
   const c = sprayCols(3), r = sprayCols(2); return [c, r, c.map(v => Math.min(255, v * 1.25))]; }
 function splat(p, v, n, big) { if (S.raceSpray === false || typeof SPR === 'undefined') return; const cols = splatCols();
-  for (let k = 0; k < n && SPR.n < SPR.max; k++) { const i = SPR.n++, o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * (big ? 4.2 : 1.6), c = cols[k % 3];
+  for (let k = 0; k < n; k++) { const i = SPR.n < SPR.max ? SPR.n++ : Math.floor(Math.random() * SPR.max),   /* when the tyre dust has filled every slot, the splat takes some of them */ o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * (big ? 4.2 : 1.6), c = cols[k % 3];
     SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1] - .15; SPR.p[o + 2] = p[2] + Math.sin(a) * .25;
     SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = (big ? 3.5 : 1.6) + Math.random() * (big ? 4.5 : 1.8); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
     SPR.age[i] = 0; SPR.life[i] = (big ? 1.1 : .6) + Math.random() * .5; SPR.size[i] = (big ? .38 : .2) + Math.random() * (big ? .5 : .2); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; } }
 function ejSplats(ev) { const a = ejAt(ev, TIME); if (!a || a.st !== 'land') return; if (!ev.splat) { ev.splat = 1; splat(a.p, a.v, 70, true); try { auNoiseHit(120, 1, .9, .55 * sv('vol'), 'lowpass'); } catch (e) { } return; }
   const b = Math.floor(a.lt / .32); if (b > (ev.bn || 0) && a.lt < 1.8) { ev.bn = b; splat(a.p, a.v, 10, false); } }
+/* in a replay: the splats of every recorded ejection whose landing (or a bounce after it) falls between replay times a and b */
+function ejRecSplats(rec, a, b) { for (const ev of (rec && rec.ej) || []) { ejAt(ev, ev.t0); const L = ev.t0 + ev.tl;
+  for (let n = 0; n <= 5; n++) { const tb = L + n * .32 + 1e-4; if (tb > a && tb <= b) { const s = ejAt(ev, tb); if (s) splat(s.p, s.v, n ? 10 : 70, !n); } } } }
 /* ---- live: every truck is watched; a driver goes out only after the truck has really rolled (or flipped end over end) about
    a roll and a half without settling back on its wheels. A hard knock or a spin is not enough. ---- */
 EJ.live = []; EJ.rs = new Map(); EJ.coolK = new Map();
