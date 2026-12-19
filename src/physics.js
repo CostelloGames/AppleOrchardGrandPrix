@@ -286,8 +286,9 @@ function physicsStep(dt) {
   for (const B of bodies) { const reach = (B.bound + 11) * (B.bound + 11), bx = B.x[0], bz = B.x[2], near = []; for (const q of boxSrc) { const dx = bx - q.c[0], dz = bz - q.c[2]; if (dx * dx + dz * dz <= reach) near.push(q); }
     for (const p of B._wp) worldContacts(B, p, 0, B.mu, near); for (const s of B._ws) worldContacts(B, s.p, s.r, (s.mu || B.mu) * .8, near); if (B.gpts) for (const p of B.gpts) worldContacts(B, B.toW(p), 0, B.mu, boxSrc); }
   /* a truck just put back on the road is a ghost for three seconds: the other racers pass through it */
-  for (const B of bodies) if (B.ghostT > 0) B.ghostT -= B._dt;
   const racer = B => B === TRUCK.body || B.racer;
+  /* ...and it stays a ghost, however long, until no other truck is overlapping it: it only turns solid once they have separated */
+  for (const B of bodies) if (B.ghostT > 0) { B.ghostT -= B._dt; if (B.ghostT < .05 && racer(B) && bodies.some(O => O !== B && racer(O) && V.len(V.sub(O.x, B.x)) < 6)) B.ghostT = .05; }
   for (const A of bodies) for (const Bd of bodies) { if (A === Bd) continue; if ((A.ghostT > 0 || Bd.ghostT > 0) && racer(A) && racer(Bd)) continue; if (V.len(V.sub(A.x, Bd.x)) > A.bound + Bd.bound + (A.cargo && Bd.cargo && A.cargo.type === 'rock' && Bd.cargo.type === 'rock' ? .05 : 1)) continue;
     if (TRAILER.hitched && ((A === TRUCK.body && Bd === TRAILER.body) || (Bd === TRUCK.body && A === TRAILER.body))) { /* the hitch handles these two; still keep the trailer's front out of the bed */ if (A !== TRUCK.body) continue; }
     pairContacts(A, Bd); }
