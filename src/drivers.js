@@ -13,7 +13,10 @@ function drvTex(gl) { if (DRV.tex) return DRV.tex; if (!DRV.img) { DRV.img = new
   gl.activeTexture(gl.TEXTURE0); return DRV.tex = t; }
 /* bind the sheet and say which character and face to use; returns whether the Deluxe art is on */
 function drvDeluxeSet(gl, U, row, face) { const t = S.raceDeluxe !== false && U.uDrvT ? drvTex(gl) : null; if (!U.uDrvT) return false; if (!t) { gl.uniform4f(U.uDrvT, 0, 0, 0, 0); return false; }
-  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 1, row + (face >= 35 ? 21 : 0), face % 35, 0); return true; }   /* the atlas is in two bands of 35 columns */
+  gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); const band = Math.floor(face / 35), f34 = DRV_34(face);   /* the atlas is in bands of 35 columns; w carries the three-quarter frame, if there is one */
+  gl.uniform4f(U.uDrvT, 1, row + band * 21, face % 35, f34 >= 0 ? row * 128 + f34 + 1 : 0); return true; }
+/* the three-quarter drawing of a front face, where the owner's sheets have one (-1 where not: then the front one is squeezed) */
+function DRV_34(f) { return f === 0 || f === 70 ? 82 : f >= 7 && f <= 14 ? f + 8 : f >= 38 && f <= 53 ? f + 16 : f >= 71 && f <= 81 ? f + 12 : -1; }
 function drvMesh() { if (DRV.mesh) return DRV.mesh; const b = MB(), v = [[-11, -2.5], [11, -2.5], [11, 14], [-11, 14]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return DRV.mesh = mbFinish(b); }
 /* velocity and rotation only, for the springs: no wheel objects made */
 function recVQ(rec, k, t) { const r = recAt(rec, t); if (!r) return null; const [i, j, u] = r, A = rec.frames[i], B = rec.frames[j], o = 1 + k * RF;
@@ -43,13 +46,17 @@ function drvState(rec, k, t) { const out = { steer: 0, b: [0, 0, 0], h: [0, 0, 0
       if (F[j][0] > t - 2.5 && Q.rot(q, [0, 1, 0])[1] < .35) wasOver = true; if (Math.abs(f[o + 13]) > .6) still = false; }
     /* what he looks at: a flying driver within 30 m comes first, else the nearest truck within 12 m; eyes to whichever side it is on
        (frame 8 = his right, 9 = his left; anything behind him = 9, as if checking the mirror) */
-    let look = 0, rammed = false; { const mc = recCar(rec, k, t), me = mc.p, qi = Q.inv(mc.q), side = p => { const l = Q.rot(qi, V.sub(p, me)); return l[0] < -2 ? (Math.abs(l[2]) < 1.2 ? 42 : l[2] > 0 ? 45 : 44) : l[2] > 0 ? 8 : 9; };   /* behind: the mirror, or over that shoulder */
-      { let kn = 0; for (let j = i; j >= 0 && F[j][0] > t - 1.6; j--) kn = Math.max(kn, F[j][1 + k * RF + 17]); if (kn > 4.5) for (let j = 0; j < rec.n && !rammed; j++) if (j !== k && V.len(V.sub(recCar(rec, j, t).p, me)) < 9) rammed = true; }
-      let bd = 30; for (const ev of rec.ej || []) { if (ev.k === k) continue; const a = typeof ejAt === 'function' ? ejAt(ev, t) : null; if (a && a.st === 'fly') { const d = V.len(V.sub(a.p, me)); if (d < bd) { bd = d; look = 46; } } }   /* a flier going over: wide-eyed, watching him go */
+    let look = 0, rammed = false; { const mc = recCar(rec, k, t), me = mc.p, qi = Q.inv(mc.q), side = p => { const l = Q.rot(qi, V.sub(p, me)); return l[0] < -2 ? (Math.abs(l[2]) < 1.2 ? (V.len(l) < 7 && hash1(Math.floor(t / 2) + k * 3.3) < .5 ? 77 : 42) : l[2] > 0 ? 45 : 44) : l[2] > 0 ? 8 : 9; };   /* right on his tail: sometimes a nervous sweat */   /* behind: the mirror, or over that shoulder */
+      var behindHit = false, dazed = false, incoming = false;
+      { let kn = 0, tk = 0, big = 0; for (let j = i; j >= 0 && F[j][0] > t - 2.5; j--) { const v = F[j][1 + k * RF + 17]; if (F[j][0] > t - 1.6 && v > kn) { kn = v; tk = F[j][0]; } big = Math.max(big, v); }
+        if (kn > 4.5) for (let j = 0; j < rec.n && !rammed; j++) if (j !== k) { const p = recCar(rec, j, t).p; if (V.len(V.sub(p, me)) < 9) { rammed = true; if (Q.rot(qi, V.sub(p, me))[0] < -1 && t - tk < .6) behindHit = true; } }   /* hit from behind: whiplash first */
+        if (big > 9 && kn < 9) dazed = true; }   /* a really hard knock a moment ago: stars */
+      let bd = 30; for (const ev of rec.ej || []) { if (ev.k === k) continue; const a = typeof ejAt === 'function' ? ejAt(ev, t) : null; if (a && a.st === 'fly') { const d = V.len(V.sub(a.p, me)); if (d < bd) { bd = d; look = 46; } const lp = ejAt(ev, ev.t0 + ev.tl).p, l = Q.rot(qi, V.sub(lp, me)); if (l[0] > 0 && l[0] < 25 && Math.abs(l[2]) < 4) incoming = true; } }   /* a flier going over: watching; one coming down on the road ahead: INCOMING */
       if (!look) { bd = 12; for (let j = 0; j < rec.n; j++) if (j !== k && !(rec.cars[j].me && rec.race && rec.race.spectate)) { const o = recCar(rec, j, t), p = o.p, d = V.len(V.sub(p, me)); if (d < bd && (d < 6 || V.len(V.sub(o.v, mc.v)) > 2)) { bd = d; look = side(p); } }   /* only one going past (or right on top of him) */ } }
     const spd = Math.abs(recCar(rec, k, t).spd), lead = st[0] === k && st.length > 1, show = hash1(Math.floor(t / 3) + k * 2.3) < .5;
-    out.face = air ? 2 : (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) ? 3 : rammed ? 41 : knock > 3 ? [38, 39, 40][Math.floor(hash1(Math.floor(t * 1.5) + k * 5.1) * 3) % 3] :   /* rammed: yelling at them; any other hit: wince, ouch or furious */ up < .35 ? 6 : (wasOver && up > .6) ? 13 : (up < .6 || (t < 4 && spd < 1)) ? 12
-      : look ? look : out.ex === 2 ? (lead && show ? 11 : 4) : last ? 5 : still ? 14 : 0; }
+    const fin = F[i][1 + k * RF + 16] > 0, place = st.indexOf(k), st2 = recStandings(rec, Math.max(0, t - 2)), passed = t > 6 && st2.indexOf(k) > place && place >= 0;
+    out.face = air ? 2 : (lastAir >= 0 && t - lastAir < 1.4 && airLen > .25) ? 3 : behindHit ? 74 : rammed ? 41 : dazed ? 81 : fin ? (place === 0 ? 79 : place >= st.length / 2 ? 80 : 4) : incoming ? 72 : knock > 3 ? [38, 39, 40][Math.floor(hash1(Math.floor(t * 1.5) + k * 5.1) * 3) % 3] :   /* rammed: yelling at them; any other hit: wince, ouch or furious */ up < .35 ? 6 : (wasOver && up > .6) ? 13 : up < .6 ? 12 : (t < 4 && spd < 1) ? (hash1(k * 7.7) < .5 ? 78 : 12)
+      : look ? look : passed ? (hash1(Math.floor(t / 2) + k) < .5 ? 75 : 76) : out.ex === 2 ? (lead && show ? 11 : 4) : last ? 5 : still ? 14 : 0; }
   const ph = (t * .23 + k * .37) % 1; out.blink = ph < .03 && !out.ex ? 1 : 0;
   const win = Math.floor((t + k * 1.7) / 2.7), g = hash1(win * 7.1 + k); if (g < .3 && ((t + k * 1.7) / 2.7) % 1 < .33) out.glance = hash1(g * 13.7) > .5 ? 1 : -1;
   if (!out.face) out.face = out.blink ? 7 : out.glance < 0 ? 8 : out.glance > 0 ? 9 : 0;

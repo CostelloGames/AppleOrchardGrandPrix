@@ -355,6 +355,9 @@ const OBJ_FS = `
   /* the Deluxe drivers: the owner's 64x64 art, one frame per character (row) and face (column), about 9 mm a pixel, hands at the belt line */
   vec4 drvDeluxe(vec2 p, float squash){ vec2 d = (p * .04 + vec2(0., .07)) / .009; d.x = d.x / squash + 32.; if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
     ivec2 t = ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)); return texelFetch(uDrvTex, t, 0); }
+  /* the three-quarter drawing (uDrvT.w = row * 128 + column + 1): drawn turned to his left; mirrored when he is seen from the other side */
+  vec4 drvDeluxe34(vec2 p){ vec2 d = (p * .04 + vec2(0., .07)) / .009; d.x += 32.; if (uDrvA.z < 0.) d.x = 63.99 - d.x; if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
+    float v = uDrvT.w - 1., r = floor(v / 128.), f = v - r * 128., band = floor(f / 35.); return texelFetch(uDrvTex, ivec2(int(d.x) + int(f - band * 35.) * 64, int(r + band * 21.) * 64 + 63 - int(d.y)), 0); }
   /* the driver thrown out of the truck (uDrvA.w 2 flying, 3 landed): face on, screaming, arms and legs flailing on uDrvB.xy */
   /* covered in what they landed in: blotches of uDrvD.rgb over uDrvD.w of the body, shaded a little pixel to pixel */
   vec3 drvCoat(vec3 c, vec2 px){ if (uDrvD.w <= 0.) return c; vec2 b = floor(px / 2.); float n = fract(sin(dot(b, vec2(12.9898, 78.233))) * 43758.5453), m = fract(sin(dot(floor(px), vec2(39.3468, 11.135))) * 24634.6345);
@@ -368,9 +371,10 @@ const OBJ_FS = `
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
     if (limbs && (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95)) r = vec4(drvCoat(pants, s * 2.), 1.);
     /* the Deluxe flier's arms, in its own shirt and hands, flailing out from behind the shoulders (still once he has died in the air) */
-    if (dlx && limbs) { float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46; vec2 sL = vec2(-4.6, 3.2), sR = vec2(4.6, 3.2), hL = sL + 5.2 * vec2(cos(a1), sin(a1)), hR = sR + 5.2 * vec2(cos(a2), sin(a2));
+    if (dlx && limbs && uDrvG.w < .5) { float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46; vec2 sL = vec2(-4.6, 3.2), sR = vec2(4.6, 3.2), hL = sL + 5.2 * vec2(cos(a1), sin(a1)), hR = sR + 5.2 * vec2(cos(a2), sin(a2));
       if (segD(s, sL, hL) < .9 || segD(s, sR, hR) < .9) r = vec4(drvCoat(uDrvE.rgb, s * 2.), 1.); if (distance(s, hL) < 1.2 || distance(s, hR) < 1.2) r = vec4(drvCoat(uDrvG.rgb, s * 2.), 1.); }
-    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) { r = vec4(drvCoat(dl.rgb, (s * .04 + vec2(0., .07)) / .009), 1.);
+    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if ((s.y * .04 + .07) / .009 < 15.) dl.a = 0.;   /* out of the truck: the steering wheel and the hands on it (the bottom of the drawing) are cut off */
+      if (dl.a > .5) { r = vec4(drvCoat(dl.rgb, (s * .04 + vec2(0., .07)) / .009), 1.);
         if (!fly || uDrvC.z > .5) { vec2 d = (s * .04 + vec2(0., .07)) / .009; d.x += 32.; for (int k = 0; k < 2; k++) { vec2 e = d - vec2(k == 0 ? 24. : 40., 37.);
             if (max(abs(e.x), abs(e.y)) < 5.5) { vec4 sk = texelFetch(uDrvTex, ivec2(int(32. + (k == 0 ? -9. : 9.)) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - 29), 0); r.rgb = sk.a > .5 ? sk.rgb : vec3(.9,.8,.7); }
             if (max(abs(e.x), abs(e.y)) < 5. && (abs(e.x - e.y) < 1.3 || abs(e.x + e.y) < 1.3)) r.rgb = vec3(.04); } }
@@ -388,6 +392,7 @@ const OBJ_FS = `
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
     { float hs = uDrvT.x > .5 && sec <= 1 ? 3.2 : 4.5, hk = uDrvT.x > .5 && sec <= 1 ? .5 : 1.; if (p.y >= hs) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x) * hk; if (ph.y >= hs) p = ph; } }                           /* the head bobbles on its own */
     if (sec <= 1 && !pas) p.x -= st * (p.y < 4.5 ? .6 : .35);                                                    /* the body turns into the corner */
+    if (uDrvT.x > .5 && sec == 1 && uDrvT.w > .5) { vec4 dl = drvDeluxe34(p); return dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); }
     if (uDrvT.x > .5 && sec <= 1) { vec2 pd = p; if (sec == 1) pd.x -= uDrvA.z * .5 * clamp((pd.y - 3.) / 6., 0., 1.); vec4 dl = drvDeluxe(pd, sec == 1 ? .86 : 1.); return dl.a > .5 ? vec4(dl.rgb, 1.) : vec4(0.); }
     int view = sec <= 1 ? 1 : sec == 2 ? 0 : 2; vec2 s = p;
     if (sec == 1 || sec == 3) s.x /= .86;

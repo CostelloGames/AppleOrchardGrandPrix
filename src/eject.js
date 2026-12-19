@@ -110,7 +110,7 @@ function ejLive(k, pas) { for (const ev of EJ.live) if (ev.k === k && !ev.pas ==
 function ejLaunch(T, pas) { const B = T.body, q = B.q, o = V.sub(B.x, Q.rot(q, B.com)), side = pas ? 1 : -1, w = Math.min(14, V.len(B.w));
   const win = V.add(o, Q.rot(q, [-.12, 1.45, side * .95])), g = groundH(win[0], win[2]); if (win[1] < g + .9) win[1] = g + .9;   /* the window, or just above the ground if it is face down */
   const s = B.dirW([0, 0, side]); let h = [s[0], 0, s[2]]; if (Math.hypot(h[0], h[2]) < .3) { const f = B.dirW([1, 0, 0]); h = V.cross([f[0], 0, f[2]], [0, side, 0]); }   /* window pointing at the sky or the dirt: straight out sideways */
-  h = V.norm(h); const up = 5 + 1.5 * w, v0 = V.add(V.add([B.v[0] * .6, 0, B.v[2] * .6], V.mul(h, 3 + .35 * w)), [0, up + Math.max(0, B.v[1] * .5), 0]); ejAim(T, win, v0); return { p0: win, v0 }; }
+  h = V.norm(h); const up = (5 + 1.5 * w) * Math.sqrt(Math.max(.05, +(S.raceEjectHeight ?? .5))),   /* the slider scales how HIGH he goes (height goes with speed squared) */ v0 = V.add(V.add([B.v[0] * .6, 0, B.v[2] * .6], V.mul(h, 3 + .35 * w)), [0, up + Math.max(0, B.v[1] * .5), 0]); ejAim(T, win, v0); return { p0: win, v0 }; }
 /* now and then (the "Ejection: aim at oncoming trucks" chance) the throw is nudged, within what a roll could plausibly give, so he comes down
    on the road just in front of another truck that is coming up: where that truck will be by the time he lands. Only the sideways part of the
    throw changes, and only by a believable amount; if no truck can be reached like that, he flies where he would have anyway. */
@@ -158,7 +158,7 @@ function ejHeart(ev, dt) { if (ev.dead) return 2; ejAt(ev, ev.t0); if (ev.tl < .
   return 0; }
 /* the flier's face (Deluxe columns): a moment of panic, then screaming into the wind (two frames flapping); the heart attack before he dies
    (then X eyes); out cold, then coming round; and some, near the end of a long flight, accept their fate or pray */
-function ejFlyFace(ev, dt, hf) { if (hf === 1) return 51; if (hf === 2) return 2; if (hf === 3) return 49; if (hf === 4) return 50; if (dt < .3) return 6;
+function ejFlyFace(ev, dt, hf) { if (ev.dead && dt < .45) return 73; if (hf === 1) return 51;   /* just knocked off a bonnet: smacked */ if (hf === 2) return 2; if (hf === 3) return 49; if (hf === 4) return 50; if (dt < .3) return 6; if (hf === 0 && dt > ev.tl - .45 && hash1(ev.t0 * 5.3 + ev.k) < .5) return 71;   /* about to hit the ground: bracing */
   const h = hash1(ev.t0 * 7.9 + ev.k * 2.3 + (ev.pas ? 4.4 : 0)); if (hf === 0 && ev.tl > 1.6 && h < .25 && dt > ev.tl * .55) return h < .125 ? 52 : 53;
   return Math.floor(dt * 9) % 2 ? 48 : 47; }
 /* the faints of a flier who passes out: [start, end] times into the flight; he comes round before he lands, sometimes more than once */
@@ -189,7 +189,8 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' &
   /* limp (dead or out cold): arms and legs drift slowly in the wind, not frozen; otherwise flailing */
   const bx = limp ? .55 + .3 * Math.sin(a.dt * 2.3) : Math.sin(ph), by = limp ? -.55 + .3 * Math.sin(a.dt * 1.9 + 1) : Math.sin(ph * 1.37 + 1);
   gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, bx, by, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, hf === 2 ? 1 : 0, 0);
-  const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19); drvDeluxeSet(gl, U, row, a.st !== 'fly' ? 0 : ejFlyFace(a.ev, a.dt, hf)); ejBodyCols(gl, U, row, false);
+  const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), ff = a.st !== 'fly' ? 0 : ejFlyFace(a.ev, a.dt, hf); drvDeluxeSet(gl, U, row, ff); ejBodyCols(gl, U, row, false);
+  if (U.uDrvG && [41, 51, 53, 71, 72, 73].includes(ff)) { const c = DELUXE_BODY[row]; gl.uniform4f(U.uDrvG, c[2][0] / 255, c[2][1] / 255, c[2][2] / 255, 1); }   /* praying, clutching his chest, hands up: the drawing has its hands, so no stick arms */
   if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.25 + a.lt * .25, 0, .5) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
   draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); if (U.uDrvE) gl.uniform4f(U.uDrvE, 0, 0, 0, 0); lkPaintOff(gl, U); }
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { ejMarksDraw(gl, U, EJ.ID || (EJ.ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); } catch (e) { console.warn('marks', e); } try { const L = REPLAY.on ? (REPLAY.rec.ej || []) : EJ.live, now = REPLAY.on ? REPLAY.t : TIME; for (const ev of L) { const a = ejAt(ev, now); if (a && a.st !== 'done' && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, ev.k); } } catch (e) { console.warn('eject draw', e); } }; }
