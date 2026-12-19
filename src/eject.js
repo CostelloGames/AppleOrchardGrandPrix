@@ -67,7 +67,7 @@ function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n+
   SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1]; SPR.p[o + 2] = p[2] + Math.sin(a) * .25; SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = up * (.5 + Math.random()); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
   SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
 /* one hit on the ground: a pop of dust the size of the hit; on Blood, little drops of blood as well, only from a hard hit, more the harder it was */
-function ejHit(m, ev) { if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
+function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { } if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
   const n = Math.round(clamp(8 + m.vi * 4.5, 8, 70)); for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], big ? 4.2 : 1.8, big ? 6 : 2.6, big ? 1.1 : .7, big ? .55 : .3);
   const sev = ejSev(m.vi); if ((S.raceSplat || 'Dirt') === 'Blood' && sev > 0) { const nb = Math.round(25 + sev * 140); for (let k = 0; k < nb; k++) puff([p[0], p[1] + .1, p[2]], v, BLOOD[k % 3], 2 + sev * 4, 3 + sev * 4, .8, .05); }
   if (!REPLAY.on) EJ.marks.push({ rid: REC.cur && REC.cur.id, p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? sev : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); if (EJ.marks.length > 80) EJ.marks.shift(); }
@@ -185,7 +185,7 @@ const RAG = { L: [[0, .62, 0], [0, .42, 0], [0, .38, -.17], [0, .38, .17], [0, .
 function ejRagPath(ev) { const G = EJ.G, dt = 1 / 60, tl = ev.tl, N = 14, MAX = 60 * 14, H = q => hash1(ev.t0 * 3.71 + ev.k * 1.37 + (ev.pas ? 7.7 : 0) + q * 5.19);
   const v0 = [ev.v0[0], ev.v0[1] + G * tl, ev.v0[2]], c0 = [ev.p0[0] + ev.v0[0] * tl, 0, ev.p0[2] + ev.v0[2] * tl]; c0[1] = groundH(c0[0], c0[2]) + .32;
   /* a random way up to land in, and a tumble about a random axis, faster the faster he came in */
-  const ax = V.norm([H(1) - .5, H(2) - .5, H(3) - .5]), an = H(4) * 6.283, qa = [ax[0] * Math.sin(an / 2), ax[1] * Math.sin(an / 2), ax[2] * Math.sin(an / 2), Math.cos(an / 2)];
+  const ax = V.norm([H(1) - .5, H(2) - .5, H(3) - .5]), an = (H(4) - .5) * 1.2, qa = [ax[0] * Math.sin(an / 2), ax[1] * Math.sin(an / 2), ax[2] * Math.sin(an / 2), Math.cos(an / 2)];
   const hd = V.norm([v0[0] || .01, 0, v0[2]]), yaw = Math.atan2(-hd[2], hd[0]), qy = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
   const wax = V.norm(V.add(V.cross([0, 1, 0], hd), V.mul([H(5) - .5, H(6) - .5, H(7) - .5], .8))), wm = Math.min(14, 3 + V.len(v0) * .45), w = V.mul(wax, wm);
   const x = new Float32Array(N * 3), px = new Float32Array(N * 3), rot = p => Q.rot(qy, Q.rot(qa, p)), cen = rot([0, .1, 0]);
@@ -195,7 +195,8 @@ function ejRagPath(ev) { const G = EJ.G, dt = 1 / 60, tl = ev.tl, N = 14, MAX = 
   const lim = rest.slice(-4).map(r => r[2]); for (let j = 0; j < 4; j++) rest[rest.length - 4 + j][3] = 1;
   const out = { rag: true, N, pts: new Float32Array(MAX * N * 3), p: new Float32Array(MAX * 3), v: new Float32Array(MAX * 3), roll: new Float32Array(MAX), F: new Uint16Array(MAX), imp: [], n: 0 };
   out.imp.push({ t: 0, p: [c0[0], c0[1] - .32, c0[2]], vi: Math.max(0, -v0[1]), dir: hd }); let lastHit = 0, still = 0, n = 0;
-  for (; n < MAX; n++) { const t = n * dt;
+  let held = false;
+  for (; n < MAX; n++) { const t = n * dt; if (held) { out.pts.copyWithin(n * N * 3, (n - 1) * N * 3, n * N * 3); out.p.copyWithin(n * 3, (n - 1) * 3, n * 3); still += dt; if (still > .6 + (+S.raceLieTime || 4)) { n++; break; } continue; }
     for (let i = 0; i < N; i++) { const o = i * 3, vx = (x[o] - px[o]) * .995, vy = (x[o + 1] - px[o + 1]) * .995, vz = (x[o + 2] - px[o + 2]) * .995; px[o] = x[o]; px[o + 1] = x[o + 1]; px[o + 2] = x[o + 2]; x[o] += vx; x[o + 1] += vy + G * dt * dt; x[o + 2] += vz; }
     for (let it = 0; it < 6; it++) { for (const c of rest) { const a = c[0] * 3, b = c[1] * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
         if (c[3] && d >= c[2] * .55) continue; const k = (c[3] ? (d - c[2] * .55) : (d - c[2])) / d * .5; x[a] += dx * k; x[a + 1] += dy * k; x[a + 2] += dz * k; x[b] -= dx * k; x[b + 1] -= dy * k; x[b + 2] -= dz * k; }
@@ -205,7 +206,7 @@ function ejRagPath(ev) { const G = EJ.G, dt = 1 / 60, tl = ev.tl, N = 14, MAX = 
     let cx = 0, cy = 0, cz = 0, sp = 0; for (let i = 0; i < N; i++) { const o = i * 3; cx += x[o]; cy += x[o + 1]; cz += x[o + 2]; sp = Math.max(sp, Math.hypot(x[o] - px[o], x[o + 1] - px[o + 1], x[o + 2] - px[o + 2]) / dt); }
     out.pts.set(x, n * N * 3); const o = n * 3; out.p[o] = cx / N; out.p[o + 1] = cy / N; out.p[o + 2] = cz / N;
     const o4 = 4 * 3, o5 = 5 * 3; out.v[o] = (x[o4] + x[o5] - px[o4] - px[o5]) / 2 / dt; out.v[o + 1] = 0; out.v[o + 2] = (x[o4 + 2] + x[o5 + 2] - px[o4 + 2] - px[o5 + 2]) / 2 / dt;
-    still = sp < .25 ? still + dt : 0; if (still > .6) { for (let i = 0; i < N * 3; i++) px[i] = x[i]; }   /* settled: hold him still */
+    still = sp < .25 ? still + dt : 0; if (still > .6) held = true;   /* settled: from here he lies exactly still */
     if (still > .6 + (+S.raceLieTime || 4)) { n++; break; } }
   out.n = n; out.sev = Math.max(0, ...out.imp.map(m => ejSev(m.vi))); return out; }
 /* the body's colours for the shader (flier's arms and legs) */
@@ -229,13 +230,21 @@ function ejDrawRag(gl, U, draw, a, k) { const P = a.rag, N = P.N, b = a.fi * N *
   const seg = (p, q, r, c) => { const d = V.sub(q, p), n = V.norm(V.sub(cam, V.mul(V.add(p, q), .5))); let s = V.cross(d, n); if (V.len(s) < 1e-5) s = V.cross([0, 1, 0], n); s = V.mul(V.norm(s), r);
     const i0 = vert(V.add(p, s), c), i1 = vert(V.sub(p, s), c), i2 = vert(V.sub(q, s), c), i3 = vert(V.add(q, s), c); Iv.push(i0, i1, i2, i0, i2, i3); disc(p, r, c); disc(q, r, c); };
   const X = []; for (let i = 0; i < N; i++) X.push(pt(i)); const mid = (i, j) => V.mul(V.add(X[i], X[j]), .5);
-  seg(X[4], X[10], .06, pants); seg(X[10], X[11], .055, pants); disc(X[11], .07, shoe); seg(X[5], X[12], .06, pants); seg(X[12], X[13], .055, pants); disc(X[13], .07, shoe);
-  seg(X[4], X[5], .08, pants); seg(mid(2, 3), mid(4, 5), .15, shirt); seg(X[2], X[3], .08, shirt);
-  seg(X[2], X[6], .05, shirt); seg(X[6], X[7], .045, shirt); disc(X[7], .065, hand); seg(X[3], X[8], .05, shirt); seg(X[8], X[9], .045, shirt); disc(X[9], .065, hand);
+  /* the same little figure as in the air: his Deluxe head-and-shoulders card, laid the way the body lies, with plain stick arms and legs
+     (fixed lengths, as drawn on the flier) swinging where the physics puts his hands and feet */
+  const hp = mid(4, 5), sh = mid(2, 3), N0 = V.norm(V.sub(cam, hp)), tu = V.sub(sh, hp); let Up = V.sub(tu, V.mul(N0, V.dot(tu, N0)));
+  if (V.len(Up) < .35 * V.len(tu) && ev._up) Up = ev._up; Up = V.len(Up) < 1e-4 ? [0, 1, 0] : V.norm(Up);   /* lying straight at the camera: keep the way he was turned */
+  if (ev._up && V.dot(ev._up, Up) < .995) Up = V.norm(V.add(V.mul(ev._up, .6), V.mul(Up, .4))); ev._up = Up;   /* turn smoothly, never snap */
+  const R = V.norm(V.cross(Up, N0)), u = .04, at = (x, y) => V.add(hp, V.add(V.mul(R, x * u), V.mul(Up, y * u)));
+  const dirTo = (from, a, b, len) => { let d = V.sub(X[b], X[a]); d = V.len(d) < 1e-4 ? V.mul(Up, -1) : V.norm(d); return V.add(from, V.mul(d, len * u)); };
+  const sL = at(-4.6, 3.2), sR = at(4.6, 3.2), hL = at(-2, .5), hR = at(2, .5), aL = dirTo(sL, 2, 7, 5.2), aR = dirTo(sR, 3, 9, 5.2), fL = dirTo(hL, 4, 11, 7), fR = dirTo(hR, 5, 13, 7);
+  /* the card stands up toward the camera; lift the whole figure so no corner of it sinks into the ground */
+  let lift = 0; for (const q of [at(-7, -1.7), at(7, -1.7), at(-7, 12.6), at(7, 12.6), aL, aR, fL, fR]) lift = Math.max(lift, groundH(q[0], q[2]) + .03 - q[1]);
+  const LF = [0, lift, 0]; for (const q of [sL, sR, hL, hR, aL, aR, fL, fR, hp]) { q[1] += lift; }
+  seg(hL, fL, .95 * u, pants); seg(hR, fR, .95 * u, pants); seg(sL, aL, .9 * u, shirt); seg(sR, aR, .9 * u, shirt); disc(aL, 1.2 * u, hand); disc(aR, 1.2 * u, hand);
   flatDraw(gl, U, EJ.rh || (EJ.rh = {}), Pv, Cv, Iv);
-  /* the head: his Deluxe face, dead, turned the way the body lies, a touch in front so the body does not cut through it */
-  if (!drvDeluxeSet(gl, U, row, 0)) return; const nk = X[1], hu = V.sub(X[0], nk), N0 = V.norm(V.sub(cam, nk)); let Up = V.sub(hu, V.mul(N0, V.dot(hu, N0))); Up = V.len(Up) < 1e-3 ? [0, 1, 0] : V.norm(Up);
-  const R = V.norm(V.cross(Up, N0)), o = V.add(V.add(nk, V.mul(N0, .14)), V.mul(Up, -.08)), s = .04;
+  /* the head-and-shoulders card, dead (X eyes), just in front of the sticks so they come out from behind it */
+  if (!drvDeluxeSet(gl, U, row, 0)) return; const o = V.add(hp, V.mul(N0, .05)), s = .04;   /* hp already lifted */
   rtPaint(gl, U, null, k === 0, k - 1); gl.uniform4f(U.uDrvA, 0, 1, 1, 3); gl.uniform4f(U.uDrvB, 0, 0, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, 0, 0); ejBodyCols(gl, U, row, true);
   if (U.uDrvD) gl.uniform4f(U.uDrvD, coat[0] / 255, coat[1] / 255, coat[2] / 255, clamp(.25 + a.lt * .25, 0, .5));
   draw(ejMesh(), U, [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N0[0], N0[1], N0[2], 0, o[0], o[1], o[2], 1]);
