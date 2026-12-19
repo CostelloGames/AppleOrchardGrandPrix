@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
+  uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform sampler2D uDrvTex; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
   float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
@@ -356,11 +356,14 @@ const OBJ_FS = `
   vec4 drvDeluxe(vec2 p, float squash){ vec2 d = (p * .04 + vec2(0., .07)) / .009; d.x = d.x / squash + 32.; if (d.x < 0. || d.x >= 64. || d.y < 0. || d.y >= 64.) return vec4(0.);
     ivec2 t = ivec2(int(d.x) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - int(d.y)); return texelFetch(uDrvTex, t, 0); }
   /* the driver thrown out of the truck (uDrvA.w 2 flying, 3 landed): face on, screaming, arms and legs flailing on uDrvB.xy */
+  /* covered in what they landed in: blotches of uDrvD.rgb over uDrvD.w of the body, shaded a little pixel to pixel */
+  vec3 drvCoat(vec3 c, vec2 px){ if (uDrvD.w <= 0.) return c; vec2 b = floor(px / 2.); float n = fract(sin(dot(b, vec2(12.9898, 78.233))) * 43758.5453), m = fract(sin(dot(floor(px), vec2(39.3468, 11.135))) * 24634.6345);
+    float k = (n * .7 + m * .3); return k < uDrvD.w ? uDrvD.rgb * (.82 + .3 * m) : c; }
   vec4 drvFly(vec2 s, int ch){ vec2 g = floor(s); vec4 r = vec4(0.); bool fly = uDrvA.w < 2.5; vec3 sk = dSk(ch), mo = vec3(.45,.15,.12);
     vec3 pants = vec3(.16,.17,.24), arm = rtDrv(vec2(0., 1.), ch, 1).rgb, hand = rtDrv(vec2(-5., 2.), ch, 1).rgb;
     float l1 = fly ? .55 * uDrvB.x : .15 * uDrvB.x, l2 = fly ? .55 * uDrvB.y : -.15 * uDrvB.x;
-    if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(pants, 1.);
-    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) { r = vec4(dl.rgb, 1.);
+    if (segD(s, vec2(-2., .5), vec2(-2.6 - 2.2 * sin(l1), -6.5 + abs(l1))) < .95 || segD(s, vec2(2., .5), vec2(2.6 + 2.2 * sin(l2), -6.5 + abs(l2))) < .95) r = vec4(drvCoat(pants, s * 2.), 1.);
+    if (uDrvT.x > .5) { vec4 dl = drvDeluxe(s, 1.); if (dl.a > .5) { r = vec4(drvCoat(dl.rgb, (s * .04 + vec2(0., .07)) / .009), 1.);
         if (!fly) { vec2 d = (s * .04 + vec2(0., .07)) / .009; d.x += 32.; for (int k = 0; k < 2; k++) { vec2 e = d - vec2(k == 0 ? 24. : 40., 37.);
             if (max(abs(e.x), abs(e.y)) < 5.5) { vec4 sk = texelFetch(uDrvTex, ivec2(int(32. + (k == 0 ? -9. : 9.)) + int(uDrvT.z + .5) * 64, int(uDrvT.y + .5) * 64 + 63 - 29), 0); r.rgb = sk.a > .5 ? sk.rgb : vec3(.9,.8,.7); }
             if (max(abs(e.x), abs(e.y)) < 5. && (abs(e.x - e.y) < 1.3 || abs(e.x + e.y) < 1.3)) r.rgb = vec3(.04); } }
@@ -372,7 +375,7 @@ const OBJ_FS = `
     float a1 = fly ? 2.3 + 1.1 * uDrvB.x : 3.6, a2 = fly ? .84 - 1.1 * uDrvB.y : -.46;
     vec2 sL = vec2(-4.2, 3.), sR = vec2(4.2, 3.), hL = sL + 5. * vec2(cos(a1), sin(a1)), hR = sR + 5. * vec2(cos(a2), sin(a2));
     if (segD(s, sL, hL) < .7 || segD(s, sR, hR) < .7) r = vec4(arm, 1.); if (distance(s, hL) < 1. || distance(s, hR) < 1.) r = vec4(hand, 1.);
-    return r; }
+    if (r.a > .5) r.rgb = drvCoat(r.rgb, s * 2.); return r; }
   vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5);
     if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
