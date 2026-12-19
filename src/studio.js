@@ -239,10 +239,27 @@ function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nex
   { const c = camDefaults('eject'); c.car = -1; c.lens.fov = 64; camAdd(c, 'Ejection cam'); }
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [.6, 1.82, .1]; const d = [-.75, -.16, -.22]; c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; camAdd(c, 'Cab cam · facing the drivers'); }
   { const c = camDefaults('gimbal'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; camAdd(c, 'Wheel cam'); }
-  { const c = camDefaults('tracking'); const p = P[(RALLY.startIdx + Math.round(M * .5)) % M]; c.pos = [p.x - p.n[0] * 22, groundH(p.x - p.n[0] * 22, p.z - p.n[1] * 22) + 9, p.z - p.n[1] * 22]; c.track.mode = 'nearest'; c.lens.fov = 22; c.lens.dof = true; c.lens.dofAmt = 1; camAdd(c, 'Halfway · nearest'); }
+  studioTrackside(); studioBroadcast();
   STUDIO.active = STUDIO.cams[0].id; STUDIO.sub = -1; }
+/* 30 long-lens cameras standing back from the track all the way round, both sides, at different distances and heights. Key 8 cuts to the one
+   nearest your truck; press 8 again and it jumps to another one close by */
+function studioTrackside() { const P = RALLY.path, M = P.length, N = 30;
+  for (let i = 0; i < N; i++) { const p = P[(RALLY.startIdx + Math.round(M * (i + .5) / N)) % M], sd = i % 2 ? 1 : -1, d = 34 + ((i * 7) % 4) * 8, x = clamp(p.x + p.n[0] * d * sd, -495, 495), z = clamp(p.z + p.n[1] * d * sd, -495, 495);
+    const c = camDefaults('tracking'); c.pos = [x, groundH(x, z) + 6 + ((i * 5) % 4) * 2.5, z]; c.track.mode = 'nearest'; c.lens.fov = 12 + ((i * 3) % 4) * 3; c.lens.dof = true; c.lens.dofAmt = 1; c.group = 'trackside';
+    camAdd(c, 'Trackside ' + (i + 1)); c.slot = i ? 36 + i : 7; } }
+/* the rest of a broadcast: a camera bolted to the side of the truck, one low by the back wheel looking back (for whoever is crashing behind), and the helicopter */
+function studioBroadcast() { const has = n => STUDIO.cams.some(c => c.name === n), dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); };
+  if (!has('Side mount')) { const c = camDefaults('rigid'); c.car = 0; c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; camAdd(c, 'Side mount'); }
+  if (!has('Rear wheel · looking back')) { const c = camDefaults('gimbal'); c.car = 0; c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; camAdd(c, 'Rear wheel · looking back'); }
+  if (!has('Helicopter')) { const c = camDefaults('orbit'); c.car = 0; c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: 0 }; c.lens.fov = 24; c.stab.amt = .9; camAdd(c, 'Helicopter'); } }
+function studioCutTrackside() { const R = REPLAY, G = STUDIO.cams.filter(c => c.group === 'trackside'); if (!G.length) return; const me = R.rec && recCar(R.rec, 0, R.t); if (!me) { camCut(G[0].id); return; }
+  const s = G.slice().sort((a, b) => V.len(V.sub(a.pos, me.p)) - V.len(V.sub(b.pos, me.p))), n = Math.min(s.length, 5), cur = s.findIndex(c => c.id === STUDIO.active);
+  camCut((cur < 0 || cur >= n ? s[0] : s[(cur + 1) % n]).id); }
 function studioProject() { return { v: 1, rec: STUDIO.recId, cams: STUDIO.cams, cuts: STUDIO.cuts, presets: STUDIO.presets, nextId: STUDIO.nextId, active: STUDIO.active }; }
-function studioLoadProject(p) { STUDIO.cams = p.cams || []; STUDIO.cuts = (p.cuts || []).sort((a, b) => a.t - b.t); STUDIO.presets = p.presets || []; STUDIO.nextId = p.nextId || (Math.max(0, ...STUDIO.cams.map(c => c.id)) + 1); STUDIO.active = p.active || (STUDIO.cams[0] && STUDIO.cams[0].id); STUDIO.auto.clear(); }
+function studioLoadProject(p) { STUDIO.cams = p.cams || []; STUDIO.cuts = (p.cuts || []).sort((a, b) => a.t - b.t); STUDIO.presets = p.presets || []; STUDIO.nextId = p.nextId || (Math.max(0, ...STUDIO.cams.map(c => c.id)) + 1); STUDIO.active = p.active || (STUDIO.cams[0] && STUDIO.cams[0].id); STUDIO.auto.clear();
+  /* older projects: key 8 becomes the trackside cameras (the old halfway camera keeps its shots, on a spare key), and the broadcast cameras are added */
+  if (RALLY.path && !STUDIO.cams.some(c => c.group === 'trackside')) { const old = STUDIO.cams.find(c => c.slot === 7); if (old) old.slot = -1; studioTrackside(); if (old) old.slot = camFree(); }
+  if (RALLY.path) studioBroadcast(); }
 function studioDirty() { STUDIO.dirty = performance.now(); }
 setInterval(() => { if (STUDIO.dirty && performance.now() - STUDIO.dirty > 800 && STUDIO.recId) { STUDIO.dirty = 0; store.set('studioProject:' + STUDIO.recId, studioProject()); } }, 500);
 /* saving a race keeps it in this browser (listed in the menu under Saved races, edits and all); a file can be downloaded too */
@@ -266,7 +283,7 @@ addEventListener('keydown', e => { if (!REPLAY.on || document.getElementById('as
   if (STUDIO.waitKey) { const i = KEYS36.indexOf(c); if (i >= 0) { const cam = camById(STUDIO.waitKey), slot = STUDIO.bank * 36 + i, other = STUDIO.cams.find(x => x.slot === slot); if (other && other !== cam) other.slot = cam.slot; cam.slot = slot; studioDirty(); } STUDIO.waitKey = null; studioDraw(); return; }
   const ki = KEYS36.indexOf(c);
   if (ki >= 0 && sh && ki <= 9) { const cam = camById(STUDIO.active); if (cam && cam.type === 'cluster') { if (ki === 9) camCut(cam.id, -1); else if (ki < cam.subs.length) camCut(cam.id, ki); } return; }
-  if (ki >= 0) { const cam = STUDIO.cams.find(x => x.slot === STUDIO.bank * 36 + ki); if (cam) camCut(cam.id); return; }
+  if (ki >= 0) { const cam = STUDIO.cams.find(x => x.slot === STUDIO.bank * 36 + ki); if (cam && cam.group === 'trackside') studioCutTrackside(); else if (cam) camCut(cam.id); return; }
   if (c === 'Space') R.playing = !R.playing; else if (c === 'Comma' || c === 'Period') { R.playing = false; R.t = clamp(R.t + (c === 'Period' ? 1 : -1) / 60, 0, recDur(R.rec)); }
   else if (c === 'Minus' || c === 'Equal') { let i = SPEEDS.findIndex(s => s >= R.speed - 1e-6); if (i < 0) i = SPEEDS.length - 1; R.speed = SPEEDS[clamp(i + (c === 'Equal' ? (SPEEDS[i] > R.speed + 1e-6 ? 0 : 1) : -1), 0, SPEEDS.length - 1)]; R.playing = true; }
   else if (c === 'Home') R.t = 0; else if (c === 'End') R.t = recDur(R.rec); else if (c === 'Tab') { STUDIO.bank = (STUDIO.bank + 1) % Math.max(1, Math.ceil((Math.max(0, ...STUDIO.cams.map(x => x.slot)) + 1) / 36) + 1); }
