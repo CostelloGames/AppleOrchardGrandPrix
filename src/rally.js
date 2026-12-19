@@ -322,7 +322,7 @@ function rallyRecords() { const C = RALLY.course, out = [];
   for (const d of [1, -1]) { const pre = C.id !== 'eight' ? C.id + '_' : '', you = store.get('rallyBest_' + pre + d, 0), ai = store.get('aiBest_' + C.id + '_' + d, 0), tot = store.get('rallyBest_' + pre + d + '_total3', 0);
     out.push(`<b>${d > 0 ? 'Forward' : 'Reverse'}</b>: your best lap ${you ? fmtT(you) : '—'} · AI best lap ${ai ? fmtT(ai) : '—'}${tot ? ` · your best 3 laps ${fmtT(tot)}` : ''}`); }
   say(`<b>${C.name}</b><br>` + out.join('<br>'), 7); }
-function stopRallyRace() { TRUCK.hold = false; RALLY.race = null; aiClear(); rallyBoard(null); const el = document.getElementById('rallyhud'); if (el) el.style.display = 'none'; }
+function stopRallyRace() { TRUCK.hold = false; TRUCK.frozen = false; RALLY.race = null; aiClear(); rallyBoard(null); const el = document.getElementById('rallyhud'); if (el) el.style.display = 'none'; }
 const fmtT = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); };
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'], ORDS = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 /* the race announcer: a different voice from the co-driver, loud and arcadey. Swap announce() for recorded clips later. */
@@ -347,7 +347,7 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
     el.innerHTML = ban + `<div style="font-size:14px">${R.laps} lap${R.laps > 1 ? 's' : ''} · ${d > 0 ? 'forward' : 'reverse'} · ${R.n} truck${R.n > 1 ? 's' : ''}</div><div style="font-size:12px;opacity:.85">${TRUCK.park ? `In park: rev it up, then shift into drive (${keyName('park')}) on GO to drop the clutch` : `In drive, held on the line · ${keyName('park')} for park to rev and launch`}</div>`;
     if (R.t <= .2) { R.st = 'run'; TRUCK.hold = false; R.clock = 0; if (R.jumped) { R.penalty = 10; R.launched = true; } R.lapStart = 0; R.wasPark = TRUCK.park; announce(R.laps > 1 ? 'Go! Lap one!' : 'Go! Final lap!'); rallyBanner(R, 'GO!', '#7ef07a', 1.4); } return; }
   /* the jump-start penalty: held on the line, the clock running, a countdown on screen */
-  if (R.penalty > 0) { R.penalty -= dt; TRUCK.hold = R.penalty > 0; if (!TRUCK.hold) rallyBanner(R, 'GO!', '#7ef07a', 1); else ban = `<div style="font:900 34px ui-monospace,monospace;color:#ff5a4a;-webkit-text-stroke:2px #3a1606">JUMP START · ${Math.ceil(R.penalty)}</div>` + ban; }
+  if (R.penalty > 0) { R.penalty -= dt; TRUCK.hold = R.penalty > 0; TRUCK.frozen = TRUCK.hold; if (!TRUCK.hold) rallyBanner(R, 'GO!', '#7ef07a', 1); else ban = `<div style="font:900 34px ui-monospace,monospace;color:#ff5a4a;-webkit-text-stroke:2px #3a1606">JUMP START · ${Math.ceil(R.penalty)}</div>` + ban; }
   /* dropping the clutch: shift out of park with the engine revved, early in the race, and you get a launch. Best around 3500-4200 rpm; at the limiter it bogs. */
   if (!R.launched && R.clock < 6) { if (TRUCK.park) R.rev = TRUCK.rpm; else if (R.wasPark) { R.launched = true; const r = R.rev || 750, k = clamp((r - 1500) / 2200, 0, 1) * (r > 4400 ? .5 : 1);
       if (k > .05) { TRUCK.launchT = 1.6; TRUCK.launchK = 1 + .9 * k; for (const w of TRUCK.wheels) if (TRUCK.mode !== '2WD' || !w.front) w.w = Math.max(w.w, r / 600 * 2.2); say(r > 4400 ? 'Too many revs: wheelspin' : k > .8 ? '<b>Perfect launch!</b>' : k > .4 ? 'Good launch' : 'Weak launch, rev it higher', 1.6); }

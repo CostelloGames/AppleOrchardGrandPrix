@@ -206,6 +206,8 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     const lowB = B.x[1] - groundH(B.x[0], B.x[2]) < 2.6, hs = Math.hypot(B.v[0], B.v[2]);
     if (!(inW && lowB && up[1] < .7 && hs > 1.5)) T.wasCaught = false;
     if (inW && lowB && up[1] < .7 && hs > 1.5 && (S.raceWaterCatch ?? true)) { if (!T.wasCaught && typeof splashBlast === 'function') { T.wasCaught = true; splashBlast(B, 2.5 * Math.max(1, hs / 8) * (S.raceWaterBlast ?? 1)); T.blastT = .06; }   /* the moment it hits: the big one */ const k = Math.exp(-dt * 5 * (S.raceWaterStop ?? 1)); B.v[0] *= k; B.v[2] *= k; T.blastT = (T.blastT || 0) - dt; if (T.blastT <= 0 && typeof splashBlast === 'function') { splashBlast(B, Math.min(2.5, hs / 8) * (S.raceWaterBlast ?? 1)); T.blastT = .06; } } }
+  /* a jump-start penalty: the truck is dead on the line, whatever you press */
+  if (T.frozen) { B.v[0] = 0; B.v[2] = 0; if (B.v[1] > 0) B.v[1] = 0; B.w = [0, 0, 0]; for (const w of T.wheels) w.w = 0; }
   if (T.stuckT > 1.2) { const s = T.reverse ? -1 : 1, fh = Math.hypot(fwd[0], fwd[2]) || 1, a = 4 * Math.min(1, (T.stuckT - 1.2) * 2) * T.throttle;
     B.v[0] += fwd[0] / fh * s * a * dt; B.v[2] += fwd[2] / fh * s * a * dt; B.v[1] += .8 * dt; } }
 

@@ -47,7 +47,8 @@ function raceMenuInit() {
     if (e.code === 'ArrowDown') { raceMenuPick((MENU.i + 1) % n); e.preventDefault(); } else if (e.code === 'ArrowUp') { raceMenuPick((MENU.i + n - 1) % n); e.preventDefault(); }
     else if (e.code === 'Enter') { raceMenuGo(); e.preventDefault(); } e.stopPropagation(); }, true);
   raceMenuShow(); }
-function raceMenuDraw() { const m = MENU.el; m.textContent = '';
+function raceMenuDraw() { const m = MENU.el, op = m.querySelector('.panel'), keepY = op ? op.scrollTop : 0, keepM = m.scrollTop; m.textContent = '';
+  requestAnimationFrame(() => { const np = m.querySelector('.panel'); if (np) np.scrollTop = keepY; m.scrollTop = keepM; });   /* picking something keeps the menu where it was */
   const add = (p, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; p.append(e); return e; };
   const P = add(m, 'div', '', 'panel'), rgb = c => 'rgb(' + c.map(v => Math.round(v)).join(',') + ')', sk = RT_SKINS[+MENU.skin - 1], mk = RT_MAPS[+MENU.map - 1], C0 = COURSES[MENU.i];
   add(P, 'h1', 'Apple Orchard Grand Prix');

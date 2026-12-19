@@ -12,6 +12,7 @@ function recapCamsFor(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]
     wheel: recapCam('gimbal', 'Auto · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
     rear: recapCam('gimbal', 'Auto · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
     side: recapCam('rigid', 'Auto · side ' + k, k, c => { c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; }),
+    hood: recapCam('rigid', 'Auto · hood ' + k, k, c => { c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; }),
     heli: recapCam('orbit', 'Auto · helicopter ' + k, k, c => { c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: k }; c.lens.fov = 24; c.stab.amt = .9; }) }; }
 /* read the race and cut it */
 function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams = []; for (let k = 0; k < N; k++) cams.push(recapCamsFor(k));
@@ -32,7 +33,18 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
   const shots = [], free = (a, b) => a >= 0 && b <= D && shots.every(s => b <= s.a || a >= s.b), put = (a, b, cam, spd) => { a = Math.max(0, a); b = Math.min(D, b); if (b - a > .4 && free(a, b)) { shots.push({ a, b, cam, spd }); return true; } return false; };
   for (const e of ev) { const C = cams[e.k];
     if (e.kind === 'eject') { const w = nearestTo(e.k, e.t, 35), fl = Math.min(3, e.tl + .5);
-      if (free(e.t - 1.3, e.t + fl + 1.6)) { if (w >= 0) put(e.t - 1.3, e.t, cams[w].cab.id); else put(e.t - 1.3, e.t, C.chase.id); if (ejCam) { put(e.t, e.t + 1.2, ejCam.id, .5); put(e.t + 1.2, e.t + fl, ejCam.id); } if (w >= 0) put(e.t + fl, e.t + fl + 1.6, cams[w].cab.id); } }
+      /* when did he start to lose it? Look back from the ejection for the moment the truck tipped past 45 degrees */
+      let rs = e.t - .8; for (let tt = e.t; tt > e.t - 6 && tt > 0; tt -= .1) { const q = recCar(rec, e.k, tt).q; if (Q.rot(q, [0, 1, 0])[1] > .7) { rs = tt; break; } }
+      rs = Math.min(rs, e.t - .6); const a0 = Math.max(0, rs - 4.5), tcA = trackNear(pos(e.k, rs - 1.5)), tcB = trackNear(pos(e.k, e.t + fl * .5));
+      /* his drive (chase), the outside from a distance, back in over the bonnet as he loses it, his face panicking as it goes over,
+         then thrown out seen from a distance (or from another driver's bonnet if he can see it), then that driver's reaction. No ejection cam */
+      let seeW = false; if (w >= 0) { const wq = recCar(rec, w, e.t).q, l = Q.rot(Q.inv(wq), V.sub(pos(e.k, e.t), pos(w, e.t))); seeW = l[0] > 4 && Math.abs(l[2]) < l[0] * .6; }
+      if (free(a0, e.t + fl + 1.6)) { put(a0, rs - 2.8, C.chase.id); put(rs - 2.8, rs - 1.2, tcA && V.len(V.sub(tcA.pos, pos(e.k, rs))) < 110 ? tcA.id : C.heli.id); put(rs - 1.2, rs, C.hood.id); put(rs, e.t, C.cab.id, .7);
+        /* any other truck that can see him: its bonnet camera if he is ahead of it, its back-wheel camera if he is behind it */
+        const seen = []; for (let j = 0; j < N; j++) if (j !== e.k) { const pj = pos(j, e.t), d = V.len(V.sub(pos(e.k, e.t), pj)); if (d > 70) continue; const l = Q.rot(Q.inv(recCar(rec, j, e.t).q), V.sub(pos(e.k, e.t), pj));
+          if (l[0] > 4 && Math.abs(l[2]) < l[0] * .7) seen.push(cams[j].hood.id); else if (l[0] < -4 && Math.abs(l[2]) < -l[0] * .7) seen.push(cams[j].rear.id); }
+        const far = seen.length ? seen[Math.floor(hash1(e.t * 3.3 + e.k) * seen.length) % seen.length] : seeW ? cams[w].hood.id : tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 110 ? tcB.id : C.heli.id; put(e.t, e.t + 1.2, far, .5); put(e.t + 1.2, e.t + fl, far);
+        if (w >= 0) put(e.t + fl, e.t + fl + 1.6, cams[w].cab.id); } }
     else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); if (w >= 0) put(e.t + 1.4, e.t + 2.8, cams[w].cab.id); } }
     else if (e.kind === 'air') { const tc = trackNear(pos(e.k, e.t)); put(e.t - .8, e.t + 2.2, tc && V.len(V.sub(tc.pos, pos(e.k, e.t))) < 90 ? tc.id : C.heli.id); }
     else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) put(e.t - 2.2, e.t + .8, cams[e.b].rear.id); }
