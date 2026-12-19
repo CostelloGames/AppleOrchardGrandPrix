@@ -25,7 +25,7 @@ COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: []
     { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, bowl: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, bowl: true },
     { at: [-40, -215], H: 5, up: 20, gap: 28, dn: 30, table: true }] });
 /* Super 7: up from the farmhouse to the cider press, then east between Whoopsie Daisy and Big Air, and a giant berm at the far end to turn round on */
-COURSES.push({ id: 'super7', name: 'Super 7', bridge: false, jumpsN: 0, mudS: [], hw: 16, start: { at: [-10, 220] }, build: () => rallyPathCorners([[-10, 290, 40], [-10, -110, 50], [440, -110, 40], [440, -30, 40], [70, -30, 30], [70, 290, 40]]), smooth: 40, pad: 40, bank: .3,
+COURSES.push({ id: 'super7', name: 'Super 7', bridge: false, jumpsN: 0, mudS: [], hw: 16, start: { at: [-10, 220] }, build: () => rallyPathCorners([[-10, 290, 40], [-10, -110, 50], [440, -110, 40], [440, -30, 40], [70, -30, 30], [70, 290, 40]]), smooth: 40, pad: 40, bank: .3, slick: true, wood: true,
   bigBerm: [{ at: [440, -70], r: 75, bank: 2.2 }, { at: [30, 290], r: 70, bank: 1.3 }, { at: [-10, -110], r: 60, bank: 1 }, { at: [70, -30], r: 45, bank: .8 }] });
 /* a loop through corner points [x, z, radius], each corner rounded */
 function rallyPathCorners(C) { const P = [], n = C.length;
@@ -116,13 +116,13 @@ const rallyDs = (a, b) => { const L = RALLY.L, d = ((a - b) % L + L) % L; return
 /* --- heights along it: the smoothed hillside, rollers and jumps, up over the bridge and down under it --- */
 function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Float32Array(M), Hu = 3.7, Hl = 3.0, C = RALLY.course, br = RALLY.bridge, sw = C.smooth || 16;
   for (let i = 0; i < M; i++) { let s = 0, w = 0; for (let j = -sw; j <= sw; j++) { const p = path[(i + j + M) % M], g = Math.exp(-j * j / (sw * sw * .35)); for (const o of [-4, 0, 4]) { s += _gH0(p.x + p.n[0] * o, p.z + p.n[1] * o) * g; w += g; } } base[i] = s / w; }
-  for (let it = 0; it < (C.flat ? 120 : 6); it++) { const b2 = base.slice(); for (let i = 0; i < M; i++) base[i] = (b2[(i - 1 + M) % M] + 2 * b2[i] + b2[(i + 1) % M]) / 4; }
+  for (let it = 0; it < (C.flat ? 120 : C.slick ? 80 : 6); it++) { const b2 = base.slice(); for (let i = 0; i < M; i++) base[i] = (b2[(i - 1 + M) % M] + 2 * b2[i] + b2[(i + 1) % M]) / 4; }
   const bell = d => d < 20 ? 1 : d > 75 ? 0 : 1 - smooth((d - 20) / 55);
   /* jumps go where the course is straightest (away from the bridge), at least 150 m apart */
   const cand = path.filter(p => !br || (rallyDs(p.s, 0) > 140 && rallyDs(p.s, RALLY.sLow) > 140)).sort((a, b) => Math.abs(a.k) - Math.abs(b.k)), jumps = [];
   for (const p of cand) { if (jumps.length >= C.jumpsN) break; if (jumps.every(J => rallyDs(J.s, p.s) > 150)) jumps.push({ s: p.s, h: .75 + (jumps.length % 3) * .15, len: 22 }); }
   for (let i = 0; i < M; i++) { const s = path[i].s, dUp = br ? rallyDs(s, 0) : 1e9, dLo = br ? rallyDs(s, RALLY.sLow) : 1e9, wB = br ? clamp((Math.min(dUp, dLo) - 70) / 40, 0, 1) : .6;
-    let b = C.flat ? 0 : .09 * Math.sin(s * Math.PI * 2 / 13) + .05 * Math.sin(s * Math.PI * 2 / 7.3 + 1) + .22 * Math.sin(s * Math.PI * 2 / 31 + 2);
+    let b = C.flat || C.slick ? 0 : .09 * Math.sin(s * Math.PI * 2 / 13) + .05 * Math.sin(s * Math.PI * 2 / 7.3 + 1) + .22 * Math.sin(s * Math.PI * 2 / 31 + 2);
     for (const J of jumps) { const u = s - J.s; if (u > -J.len / 2 && u < J.len / 2) b += J.h * .5 * (1 + Math.cos(u / J.len * Math.PI * 2)); }
     let dip = 0; for (const Dp of C.dips || []) { const dd = Math.hypot(path[i].x - Dp.at[0], path[i].z - Dp.at[1]); if (dd < Dp.len) dip += Dp.h * .5 * (1 + Math.cos(dd / Dp.len * Math.PI)); }
     if (C.hills) b += C.hills.amp * (Math.sin(s * Math.PI * 2 / C.hills.per) + .45 * Math.sin(s * Math.PI * 2 / (C.hills.per * .43) + 1.3));
@@ -142,7 +142,9 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
   if (C.bank) { const raw = path.map(p => -Math.sign(p.k) * clamp(Math.abs(p.k) * 30, 0, 1)), M2 = path.length;
     for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-j * j / 40); a += raw[(i + j + M2) % M2] * g; w += g; } const v = a / w; path[i].bank = C.bank * Math.abs(v); path[i].bside = Math.sign(v) || 1; }
     /* a giant berm: one corner's wall made huge, a hill you ride up to turn round on */
-    for (const G of C.bigBerm || []) for (const p of path) { const d = Math.hypot(p.x - G.at[0], p.z - G.at[1]); if (d < G.r) p.bank = Math.max(p.bank, G.bank * Math.min(1, (G.r - d) / (G.r * .35)) * Math.min(1, p.bank / C.bank * 1.5)); } } }
+    for (const G of C.bigBerm || []) for (const p of path) { const d = Math.hypot(p.x - G.at[0], p.z - G.at[1]); if (d < G.r) p.bank = Math.max(p.bank, G.bank * Math.min(1, (G.r - d) / (G.r * .35)) * Math.min(1, p.bank / C.bank * 1.5)); }
+    /* and the banks smoothed along the road once more, so a wall never ripples */
+    if (C.slick) for (let it = 0; it < 30; it++) { const b2 = path.map(p => p.bank); for (let i = 0; i < M2; i++) path[i].bank = (b2[(i - 1 + M2) % M2] + 2 * b2[i] + b2[(i + 1) % M2]) / 4; } } }
 /* the road surface across its width: flat, except the outside of a banked corner curving up into a wall (so = sideways offset from the centre line) */
 function rallyRoadY(q, so, hw) { if (!q.bank) return q.y; const out = so * q.bside; return out <= 0 ? q.y : q.y + q.bank * hw * Math.pow(Math.min(out, hw * 1.25) / hw, 2); }
 
@@ -177,7 +179,8 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
     const e = Math.min(d1, d2); if (e > pad - 6) h = lerp(h, HG[k], (e - (pad - 6)) / 6);
     HG[k] = h;
     const o = k * 4, onRoad = e < hw + .4, qn = d1 <= d2 ? q1 : q2, sg = Math.sign((x - qn.x) * qn.n[0] + (z - qn.z) * qn.n[1]) || 1;
-    if (e < hw + 3) { GR[o] = clamp(128 + sg * Math.min(e, 10.5) * 12, 0, 255); GR[o + 1] = hw * 40; GR[o + 2] = 255; GR[o + 3] = 255; }
+    if (e < hw + 3) { GR[o] = clamp(128 + sg * Math.min(e, 10.5) * 12, 0, 255); GR[o + 1] = hw * 40; GR[o + 2] = 255; GR[o + 3] = 255;
+      if (Cdef.wood) { GR[o] = clamp(128 + sg * Math.min(e, 20) * 6, 0, 255); GR[o + 2] = e < hw + .4 ? 128 : 0; } }   /* a built track: planks, and where they are across the road */
     if (onRoad) { GT[k] = 1; GF[o] = 255; GF[o + 1] = GF[o + 2] = GF[o + 3] = 0;
       /* a few muddy stretches with standing water: the truck ahead throws it at your windscreen */
       if (RALLY.mudS.some(([a, b]) => qn.s > a && qn.s < b)) { const m = fbm(x * .15 + 3, z * .15, 2), pw = fbm(x * .2 + 9, z * .2 + 4, 2);

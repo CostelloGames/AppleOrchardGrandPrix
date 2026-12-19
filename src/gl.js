@@ -644,6 +644,10 @@ const GROUND_FS = `
     vec3 c = mix(grass, ff, smoothstep(.3,.7,forest + (n3-.5)*.4)); float m = forest > .5 ? 24. : 20.;
     /* roads, from the distance to the centre line: a hard ragged edge, ruts where the wheels run, a grass strip down the middle of the tracks */
     float d = abs(rr.r * 255. - 128.) / 12., w = max(rr.g * 255. / 40., 1.), gravel = rr.b; if (rr.a < .99) d = 99.;
+    /* a built track: wooden planks laid along it, each its own shade, dark seams between, a little grain */
+    if (gravel > .3 && gravel < .7 && rr.a > .99) { float lat = (rr.r * 255. - 128.) / 6., pf = lat / .55, pid = floor(pf), f = fract(pf), hh = fract(sin(pid * 12.9898) * 43758.5);
+      vec3 wd = mix(vec3(.52,.34,.19), vec3(.7,.49,.29), hh) * (.88 + .24*n2); wd *= .93 + .1 * sin(dot(vW.xz, vec2(.61, 1.17)) * 7. + n * 9. + hh * 20.);
+      float bj = fract((vW.x * .37 + vW.z * .41) / 3.1 + hh); if (f < .06 || f > .96 || bj < .015) wd *= .42; c = wd; m = 21.; d = 99.; }
     float edge = w * (.92 + (n3 - .5) * .25 + (fine - .5) * .06 * near);
     if (d < edge) { vec3 dirt = mix(vec3(.36,.28,.19), vec3(.44,.35,.24), n2) * (.9 + .2*n);
       if (gravel > .5) { dirt = mix(vec3(.42,.38,.32), vec3(.5,.46,.39), n2) * (.88 + .24*n); if (fine > 1. - .18*near) dirt *= fine2 > .5 ? 1.25 : .7; }

@@ -193,7 +193,13 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
   if (T.hand > .05) for (const w of rear) { const dw = T.hand * 6000 * sv('handbrake') * dt / I; w.w = Math.abs(w.w) <= dw ? 0 : w.w - Math.sign(w.w) * dw; }
   /* the rev limiter */
   const wMax = 5200 * 2 * Math.PI / 60 / Math.abs(ratio); for (const w of driven) if (Math.abs(w.w) > wMax * 1.02 && T.throttle > .05) w.w = Math.sign(w.w) * wMax * 1.02;
-  for (const w of T.wheels) { const dist = w.w * wR * dt; w.ang += dist / wR * sv('spinVis'); if (w.contact) T.odo += Math.abs(dist) / 4; } }
+  for (const w of T.wheels) { const dist = w.w * wR * dt; w.ang += dist / wR * sv('spinVis'); if (w.contact) T.odo += Math.abs(dist) / 4; }
+  /* unstick: high-centred (upright, on the gas, wheels not getting a bite, going nowhere) for over a second, and the truck gets a gentle shove the way you're driving.
+     Nothing changes while you're actually moving */
+  const loaded = T.wheels.filter(w => w.contact && w.load > 500).length, hsp = Math.hypot(B.v[0], B.v[2]);
+  if ((S.raceUnstick ?? true) && !T.park && T.throttle > .3 && up[1] > .6 && hsp < 1.2 && loaded < 3) T.stuckT = (T.stuckT || 0) + dt; else T.stuckT = 0;
+  if (T.stuckT > 1.2) { const s = T.reverse ? -1 : 1, fh = Math.hypot(fwd[0], fwd[2]) || 1, a = 4 * Math.min(1, (T.stuckT - 1.2) * 2) * T.throttle;
+    B.v[0] += fwd[0] / fh * s * a * dt; B.v[2] += fwd[2] / fh * s * a * dt; B.v[1] += .8 * dt; } }
 
 /* ---------- the trailer ---------- */
 const TRAILER = { body: null, hitched: false, wheels: [], cfg: null };
