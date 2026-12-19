@@ -19,10 +19,10 @@ const COURSES = [
 COURSES.push({ id: 'bigair', name: 'Big Air', bridge: false, jumpsN: 0, mudS: [], hw: 14, start: { at: [-10, -400] }, build: () => rallyPathRect(-40, 400, -400, -160, 45), smooth: 48, flat: true, pad: 50, bank: .22,
   /* a gigantic loop right round the Big oval: four long straights, 28 m wide, with the oval and its grandstands in the middle (you see the others flying on the far side).
      Monster gaps right across the road (clear them or drop into the pit), tabletops you can land on, and lane jumps on one side you can take or drive round. */
-  gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, pit: 1.6 }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, pit: 2.6, monster: true },
+  gaps: [{ at: [40, -400], lane: -8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, table: true }, { at: [120, -400], H: 6, up: 20, gap: 30, dn: 36, table: true },
     { at: [245, -400], lane: 7, w: 12, H: 3.4, up: 14, gap: 16, dn: 18, table: true }, { at: [300, -400], H: 4.5, up: 18, gap: 24, dn: 26, table: true },
-    { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, pit: 2.8, monster: true },
-    { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, pit: 2.8, monster: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, pit: 1.6 },
+    { at: [400, -330], H: 6.5, up: 22, gap: 34, dn: 40, table: true },
+    { at: [330, -160], lane: 0, w: 10, H: 3, up: 13, gap: 14, dn: 18, table: true }, { at: [235, -160], H: 6.5, up: 22, gap: 34, dn: 40, table: true }, { at: [110, -160], lane: 8, w: 10, H: 2.6, up: 12, gap: 12, dn: 16, table: true },
     { at: [-40, -215], H: 5, up: 20, gap: 28, dn: 30, table: true }] });
 function rallyPathRect(x0, x1, z0, z1, Rr) { const P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
   const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
