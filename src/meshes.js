@@ -89,9 +89,12 @@ function buildGroundMesh() { const N = MAP.n, n1 = N + 1, CH = 32, LO = 4, nc = 
   const gl = R.gl; const m = R.mesh(pos, col, null, idx); m.n = N * N * 6; m.chunks = chunks;
   m.gf = R.tex(n1, n1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, GF); m.gs = R.tex(n1, n1, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR, GSL); m.gr = R.tex(n1, n1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, GR); return m; }
 /* draw the ground squares that are in view: full detail near the camera, coarse beyond */
-function drawGround(gl, m, VP, cam) { gl.bindVertexArray(m.vao); const near = RACE.groundNear + 46, n2 = near * near; let tris = 0, fo = -1, fn = 0, lo = -1, ln = 0;
+/* how far off the side of the picture a square's middle can be and still have its edge in view. It grows with zoom: through a long lens a
+   square whose middle is just off the side still fills the picture (a fixed 2.5 threw the ground away and left the trucks over the sea) */
+function vpSideR(VP) { return Math.max(2.5, Math.hypot(VP[0], VP[4], VP[8]) * 1.5 + Math.hypot(VP[3], VP[7], VP[11])); }
+function drawGround(gl, m, VP, cam) { gl.bindVertexArray(m.vao); const sx = vpSideR(VP); const near = RACE.groundNear + 46, n2 = near * near; let tris = 0, fo = -1, fn = 0, lo = -1, ln = 0;
   /* squares that sit next to each other in the index list are joined into one draw (the same triangles, fewer calls) */
-  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * 2.5) continue;
+  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * sx) continue;
     const dx = c.x - cam[0], dz = c.z - cam[2];
     if (dx * dx + dz * dz < n2) { if (fo >= 0 && fo + fn * 4 === c.off) fn += c.n; else { if (fo >= 0) gl.drawElements(gl.TRIANGLES, fn, m.it, fo); fo = c.off; fn = c.n; } tris += c.n / 3; }
     else { if (lo >= 0 && lo + ln * 4 === c.offLo) ln += c.nLo; else { if (lo >= 0) gl.drawElements(gl.TRIANGLES, ln, m.it, lo); lo = c.offLo; ln = c.nLo; } tris += c.nLo / 3; } }
@@ -106,8 +109,8 @@ function mbFinishChunked(b, cell = 48) { const nt = b.i.length / 3, groups = new
     chunks.push({ off, n: g.length * 3, x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 }); }
   const m = R.mesh(new Float32Array(b.p), new Uint8Array(b.c), new Float32Array(b.uv), idx); m.chunks = chunks; m.ib = bytes; return m; }
 /* draw the squares of a chunked model that are in view and within `far` metres (beyond that the haze has them) */
-function drawChunks(gl, m, VP, cam, far) { gl.bindVertexArray(m.vao); let tris = 0, o = -1, n = 0;
-  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r || cw > far + c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * 2.5) continue;
+function drawChunks(gl, m, VP, cam, far) { gl.bindVertexArray(m.vao); const sx = vpSideR(VP); let tris = 0, o = -1, n = 0;
+  for (const c of m.chunks) { const cw = VP[3] * c.x + VP[7] * c.y + VP[11] * c.z + VP[15]; if (cw < -c.r || cw > far + c.r) continue; const cx = VP[0] * c.x + VP[4] * c.y + VP[8] * c.z + VP[12]; if (Math.abs(cx) > cw + c.r * sx) continue;
     if (o >= 0 && o + n * m.ib === c.off) n += c.n; else { if (o >= 0) gl.drawElements(gl.TRIANGLES, n, m.it, o); o = c.off; n = c.n; } tris += c.n / 3; }
   if (o >= 0) gl.drawElements(gl.TRIANGLES, n, m.it, o); m.drawn = tris; }
 /* sparse grass tufts on the open ground */
