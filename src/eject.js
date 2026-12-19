@@ -142,8 +142,13 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
 function ejMesh() { if (EJ.mesh) return EJ.mesh; const b = MB(), v = [[-12, -8], [12, -8], [12, 13], [-12, 13]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.mesh = mbFinish(b); }
 /* in the air: terrified the whole way (Panicked). Some of them (about 4 in 10, picked per ejection) wince in pain partway up and then their
    heart gives out: eyes X'd out, mouth hanging open, arms and legs gone still, before they ever hit the ground. 0 terrified, 1 pain, 2 dead */
-function ejHeart(ev, dt) { ejAt(ev, ev.t0); if (ev.tl < .9 || hash1(ev.t0 * 9.13 + ev.k * 4.1 + (ev.pas ? 3.3 : 0)) > .4) return 0;
-  const td = ev.tl * (.5 + .25 * hash1(ev.t0 * 2.77 + ev.k)); return dt >= td ? 2 : dt >= td - .45 ? 1 : 0; }
+function ejHeart(ev, dt) { ejAt(ev, ev.t0); if (ev.tl < .9) return 0; const r = hash1(ev.t0 * 9.13 + ev.k * 4.1 + (ev.pas ? 3.3 : 0));
+  if (r < .3) { const td = ev.tl * (.5 + .25 * hash1(ev.t0 * 2.77 + ev.k)); return dt >= td ? 2 : dt >= td - .45 ? 1 : 0; }   /* the heart gives out */
+  if (r < .6 && ev.tl > 1.4) { for (const [a, b] of ejFaints(ev)) { if (dt >= a && dt < b) return 3; if (dt >= b && dt < b + .6) return 4; } }   /* faints, comes to screaming */
+  return 0; }
+/* the faints of a flier who passes out: [start, end] times into the flight; he comes round before he lands, sometimes more than once */
+function ejFaints(ev) { if (ev._fs) return ev._fs; const L = [], H = q => hash1(ev.t0 * 4.37 + ev.k * 1.9 + (ev.pas ? 2.2 : 0) + q * 3.3); let t = ev.tl * (.12 + .15 * H(1));
+  for (let n = 0; n < 4; n++) { const len = .45 + .4 * H(2 + n), e = t + len; if (e > ev.tl - .35) break; L.push([t, e]); t = e + .6 + .5 * H(10 + n); } return ev._fs = L; }
 /* he starts near upright and turns slowly in front of the camera: each flight its own start tilt, speed and direction (worked out from the
    event, so the replay matches); on landing he rights himself */
 function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev.pas ? 5.3 : 0)), h2 = hash1(ev.t0 * 3.17 + ev.k * 1.9 + (ev.pas ? 2.9 : 0)), a0 = (h1 - .5) * 1.1, w = (h2 < .5 ? -1 : 1) * (.9 + 1.4 * Math.abs(h2 - .5) * 2);
@@ -165,9 +170,11 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' &
   let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N)), an = ejSpin(a);
   const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04;
   const M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
-  rtPaint(gl, U, null, k === 0, k - 1); const hf = a.st === 'fly' ? ejHeart(a.ev, a.dt) : 0, ph = a.dt * (a.st === 'fly' ? (hf === 2 ? 0 : 13) : 3);
-  gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, hf === 2 ? .25 : Math.sin(ph), hf === 2 ? -.4 : Math.sin(ph * 1.37 + 1), 0, 0); gl.uniform4f(U.uDrvC, 0, 1, hf === 2 ? 1 : 0, 0);
-  const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19); drvDeluxeSet(gl, U, row, a.st !== 'fly' ? 0 : hf === 0 ? 6 : hf === 1 ? 10 : 2); ejBodyCols(gl, U, row, false);
+  rtPaint(gl, U, null, k === 0, k - 1); const hf = a.st === 'fly' ? ejHeart(a.ev, a.dt) : 0, limp = hf === 2 || hf === 3, ph = a.dt * (a.st === 'fly' ? 13 : 3);
+  /* limp (dead or out cold): arms and legs drift slowly in the wind, not frozen; otherwise flailing */
+  const bx = limp ? .55 + .3 * Math.sin(a.dt * 2.3) : Math.sin(ph), by = limp ? -.55 + .3 * Math.sin(a.dt * 1.9 + 1) : Math.sin(ph * 1.37 + 1);
+  gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, bx, by, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, hf === 2 ? 1 : 0, 0);
+  const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19); drvDeluxeSet(gl, U, row, a.st !== 'fly' ? 0 : [6, 10, 2, 14, 2][hf]);   /* terrified, pain, dead (X eyes), out cold (Z's), came round (shocked) */ ejBodyCols(gl, U, row, false);
   if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.25 + a.lt * .25, 0, .5) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
   draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); if (U.uDrvE) gl.uniform4f(U.uDrvE, 0, 0, 0, 0); lkPaintOff(gl, U); }
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!ejOn()) return; try { ejMarksDraw(gl, U, EJ.ID || (EJ.ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); } catch (e) { console.warn('marks', e); } try { const L = REPLAY.on ? (REPLAY.rec.ej || []) : EJ.live, now = REPLAY.on ? REPLAY.t : TIME; for (const ev of L) { const a = ejAt(ev, now); if (a && a.st !== 'done' && V.len(V.sub(a.p, CAM.pos)) < 140) ejDraw(gl, U, draw, a, ev.k); } } catch (e) { console.warn('eject draw', e); } }; }
