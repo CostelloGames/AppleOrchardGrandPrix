@@ -104,6 +104,10 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
       const sc = []; let cur = null, since = 0; for (let t = 0; t < D; t += .25) { const live = cur && sees(cur, t) >= 0; if (live && t - since < 7) continue;
         let pick = null, pv = -1; for (const c of G) { if (c === cur && live) continue; const v = sees(c, t + .4); if (v > pv) { pv = v; pick = c; } } if (pick && pv >= 0) { sc.push({ t, cam: pick.id, sub: -1 }); cur = pick; since = t; } }
       if (sc.length) { sc[0].t = 0; out.splice(0, out.length, ...sc); } } }
+  /* test switch: drone shots only (wins over the other test switches). Acrobatic on the leader, then the rise, then rotate, round again */
+  if (S.raceRecapDrone) { const dr = (m, k) => recapCam('drone', 'Auto · drone ' + m + ' ' + k, k, c => { c.drone = { mode: m }; c.lens.fov = m === 'acro' ? 92 : m === 'rise' ? 40 : 46; c.fx.shake = false; c.fx.blur = false; c.ground.clear = .6; c.group = 'drone'; });
+    const sc = []; let t = 0, i = 0; while (t < D - 1) { const m = ['acro', 'rise', 'rotate'][i % 3], len = m === 'acro' ? 15 : m === 'rise' ? 9 : 7, k = leader(t); sc.push({ t, cam: dr(m, k).id, sub: -1, fixed: true }); t += len; i++; }
+    out.splice(0, out.length, ...sc); }
   /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
      (worked out in real time, so the slow-motion stretches are allowed for) */
   const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;
