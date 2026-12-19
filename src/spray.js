@@ -23,7 +23,7 @@ function sprayEmit(B, w, spd, dt, near) {
     SPR.age[i] = 0; SPR.life[i] = (kind === 0 ? .55 : .75) + r3 * .3; SPR.size[i] = (kind === 0 ? .28 : .15) + r2 * (kind === 0 ? .26 : .14) * big; SPR.kind[i] = kind;
     SPR.rgb[o] = Math.min(255, c[0] * tone); SPR.rgb[o + 1] = Math.min(255, c[1] * tone); SPR.rgb[o + 2] = Math.min(255, c[2] * tone); } if (w._sp > 3) w._sp = 0; }
 function spraySim(dt) { if (!(dt > 0)) return;
-    const cam = CAM.pos, list = [TRUCK]; if (typeof AIS !== 'undefined' && typeof aiOn !== 'undefined' && aiOn) for (const A of AIS) list.push(A);
+    const cam = CAM.pos, list = [TRUCK]; if (typeof AIS !== 'undefined' && AIS.length) for (const A of AIS) list.push(A);
     for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2]); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
       for (const w of T.wheels) sprayEmit(B, w, spd, dt, near); }
     for (let i = 0; i < SPR.n; i++) { SPR.age[i] += dt; const o = i * 3; if (SPR.age[i] >= SPR.life[i]) { SPR.life[i] = 0; continue; }

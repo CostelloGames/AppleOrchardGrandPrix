@@ -133,12 +133,12 @@ function clusterMake(n) { const c = camAdd(camDefaults('cluster'), 'Cluster ' + 
 const SPD_OPTS = [[2, '2×'], [1.5, '1.5×'], [1, 'Full speed'], [.75, '¾×'], [.5, '½×'], [.33, '⅓×'], [.25, '¼×'], [.15, '0.15×'], [.1, '0.1×']];
 const EASE_OPTS = [[0, 'Snap'], [.35, 'Quick ramp'], [1, 'Slow ramp']];
 const spdLabel = v => { const o = SPD_OPTS.find(x => Math.abs(x[0] - v) < 1e-3); return o ? (o[0] === 1 ? '1×' : o[1]) : v + '×'; };
-function cutSpeed(c) { if (!c) return 1; if (c.spd !== undefined && c.spd !== null) return c.spd; const cam = camById(c.cam); return cam && cam.spd ? cam.spd : 1; }
-function cutEase(c) { if (!c) return .35; if (c.ease !== undefined && c.ease !== null) return c.ease; const cam = camById(c.cam); return cam && cam.ease !== undefined ? cam.ease : .35; }
+/* slow motion belongs to a cut on the timeline, never to a camera: a cut with no speed of its own plays at normal speed */
+function cutSpeed(c) { return c && c.spd !== undefined && c.spd !== null ? c.spd : 1; }
+function cutEase(c) { return c && c.ease !== undefined && c.ease !== null ? c.ease : .35; }
 function studioRate(dt) { const t = REPLAY.t; let target = 1, ease = .35;
   if (STUDIO.slowOn) { target = STUDIO.slowSpd; ease = STUDIO.slowEase; }
   else if (STUDIO.mode === 'program' && STUDIO.cuts.length && !STUDIO.recBc) { const c = cutAt(t); target = cutSpeed(c); ease = cutEase(c); }
-  else { const a = onAir(t); if (a && a.cam.spd) { target = a.cam.spd; ease = a.cam.ease ?? .35; } }
   if (target !== STUDIO.prevTarget) { STUDIO.trEase = target !== 1 ? ease : STUDIO.lastEase ?? ease; STUDIO.prevTarget = target; } if (target !== 1) STUDIO.lastEase = ease;
   const e = STUDIO.trEase; if (!(e > 0) || !(dt > 0)) STUDIO.rate = target; else { STUDIO.rate += (target - STUDIO.rate) * (1 - Math.exp(-dt / (e / 3))); if (Math.abs(STUDIO.rate - target) < .003) STUDIO.rate = target; }
   return STUDIO.rate; }
@@ -353,8 +353,6 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
   const chk = (o, path, label) => { const r = row(label), i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!getP(o, path); i.onchange = () => { if (cam.locked) { i.checked = !!getP(o, path); return; } setP(o, path, i.checked); ch(); studioDraw(); }; r.append(i); return i; };
   sec('ON AIR'); { const r = row('Name'), i = document.createElement('input'); i.type = 'text'; i.value = cam.name; i.onchange = () => { cam.name = i.value; ch(); studioDraw(); }; r.append(i); }
   { const r = row('Key'); const k = document.createElement('span'); k.className = 'kc'; k.textContent = camKey(cam); r.append(k); btn(r, STUDIO.waitKey === cam.id ? 'press a key…' : 'Change', () => STUDIO.waitKey = cam.id); }
-  { const r = row('Plays at'), s = document.createElement('select'); for (const [v, n] of SPD_OPTS) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = cam.spd || 1; s.title = 'A slow-motion camera: the replay slows down whenever the broadcast cuts to it'; s.onchange = () => { cam.spd = +s.value === 1 ? undefined : +s.value; ch(); studioDraw(); }; r.append(s);
-    if (cam.spd) { const e = document.createElement('select'); for (const [v, n] of EASE_OPTS) { const op = document.createElement('option'); op.value = v; op.textContent = n; e.append(op); } e.value = cam.ease ?? .35; e.onchange = () => { cam.ease = +e.value; ch(); }; r.append(e); } }
   { const r = row('Kind'), s = document.createElement('select'); for (const [v, n] of CAM_TYPES) { const op = document.createElement('option'); op.value = v; op.textContent = n; s.append(op); } s.value = cam.type; s.disabled = cam.type === 'cluster'; s.onchange = () => { if (!cam.locked) camSetType(cam, s.value, R.t); studioDraw(); }; r.append(s); }
   { const r = row(''); btn(r, cam.locked ? '🔒 Locked' : 'Lock', () => { cam.locked = !cam.locked; ch(); }, cam.locked ? 'on' : ''); btn(r, 'Copy', () => { const c = JSON.parse(JSON.stringify(cam)); c.id = STUDIO.nextId++; camAdd(c, cam.name + ' copy'); camCut(c.id); });
     btn(r, 'Delete', () => { if (STUDIO.cams.length < 2) return; STUDIO.cams.splice(STUDIO.cams.indexOf(cam), 1); STUDIO.cuts = STUDIO.cuts.filter(c => c.cam !== cam.id); STUDIO.active = STUDIO.cams[0].id; ch(); });
@@ -393,9 +391,9 @@ function studioTimeline() { const U = STUDIO.ui; U.tlb.textContent = ''; const b
   b('Add cut here (Ins)', cutInsert); b('Remove cut (Del)', cutDelete, '', 'Remove the selected cut'); b('Cut uses on-air camera', () => { if (STUDIO.selCut >= 0) { const c = STUDIO.cuts[STUDIO.selCut]; c.cam = STUDIO.active; c.sub = STUDIO.sub; studioDirty(); } }, '', 'Or double-click the cut');
   b('Clear all cuts', async () => { if (await askYes('Remove every cut from the broadcast?')) { STUDIO.cuts = []; STUDIO.selCut = -1; studioDirty(); studioDraw(); } });
   if (STUDIO.selCut >= 0 && STUDIO.cuts[STUDIO.selCut]) { const c = STUDIO.cuts[STUDIO.selCut], lab = document.createElement('span'); lab.textContent = '  This cut plays at '; U.tlb.append(lab);
-    const sp = document.createElement('select'); const o0 = document.createElement('option'); o0.value = 'cam'; o0.textContent = "the camera's speed (" + spdLabel((camById(c.cam) || {}).spd || 1) + ')'; sp.append(o0);
-    for (const [v, n] of SPD_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; sp.append(o); } sp.value = c.spd === undefined || c.spd === null ? 'cam' : c.spd; sp.style.flex = 'none';
-    sp.onchange = () => { c.spd = sp.value === 'cam' ? undefined : +sp.value; studioDirty(); studioDraw(); }; U.tlb.append(sp);
+    const sp = document.createElement('select');
+    for (const [v, n] of SPD_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; sp.append(o); } sp.value = cutSpeed(c); sp.style.flex = 'none';
+    sp.onchange = () => { c.spd = +sp.value === 1 ? undefined : +sp.value; studioDirty(); studioDraw(); }; U.tlb.append(sp);
     const ep = document.createElement('select'); for (const [v, n] of EASE_OPTS) { const o = document.createElement('option'); o.value = v; o.textContent = n; ep.append(o); } ep.value = cutEase(c); ep.style.flex = 'none'; ep.title = 'Into and out of this cut\'s speed: a hard snap or a ramp';
     ep.onchange = () => { c.ease = +ep.value; studioDirty(); }; U.tlb.append(ep); }
   const h = document.createElement('span'); h.className = 'hint'; h.textContent = '  Click the strip to jump · drag a cut line to move it · the original race recording is never changed'; U.tlb.append(h); }
