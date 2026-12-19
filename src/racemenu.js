@@ -62,6 +62,7 @@ function raceMenuDraw() { const m = MENU.el; m.textContent = '';
       for (const c of col) add(sw, 'i').style.background = rgb(c.map(v => v * 255)); add(b, 'span', K.name.replace(' (original)', '')); b.onclick = () => { MENU.map = String(i + 1); setS('raceMap', i); raceMenuDraw(); }; }); }
   /* the sky, and a thunderstorm for any level */
   { const r = add(P, 'div', '', 'row'); add(r, 'span', 'Sky'); RACE_SKIES.forEach(([n], i) => { const b = add(r, 'button', n, +(S.raceSky ?? 0) === i ? 'on' : ''); b.onclick = () => { setS('raceSky', i); raceMenuDraw(); }; }); }
+  { const r = add(P, 'div', '', 'row'); add(r, 'span', 'Ejection'); for (const [n, v] of [['On', true], ['Off', false]]) { const b = add(r, 'button', n, (S.raceEject !== false) === v ? 'on' : ''); b.onclick = () => { setS('raceEject', v); raceMenuDraw(); }; } }
   { const r = add(P, 'div', '', 'row'); add(r, 'span', 'Weather'); for (const [n, v] of [['Clear', false], ['Thunderstorm', true]]) { const b = add(r, 'button', n, !!S.raceStorm === v ? 'on' : ''); b.onclick = () => { setS('raceStorm', v); raceMenuDraw(); }; } }
   /* the trucks: the paint colours, and who is driving */
   add(P, 'h2', 'Truck'); { const g = add(P, 'div', '', 'grid');
