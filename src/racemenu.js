@@ -1,7 +1,7 @@
 /* ===== race-only build: the course picker =====
    The game opens here. Pick a course, the laps and how many AI trucks, and race. When the race ends you come back here. */
 const MENU = { el: null, i: 0, open: false, busy: false, laps: '3', ai: '3', skin: '1', map: '1', pad: {}, timer: 0 };
-const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast' };
+const MENU_NOTES = { 'Figure eight': 'Bridge, jumps and mud', 'Ridge sprint': 'Up and over the ridge', 'Speedway': 'Flat, smooth and fast', 'Go-kart track': 'Small, twisty, up and down', 'Big oval': 'Wide and smooth, grandstands', 'Whoopsie Daisy': 'Doubles, whoops, walls, big jump' };
 /* this game is always dry and clear, with no extra effects: these settings are fixed every time it starts (the sun's place is not: see below) */
 const RACE_FIXED = { timeRun: false, weatherAuto: false, rainOn: false, stormClouds: 0, stormLightning: false, lightning: false, clouds: 20, fog: 100, snow: false,
   shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, ghostOn: false, beads: 0, mudSpray: 0, windshieldMud: false, glassDrops: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };

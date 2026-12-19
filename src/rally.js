@@ -7,9 +7,26 @@ const RALLY = { mudS: [], hw: 5.5, O: [-335, 156], path: null, L: 0, sLow: 0, de
 const COURSES = [
   { id: 'eight', name: 'Figure eight', bridge: true, jumpsN: 5, mudS: [[250, 290], [600, 645], [1110, 1150]], start: { frac: .75 }, build: () => rallyPathEight() },
   { id: 'ridge', name: 'Ridge sprint', bridge: false, jumpsN: 0, mudS: [], start: { at: [-88, 366] }, build: () => rallyPathRidge(), smooth: 22, dips: [{ at: [-90, 185], h: 2.6, len: 70 }] },
-  { id: 'speedway', name: 'Speedway', bridge: false, jumpsN: 0, mudS: [], start: { at: [-306, -134] }, build: () => rallyPathSpeedway(), smooth: 48, flat: true, pad: 60 } ];
+  { id: 'speedway', name: 'Speedway', bridge: false, jumpsN: 0, mudS: [], start: { at: [-306, -134] }, build: () => rallyPathSpeedway(), smooth: 48, flat: true, pad: 60 },
+  /* the go-kart track: small, snug and twisty, up and down over little hills, with bushes close in */
+  { id: 'kart', name: 'Go-kart track', bridge: false, jumpsN: 0, mudS: [], hw: 3.6, start: { at: [60, -255] }, build: () => rallyPathCP(KART_CP, 4), smooth: 6, hills: { amp: 2.2, per: 64 }, pad: 26 },
+  /* the big oval: long, smooth and wide for drifting side by side, banked a little in the turns, grandstands all round the outside */
+  { id: 'oval', name: 'Big oval', bridge: false, jumpsN: 0, mudS: [], hw: 9, start: { at: [250, -325] }, build: () => rallyPathOval(), smooth: 48, flat: true, pad: 60, bank: .35, stands: true },
+  /* Whoopsie Daisy: a motocross track for trucks. Three doubles on the first straight, a hard stop into a tight bermed hairpin, a row of whoops,
+     walls to ride of every size, and a big jump just before the finish line. Wide enough to go side by side. */
+  { id: 'whoops', name: 'Whoopsie Daisy', bridge: false, jumpsN: 0, mudS: [], hw: 8, start: { at: [175, 270] }, build: () => rallyPathCP(WHOOPS_CP, 4), smooth: 10, flat: true, pad: 50, bank: .6,
+    feats: [{ at: [215, 270], type: 'double' }, { at: [255, 270], type: 'double' }, { at: [295, 270], type: 'double' }, { at: [290, 190], type: 'whoops', n: 9 }, { at: [250, 60], type: 'whoops', n: 6 }, { at: [105, 175], type: 'big' }] } ];
+const KART_CP = [[30, -255], [100, -255], [116, -270], [100, -285], [30, -285], [15, -300], [30, -315], [100, -315], [116, -330], [100, -345], [30, -345], [2, -342], [-6, -320], [-6, -275], [4, -258]];
+const WHOOPS_CP = [[150, 270], [330, 270], [362, 250], [362, 210], [330, 190], [190, 190], [168, 176], [168, 154], [190, 140], [330, 140], [360, 116], [360, 84], [330, 60], [190, 60], [140, 62], [108, 90], [105, 150], [105, 220], [112, 256], [130, 270]];
+function rallyPathCP(Cp, iters) { const n = Cp.length, P = [];
+  for (let i = 0; i < n; i++) { const p0 = Cp[(i - 1 + n) % n], p1 = Cp[i], p2 = Cp[(i + 1) % n], p3 = Cp[(i + 2) % n], m = Math.max(2, Math.floor(Math.hypot(p2[0] - p1[0], p2[1] - p1[1])));
+    for (let k = 0; k < m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t, f = j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3); P.push([f(0), f(1)]); } }
+  return rallyResample(P, iters); }
+function rallyPathOval() { const cx = 250, cz = -270, L2 = 70, Rr = 55, P = [], line = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) P.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); };
+  const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
+  line([cx - L2, cz - Rr], [cx + L2, cz - Rr]); arc([cx + L2, cz], -Math.PI / 2, Math.PI / 2); line([cx + L2, cz + Rr], [cx - L2, cz + Rr]); arc([cx - L2, cz], Math.PI / 2, Math.PI * 1.5); return rallyResample(P, 2); }
 const COURSE_KEYS = ['path', 'L', 'sLow', 'jumps', 'startIdx', 'mudS', 'box', 'dgrid', 'bridge', 'walls'];
-function rallyUse(C) { if (typeof C === 'string') C = COURSES.find(c => c.id === C || c.name === C) || COURSES[0]; for (const k of COURSE_KEYS) RALLY[k] = C[k]; RALLY.course = C; return C; }
+function rallyUse(C) { if (typeof C === 'string') C = COURSES.find(c => c.id === C || c.name === C) || COURSES[0]; for (const k of COURSE_KEYS) RALLY[k] = C[k]; RALLY.hw = C.hw || 5.5; RALLY.course = C; return C; }
 function rallyStore() { const C = RALLY.course; for (const k of COURSE_KEYS) C[k] = RALLY[k]; }
 function rallyPick() { return rallyUse(S.rallyCourse || 'Figure eight'); }
 
@@ -77,8 +94,20 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
     let b = C.flat ? 0 : .09 * Math.sin(s * Math.PI * 2 / 13) + .05 * Math.sin(s * Math.PI * 2 / 7.3 + 1) + .22 * Math.sin(s * Math.PI * 2 / 31 + 2);
     for (const J of jumps) { const u = s - J.s; if (u > -J.len / 2 && u < J.len / 2) b += J.h * .5 * (1 + Math.cos(u / J.len * Math.PI * 2)); }
     let dip = 0; for (const Dp of C.dips || []) { const dd = Math.hypot(path[i].x - Dp.at[0], path[i].z - Dp.at[1]); if (dd < Dp.len) dip += Dp.h * .5 * (1 + Math.cos(dd / Dp.len * Math.PI)); }
+    if (C.hills) b += C.hills.amp * (Math.sin(s * Math.PI * 2 / C.hills.per) + .45 * Math.sin(s * Math.PI * 2 / (C.hills.per * .43) + 1.3));
     path[i].y = base[i] + b * wB + Hu * bell(dUp) - Hl * bell(dLo) - dip; path[i].jump = jumps.some(J => Math.abs(s - J.s) < J.len / 2); }
-  RALLY.jumps = jumps; }
+  RALLY.jumps = jumps;
+  /* shaped features: doubles (a kicker, a gap, a landing), rows of whoops, and the big one; placed at the course point nearest each given spot */
+  for (const F of C.feats || []) { let bi = 0, bd = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - F.at[0], p.z - F.at[1]); if (d < bd) { bd = d; bi = i; } }); const s0 = path[bi].s;
+    const shape = u => { if (F.type === 'whoops') { const n = F.n || 8; return u >= 0 && u < n * 6 ? .75 * .5 * (1 - Math.cos(u / 6 * Math.PI * 2)) : 0; }
+      const big = F.type === 'big', H = big ? 3.4 : 1.7, up = big ? 18 : 10, gap = big ? 16 : 9, dn = big ? 24 : 13;
+      if (u >= 0 && u < up) return H * Math.pow(u / up, 1.4); if (u >= up && u < up + gap) return -.2; if (u >= up + gap && u < up + gap + dn) return H * (1 - (u - up - gap) / dn); return 0; };
+    for (const p of path) { let u = p.s - s0; if (u < -RALLY.L / 2) u += RALLY.L; if (u > RALLY.L / 2) u -= RALLY.L; const h = shape(u); if (h) { p.y += h; p.jump = true; } } }
+  /* banks: the outside of each corner rises into a wall to ride, taller the tighter the corner (smoothed along the road) */
+  if (C.bank) { const raw = path.map(p => clamp(Math.abs(p.k) * 30, 0, 1)), sg = path.map(p => -Math.sign(p.k) || 1), M2 = path.length;
+    for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -10; j <= 10; j++) { const g = Math.exp(-j * j / 30); a += raw[(i + j + M2) % M2] * g; w += g; } path[i].bank = C.bank * a / w; path[i].bside = sg[i]; } } }
+/* the road surface across its width: flat, except the outside of a banked corner curving up into a wall (so = sideways offset from the centre line) */
+function rallyRoadY(q, so, hw) { if (!q.bank) return q.y; const out = so * q.bside; return out <= 0 ? q.y : q.y + q.bank * hw * Math.pow(Math.min(out, hw * 1.25) / hw, 2); }
 
 /* --- carve it into the ground --- */
 function rallySmoothLand(Cdef, i0, i1, j0, j1) { const N = MAP.n, W = i1 - i0 + 1, Hh = j1 - j0 + 1, keep = new Uint8Array(W * Hh);
@@ -104,8 +133,8 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
     let d2 = 1e9, q2 = null; for (const p of path) { if (rallyDs(p.s, q1.s) < 60) continue; const dx = p.x - x, dz = p.z - z, dd = dx * dx + dz * dz; if (dd < d2) { d2 = dd; q2 = p; } } d2 = Math.sqrt(d2);
     dg[(j - j0) * W + (i - i0)] = Math.min(d1, d2);
     if (COURSES.some(C2 => C2 !== Cdef && C2.box && rallyDistC(C2, x, z) < hw + 3)) continue;   /* never touch a course that's already built */
-    let h = HG[k]; const lim = d => Math.max(0, d - hwS) * kS;
-    if (d1 < hwS) h = q1.y; else { h = Math.min(h, q1.y + lim(d1)); h = Math.max(h, q1.y - lim(d1)); }
+    let h = HG[k]; const lim = d => Math.max(0, d - hwS) * kS, so1 = (x - q1.x) * q1.n[0] + (z - q1.z) * q1.n[1], y1 = rallyRoadY(q1, Math.sign(so1) * Math.min(Math.abs(so1), hwS), hw);
+    if (d1 < hwS) h = rallyRoadY(q1, so1, hw); else { h = Math.min(h, y1 + lim(d1)); h = Math.max(h, y1 - lim(d1)); }
     if (q2 && d2 < hwS + 40 && d1 >= hwS) { if (d2 < hwS) h = Math.max(h, q2.y); h = Math.min(h, q2.y + lim(d2)); if (d2 < d1 + 1.5) h = Math.max(h, q2.y - lim(d2)); }
     for (const [d, q] of [[d1, q1], [d2, q2]]) if (q && lowZone(q) && d < hwS + .6) h = q.y;   // the cutting under the bridge
     const e = Math.min(d1, d2); if (e > pad - 6) h = lerp(h, HG[k], (e - (pad - 6)) / 6);
@@ -118,7 +147,8 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
         if (m > .4) { GT[k] = 2; GF[o + 1] = 255; } if (pw > .52) { GT[k] = 3; GF[o + 1] = 255; GF[o + 2] = 255; HG[k] -= .07; } } } else if (e < hw + 2.5) { GF[o] = Math.max(GF[o], 150); GF[o + 1] = GF[o + 2] = 0; } }
   /* rock on the steep banks */
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * (N + 1) + i, sx = HG[k + 1] - HG[k - 1], sz = HG[k + N + 1] - HG[k - N - 1], sl = Math.hypot(sx, sz) / (2 * c);
-    GSL[k] = clamp((sl - .45) * 3, 0, 1) * 255; if (sl > .7 && GT[k] !== 1) GT[k] = 5; else if (GT[k] === 5 && sl < .5) GT[k] = 0; }
+    const wall = Cdef.bank && dg[(j - j0) * W + (i - i0)] < hw + 9;   /* a banked wall stays dirt, not rock */
+    GSL[k] = wall ? 0 : clamp((sl - .45) * 3, 0, 1) * 255; if (sl > .7 && GT[k] !== 1 && !wall) GT[k] = 5; else if (GT[k] === 5 && (sl < .5 || wall)) GT[k] = 0; }
   if (Cdef.bridge) rallyBridge(); }
 function rallyDist(x, z) { let m = 99; for (const C of COURSES) m = Math.min(m, rallyDistC(C, x, z)); return m; }
 function rallyDistC(C, x, z) { const B = C.box; if (!B) return 99; const i = Math.round((x + MAP.half) / MAP.cell), j = Math.round((z + MAP.half) / MAP.cell); if (i < B.i0 || i > B.i1 || j < B.j0 || j > B.j1) return 99; return C.dgrid[(j - B.j0) * (B.i1 - B.i0 + 1) + (i - B.i0)]; }
@@ -218,6 +248,17 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
     L([0, .42, -.11], [.07, .42, .07], pants); L([0, .42, .11], [.07, .42, .07], pants); L([0, 1.12, 0], [.1, .3, .19], shirt); L([0, 1.58, 0], [.11, .13, .1], skin);
     if (R() < .3) L([0, 1.73, 0], [.13, .04, .12], pal[Math.floor(R() * pal.length)]);   // a cap
     for (const s2 of [-1, 1]) { const up = pose < .35 || (pose < .55 && s2 > 0); if (up) L([0, 1.62, s2 * .27], [.05, .26, .05], shirt); else L([0, 1.12, s2 * .26], [.05, .28, .05], shirt); } }
+  /* grandstands all round the outside (the oval): five concrete steps rising away from the track, packed with fans, some on their feet */
+  if (RALLY.course.stands) { let cx = 0, cz = 0; for (const p of P) { cx += p.x; cz += p.z; } cx /= M; cz /= M; const SG = [[176, 172, 164], [156, 152, 146]];
+    for (let i = 0; i < M; i += 2) { const p = P[i], q = P[(i + 2) % M], sd = Math.hypot(p.x + p.n[0] - cx, p.z + p.n[1] - cz) > Math.hypot(p.x - p.n[0] - cx, p.z - p.n[1] - cz) ? 1 : -1, yaw = yawOf(p.t);
+      if (rallyDs(p.s, P[RALLY.startIdx].s) < 8) continue;   /* a gap at the start line */
+      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28;
+        box([x, g + hh, z], [2.15, hh, .56], SG[t % 2], 10, yaw);
+        for (let f = -1; f <= 1; f += 2) if (R() < .72) { const fx = x + p.t[0] * f * .9, fz = z + p.t[1] * f * .9, fy = g + hh * 2, shirt = pal[Math.floor(R() * pal.length)], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], stand = R() < .35;
+          const qy = Q.axis([0, 1, 0], Math.atan2(p.n[1] * sd, -p.n[0] * sd)), L = (lp, h2, col) => mbBox(b, V.add([fx, fy, fz], Q.rot(qy, lp)), h2, col, 10, null, pp => Q.rot(qy, pp));
+          L([0, stand ? .4 : .2, 0], [.09, stand ? .4 : .2, .17], [52, 58, 80]); const by = stand ? 1.05 : .75; L([0, by, 0], [.1, .27, .19], shirt); L([0, by + .42, 0], [.11, .13, .1], skin);
+          if (stand) for (const s2 of [-1, 1]) L([0, by + .5, s2 * .26], [.05, .24, .05], shirt); } }
+      if (i % 4 === 0) { const o = hw + 9.5, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o; addObst({ x, z, y: groundH(x, z), r: 3, h: 3 }); } } }
   }
 
 /* --- racing it: start line, countdown, laps, best times, wrong-way warning --- */
