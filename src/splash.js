@@ -75,7 +75,7 @@ function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length 
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 28); gl.bindVertexArray(null); }
   const out = new Float32Array((SPL.w.length * 3 + SPL.r.length * 6) * 8); let n = 0; const put = (p, u, v, k, s, al) => { out.set([p[0], p[1], p[2], u, v, k, s, al], n * 8); n++; };
   for (const W of SPL.w) { const f = W.t / W.life, al = W.a * (1 - f) * (1 - f) * Math.min(1, W.t * 25); put(W.p0, 0, .5, 0, W.seed, al); put(W.p1, 1, 0, 0, W.seed, al); put(W.p2, 1, 1, 0, W.seed, al); }
-  for (const Rr of SPL.r) { const f = Rr.t / Rr.life, rad = Rr.r0 + Rr.gr * Rr.t * (1 - f * .4), al = (1 - f) * (1 - f) * .9, [x, y, z] = Rr.c, P = (i, j) => [x + i * rad, y, z + j * rad];
+  for (const Rr of SPL.r) { const f = Rr.t / Rr.life, rad = Rr.r0 + Rr.gr * Rr.t * (1 - f * .4), al = (1 - f) * (1 - f) * splS('rippleAlpha', .9) / Math.max(.05, splS('splashAlpha', .55)), [x, y, z] = Rr.c, P = (i, j) => [x + i * rad, y, z + j * rad];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) put(P(i, j), i, j, 1, Rr.seed, al); }
   const lum = clamp((SKY.amb[0] + SKY.amb[1] + SKY.amb[2]) / 3 + (SKY.keyC[0] + SKY.keyC[1] + SKY.keyC[2]) / 3 * 1.1, .25, 1.15), base = [.78, .9, .96].map((v, i) => (v * .6 + SKY.hor[i] * .4) * lum);
   const P = SPL.prog; gl.useProgram(P.p); gl.uniformMatrix4fv(P.U.uVP, false, VP); gl.uniform3fv(P.U.uCol, base); gl.uniform1f(P.U.uAlpha, splS('splashAlpha', 0.55));

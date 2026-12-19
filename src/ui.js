@@ -152,8 +152,8 @@ const PANEL = [
     ['splashWidth', 'Width (how far it fans out sideways)', 1, .2, 3, .05], ['splashScatter', 'Scatter (how ragged)', 1, 0, 4, .05], ['splashAlpha', 'Opacity (lower = more see-through)', .55, .05, 1, .01],
     ['splashLife', 'How long it hangs in the air', 1, .3, 3, .05], ['splashRear', 'Rear tyres compared with the front', .6, 0, 1.5, .05], ['splashDrift', 'Drifting: the side of the truck throws a wave (0 = off)', 1, 0, 3, .05],
     ['raceWaterDrag', 'Water slows the truck (0 = not at all)', .5, 0, 3, .05], { chk: 'raceWaterCatch', label: 'Rolling into a puddle: the water catches the truck (big blast, it stops)', def: true },
-    { chk: 'raceRipples', label: 'Ripples on the water where the tyres went through', def: true }, ['rippleSize', 'Ripple size', 1, .2, 3, .05],
-    { btn: 'Copy my splash settings (paste them to Claude)', fn: () => { const ks = ['raceSplash', 'splashSize', 'splashSpeed', 'splashWidth', 'splashScatter', 'splashAlpha', 'splashLife', 'splashRear', 'splashDrift', 'raceWaterDrag', 'raceWaterCatch', 'raceRipples', 'rippleSize'];
+    { chk: 'raceRipples', label: 'Ripples on the water where the tyres went through', def: true }, ['rippleSize', 'Ripple size', 1, .2, 3, .05], ['rippleAlpha', 'Ripple opacity (lower = more see-through)', .9, .05, 1, .01],
+    { btn: 'Copy my splash settings (paste them to Claude)', fn: () => { const ks = ['raceSplash', 'splashSize', 'splashSpeed', 'splashWidth', 'splashScatter', 'splashAlpha', 'splashLife', 'splashRear', 'splashDrift', 'raceWaterDrag', 'raceWaterCatch', 'raceRipples', 'rippleSize', 'rippleAlpha'];
       const t = 'Splash settings: ' + ks.map(k => k + '=' + (S[k] === undefined ? 'default' : S[k])).join(', '); try { navigator.clipboard.writeText(t); } catch (e) { } say('Copied: ' + t, 8); } }]],
   ['Camera', [{ sel: 'camMode', label: 'Camera', opts: ['near', 'chase', 'far', 'low', 'high', 'cab', 'onboard', 'free'], def: 'chase' },
     { btn: 'Save how this camera looks now', fn: () => camLookSave() }, { btn: 'Lock / unlock this camera’s look', fn: () => camLookLock() }, { btn: 'Back to this camera’s saved look', fn: () => camLookApply(S.camMode, true) },
