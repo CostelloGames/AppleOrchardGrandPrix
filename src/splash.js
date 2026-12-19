@@ -50,9 +50,9 @@ function splashSim(dt) { if (!(dt > 0)) return; const g = 9.8 * .8;
   for (const Rr of SPL.r) Rr.t += dt / Math.max(.2, splS('rippleLife', 2));   /* ripples last longer with the duration slider */ SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
 function splashGather(dt) { const R0 = TRUCK_BASE.wheelR * sv('wheelSize');
   if (typeof REPLAY !== 'undefined' && REPLAY.on && REPLAY.rec) { const rec = REPLAY.rec; for (let k = 0; k < rec.n; k++) { const C = recCar(rec, k, REPLAY.t); if (!C) continue; const fwd = Q.rot(C.q, [1, 0, 0]), right = Q.rot(C.q, [0, 0, 1]);
-      if (Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2]) > 90) continue; splashDrift(C.p, fwd, right, C.wheels.map(w => w.hub), C.wheels.map(w => splashWet(w.cg)), C.v, dt, 'd' + k); C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
+      if (camSeenDist(Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2])) > 90) continue; splashDrift(C.p, fwd, right, C.wheels.map(w => w.hub), C.wheels.map(w => splashWet(w.cg)), C.v, dt, 'd' + k); C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
   const list = [TRUCK]; if (typeof AIS !== 'undefined') for (const A of AIS) list.push(A);
-  for (const T of list) { const B = T.body; if (!B || !T.wheels || Math.hypot(B.x[0] - CAM.pos[0], B.x[2] - CAM.pos[2]) > 90) continue; const fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]);
+  for (const T of list) { const B = T.body; if (!B || !T.wheels || camSeenDist(Math.hypot(B.x[0] - CAM.pos[0], B.x[2] - CAM.pos[2])) > 90) continue; const fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]);
     if (T.wheels.every(w => w.hub)) splashDrift(B.x, fwd, right, T.wheels.map(w => w.hub), T.wheels.map(w => w.contact && splashWet(w.gt)), B.v, dt, 'd' + (T === TRUCK ? 'p' : AIS.indexOf(T)));
     T.wheels.forEach((w, i) => { if (!w.contact || !w.hub) return; splashEmit(B.x, fwd, right, [0, 1, 0], w.hub, w.steer, w.gt, R0, dt, !!w.front, (T === TRUCK ? 'p' : 'a' + AIS.indexOf(T)) + '_' + i, B.v, w.slip || 0); }); } }
 function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length = 0; return; }

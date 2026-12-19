@@ -40,3 +40,7 @@ function extrudeXY(b, pts, z0, z1, col, mat, colIn) { const tri = earcut2(pts), 
   for (let k = 0; k < n; k++) { const a = pts[k], c = pts[(k + 1) % n], base = b.p.length / 3;
     mbVert(b, [a[0], a[1], z0], col, mat); mbVert(b, [c[0], c[1], z0], col, mat); mbVert(b, [c[0], c[1], z1], col, mat); mbVert(b, [a[0], a[1], z1], col, mat); b.i.push(base, base + 1, base + 2, base, base + 2, base + 3); } }
 function enterPlane() {} function enterHoe() {} function toDigSite() {}
+
+/* how far away something looks: a long lens makes it look closer, so in a replay the details (dust, spray, drivers, the full truck model) are drawn
+   by how big it is on screen, not by its distance. Live racing (the normal lens) is unchanged */
+function camSeenDist(d) { const R = typeof REPLAY !== 'undefined' && REPLAY.on; if (!R || typeof CAM === 'undefined' || !CAM.fov) return d; return d * Math.min(1, Math.tan(CAM.fov * Math.PI / 360) / Math.tan(30 * Math.PI / 180)); }

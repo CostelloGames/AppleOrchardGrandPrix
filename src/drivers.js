@@ -79,7 +79,7 @@ function drvSource() { if (REPLAY.on) return [REPLAY.rec, REPLAY.t]; if (REC.cur
 function drvPasFace(f, t) { const M = { 71: 47, 12: 48, 3: 1, 76: 5, 75: 4, 10: 77, 42: (Math.floor(t * 1.3) % 2 ? 8 : 9), 1: 5, 77: 2, 79: 3, 80: 1 }; return M[f] !== undefined ? M[f] : f; }
 let DRV_NOPAS = false, DRV_NO34 = false;   /* DRV_NO34: in your own cab, the faces are the front drawings (the owner prefers them there) */   /* set while the passenger is out of the truck */
 /* draw one driver (and, in the old pickup, the passenger) in truck T (the player is k = 0, AI truck k-1 is k) */
-function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = V.len(V.sub(B.x, cam)); if (dCam > 55) return;
+function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; const B = T.body, origin = mp, cam = CAM.pos, dCam = camSeenDist(V.len(V.sub(B.x, cam))); if (dCam > 55) return;
   const [rec, t] = drvSource(); let st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
   /* in the cab, live: when you look round, so does he (behind you = the mirror: eyes to the right as you see him) */
   if (typeof EJ !== 'undefined' && EJ.cut && EJ.cut.k === k && !REPLAY.on) st = Object.assign({}, st, { face: TIME - EJ.cut.t0 < 1.1 ? 2 : 3 });   /* the reaction shot: a gasp, then a laugh */

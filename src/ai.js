@@ -101,7 +101,7 @@ function aiLivery(A) { if (A.liv === undefined) { const mine = LIVERIES.findInde
 function aiDraw(gl, U, draw) { if (!MESH.truck || !AIS.length) return; const ws = sv('wheelSize'), wwid = sv('wheelWidth');
   const cf = V.norm(V.sub(CAM.at, CAM.pos));
   for (const A of AIS) { const B = A.body, toB = V.sub(B.x, CAM.pos), dist = V.len(toB); if (V.dot(toB, cf) < -6) continue;   /* behind the camera: not drawn */
-    const far = typeof RACE !== 'undefined' && MESH.truck.far && dist > RACE.truckFar;   /* a long way off: the lighter far model, no stickers */
+    const far = typeof RACE !== 'undefined' && MESH.truck.far && camSeenDist(dist) > RACE.truckFar;   /* a long way off: the lighter far model, no stickers */
     const lag = PHYS.aiLag || 0, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag];   /* on lighter physics an AI truck is drawn where it has got to since its last step, so it moves smoothly */
     const mp = V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), M = M4.trs(mp, B.q), LK = aiLivery(A); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, typeof EJ !== 'undefined' && EJ.cut && AIS[EJ.cut.k - 1] === A ? 1 : 0);   /* reaction shot: clear glass, no shimmering dot pattern */
     gl.uniform1f(U.uFade, typeof EJ !== 'undefined' && EJ.cut && AIS[EJ.cut.k - 1] === A ? 0 : typeof tfFade === 'function' ? Math.max(tfFade(B, A.tfOut), A.warn && Math.floor(RTIME * 7) % 2 ? .6 : 0) : B.ghostT > 0 ? .5 : 0);   /* stuck: it blinks for a couple of seconds before it is put back */   /* the reaction-shot truck is always solid */ if (U.uLamp) gl.uniform1f(U.uLamp, aiLightsOn() ? 1 : 2);

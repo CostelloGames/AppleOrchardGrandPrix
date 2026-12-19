@@ -3,7 +3,7 @@
    meets the ground and is flung back along the way the tyre is pointing, so a turn throws it out the other side; more speed and more wheelspin mean more of it.
    In a puddle or the sea the puffs are big and come thick, so they hide the tyres. They are drawn as plain camera-facing octagons into the same picture as the
    trucks, so they get the same cartoon shading and the same bold outline. Switch: Settings > Graphics > Cartoon tyre spray. */
-const SPR = { max: 260, n: 0, p: new Float32Array(260 * 3), v: new Float32Array(260 * 3), age: new Float32Array(260), life: new Float32Array(260), size: new Float32Array(260), rgb: new Uint8Array(260 * 3), kind: new Uint8Array(260), t: 0, vao: null };
+const SPR = { max: 520, n: 0, p: new Float32Array(520 * 3), v: new Float32Array(520 * 3), age: new Float32Array(520), life: new Float32Array(520), size: new Float32Array(520), rgb: new Uint8Array(520 * 3), kind: new Uint8Array(520), t: 0, vao: null };
 function sprayCols(kind) { const K = rtMap(), P = K.pal, f = (i, d, m) => (P ? [P[i] * 255, P[i + 1] * 255, P[i + 2] * 255] : d).map(v => Math.min(255, v * (m || 1)));
   if (kind === 0) return f(15, [205, 232, 248], 1).map(v => v + (255 - v) * .55);                 /* water: the map's water colour, much paler */
   if (kind === 1) return f(12, [92, 66, 46], .85);                                               /* mud: the dark of the ruts */
@@ -24,7 +24,7 @@ function sprayEmit(B, w, spd, dt, near) {
     SPR.rgb[o] = Math.min(255, c[0] * tone); SPR.rgb[o + 1] = Math.min(255, c[1] * tone); SPR.rgb[o + 2] = Math.min(255, c[2] * tone); } if (w._sp > 3) w._sp = 0; }
 function spraySim(dt) { if (!(dt > 0)) return;
     const cam = CAM.pos, list = [TRUCK]; if (typeof AIS !== 'undefined' && AIS.length) for (const A of AIS) list.push(A);
-    for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2]); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
+    for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = camSeenDist(Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2])); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
       for (const w of T.wheels) sprayEmit(B, w, spd, dt, near); }
     for (let i = 0; i < SPR.n; i++) { SPR.age[i] += dt; const o = i * 3; if (SPR.age[i] >= SPR.life[i]) { SPR.life[i] = 0; continue; }
       const k = SPR.kind[i]; SPR.v[o + 1] -= 9.8 * (k === 0 ? .75 : 1) * dt; const dr = 1 - dt * (k === 0 ? 1.4 : 1.1); SPR.v[o] *= dr; SPR.v[o + 2] *= dr; SPR.p[o] += SPR.v[o] * dt; SPR.p[o + 1] += SPR.v[o + 1] * dt; SPR.p[o + 2] += SPR.v[o + 2] * dt;
