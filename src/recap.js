@@ -8,8 +8,8 @@ function recapCam(type, name, k, set) { const have = STUDIO.cams.find(c => c.aut
 function recapCamsFor(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); };
   return {
     cab: recapCam('rigid', 'Auto · cab ' + k, k, c => { c.pos = [.6, 1.82, .1]; dir(c, [-.75, -.16, -.22]); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; }),
-    wheel: recapCam('gimbal', 'Auto · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
-    rear: recapCam('gimbal', 'Auto · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
+    wheel: recapCam('rigid', 'Auto · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
+    rear: recapCam('rigid', 'Auto · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
     side: recapCam('rigid', 'Auto · side ' + k, k, c => { c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; }),
     hood: recapCam('rigid', 'Auto · hood ' + k, k, c => { c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; }),
     heli: recapCam('orbit', 'Auto · helicopter ' + k, k, c => { c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: k }; c.lens.fov = 24; c.stab.amt = .9; }) }; }
@@ -21,11 +21,14 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
   const leader = t => { const s = recStandings(rec, t); return s.length ? s[0] : 0; };
   /* the moments */
   const ev = []; for (const e of rec.ej || []) ev.push({ t: e.t0, k: e.k, kind: 'eject', pr: 10, tl: e.tl || 2 });
-  const lastHit = {}, lastAir = {}; let lastSt = null;
+  const lastHit = {}, lastAir = {}; let lastSt = null, lastPack = -99;
   for (let i = 0; i < F.length; i += 5) { const f = F[i], t = f[0];
     for (let k = 0; k < N; k++) { const o = 1 + k * RF, imp = f[o + 17], x = f[o], y = f[o + 1], z = f[o + 2];
       if (imp > 6 && !(t - (lastHit[k] ?? -9) < 4)) { lastHit[k] = t; ev.push({ t, k, kind: 'hit', pr: 6 + Math.min(3, imp / 6) }); }
       if (y - groundH(x, z) > 2.2 && !(t - (lastAir[k] ?? -9) < 5)) { lastAir[k] = t; ev.push({ t, k, kind: 'air', pr: 4 }); } }
+    /* a pack drifting: two or more trucks sliding sideways within a few lengths of each other. The middle one of the bunch is the shot */
+    if (t - lastPack > 7) { const sl = []; for (let k = 0; k < N; k++) { const o = 1 + k * RF, q = [f[o + 3], f[o + 4], f[o + 5], f[o + 6]], v = [f[o + 7], f[o + 8], f[o + 9]], l = Q.rot(Q.inv(q), v); if (Math.hypot(v[0], v[2]) > 6 && Math.abs(l[2]) > 2.5) sl.push(k); }
+      for (const k of sl) { const grp = sl.filter(j => V.len(V.sub([f[1 + j * RF], f[2 + j * RF], f[3 + j * RF]], [f[1 + k * RF], f[2 + k * RF], f[3 + k * RF]])) < 14); if (grp.length >= 2) { grp.sort((a, b) => f[1 + b * RF + 14] - f[1 + a * RF + 14]); ev.push({ t, k: grp[Math.floor(grp.length / 2)], kind: 'pack', pr: 7 + grp.length * .3 }); lastPack = t; break; } } }
     if (i % 25 === 0) { const s = recStandings(rec, t); if (lastSt && t > 6) for (let p = 0; p < Math.min(3, s.length); p++) { const a = s[p], pb = lastSt.indexOf(a); if (pb > p) { ev.push({ t, k: a, b: s[p + 1] ?? lastSt[p], kind: 'pass', pr: 3 - p * .5 }); break; } } lastSt = s; } }
   ev.sort((a, b) => b.pr - a.pr);
   /* place the moments' shots (highest first, never on top of each other), then fill the gaps */
@@ -34,31 +37,64 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
     if (e.kind === 'eject') { const w = nearestTo(e.k, e.t, 35), fl = Math.min(3, e.tl + .5);
       /* when did he start to lose it? Look back from the ejection for the moment the truck tipped past 45 degrees */
       let rs = e.t - .8; for (let tt = e.t; tt > e.t - 6 && tt > 0; tt -= .1) { const q = recCar(rec, e.k, tt).q; if (Q.rot(q, [0, 1, 0])[1] > .7) { rs = tt; break; } }
-      rs = Math.min(rs, e.t - .6); const a0 = Math.max(0, rs - 4.5), tcA = trackNear(pos(e.k, rs - 1.5)), tcB = trackNear(pos(e.k, e.t + fl * .5));
+      rs = Math.min(rs, e.t - 1.1);   /* at least a second on his panicking face */ const a0 = Math.max(0, rs - 4.5), tcA = trackNear(pos(e.k, rs - 1.5)), tcB = trackNear(pos(e.k, e.t + fl * .5));
       /* his drive (the camera on his side), the outside from a distance, back in over the bonnet as he loses it, his face panicking as it goes over,
          then thrown out seen from a distance (or from another driver's bonnet if he can see it), then that driver's reaction. No ejection cam */
       let seeW = false; if (w >= 0) { const wq = recCar(rec, w, e.t).q, l = Q.rot(Q.inv(wq), V.sub(pos(e.k, e.t), pos(w, e.t))); seeW = l[0] > 4 && Math.abs(l[2]) < l[0] * .6; }
-      if (free(a0, e.t + fl + 1.6)) { put(a0, rs - 2.8, C.side.id); put(rs - 2.8, rs - 1.2, tcA && V.len(V.sub(tcA.pos, pos(e.k, rs))) < 110 ? tcA.id : C.heli.id); put(rs - 1.2, rs, C.hood.id); put(rs, e.t + .6, C.cab.id, .7);   /* stay on him until he is out of the seat, so you see him go */
+      if (free(a0, e.t + fl + 1.6)) { put(a0, rs - 2.8, C.side.id); put(rs - 2.8, rs - 1.2, tcA && V.len(V.sub(tcA.pos, pos(e.k, rs))) < 110 ? tcA.id : C.heli.id); put(rs - 1.2, rs, C.hood.id); 
         /* any other truck that can see him: its bonnet camera if he is ahead of it, its back-wheel camera if he is behind it */
         const seen = []; for (let j = 0; j < N; j++) if (j !== e.k) { const pj = pos(j, e.t), d = V.len(V.sub(pos(e.k, e.t), pj)); if (d > 70) continue; const l = Q.rot(Q.inv(recCar(rec, j, e.t).q), V.sub(pos(e.k, e.t), pj));
           if (l[0] > 4 && Math.abs(l[2]) < l[0] * .7) seen.push(cams[j].hood.id); else if (l[0] < -4 && Math.abs(l[2]) < -l[0] * .7) seen.push(cams[j].rear.id); }
-        const far = seen.length ? seen[Math.floor(hash1(e.t * 3.3 + e.k) * seen.length) % seen.length] : seeW ? cams[w].hood.id : tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 110 ? tcB.id : C.heli.id; put(e.t + .6, e.t + 1.6, far, .5); put(e.t + 1.6, e.t + fl + .3, far);
+        const far = seen.length ? seen[Math.floor(hash1(e.t * 3.3 + e.k) * seen.length) % seen.length] : seeW ? cams[w].hood.id : tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 110 ? tcB.id : C.heli.id; const tcNear = tcB && V.len(V.sub(tcB.pos, pos(e.k, e.t))) < 90;
+        /* a camera that sees him get tossed comes first: cut to it just before he leaves the seat. Only if nothing can see him do we stay in his cab
+           until he is out (so you see him go), then a distant shot */
+        if (seen.length || seeW || tcNear) { put(rs, e.t - .25, C.cab.id, .7); put(e.t - .25, e.t + 1.2, far, .5); put(e.t + 1.2, e.t + fl + .3, far); }
+        else { put(rs, e.t + .6, C.cab.id, .7); put(e.t + .6, e.t + 1.6, far, .5); put(e.t + 1.6, e.t + fl + .3, far); }
         if (w >= 0) put(e.t + fl, e.t + fl + 1.6, cams[w].cab.id); } }
     else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); if (w >= 0) put(e.t + 1.4, e.t + 2.8, cams[w].cab.id); } }
+    else if (e.kind === 'pack') { const tc = trackNear(pos(e.k, e.t)); if (tc) { const c = recapCam('tracking', 'Auto · tele ' + e.k + ' ' + e.t.toFixed(1), e.k, c => { c.pos = tc.pos.slice(); c.track.mode = 'car'; c.track.car = e.k; c.lens.fov = 9; c.lens.dof = true; c.lens.dofAmt = 1.2; });
+        put(e.t - .8, e.t + 2.6, c.id, .45); } }   /* a long lens locked on the middle truck of the drifting pack, in slow motion */
     else if (e.kind === 'air') { const tc = trackNear(pos(e.k, e.t)); put(e.t - .8, e.t + 2.2, tc && V.len(V.sub(tc.pos, pos(e.k, e.t))) < 90 ? tc.id : C.heli.id); }
     else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) put(e.t - 2.2, e.t + .8, cams[e.b].rear.id); }
   /* the start and the finish */
   const st = STUDIO.cams.find(c => c.name && c.name.startsWith('Start straight')); put(0, 4, st ? st.id : cams[0].heli.id); { const tc = trackNear(pos(0, D - 2)); put(D - 4, D, tc ? tc.id : cams[0].hood.id); }
   shots.sort((a, b) => a.a - b.a); const all = []; let t = 0, n = 0;
-  const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++;
+  const heads = STUDIO.cams.filter(c => c.group === 'headon' && c.span), onRun = (c, t) => { for (let k = 0; k < N; k++) { const p = pos(k, t), A = RALLY.path[c.span[0]], B = RALLY.path[c.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2; if (u > -.15 && u < .55) return true; } return false; };
+  const crowd = STUDIO.cams.filter(c => c.group === 'crowd'), passing = t => crowd.find(c => { for (let k = 0; k < N; k++) { const p = RALLY.path[c.at], q = pos(k, t + .8); if (Math.hypot(q[0] - p.x, q[2] - p.z) < 10) return true; } return false; });
+  const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++; if (r > .75) { const cr = passing(t); if (cr) return cr.id; }   /* over the spectators' shoulders as a truck blasts past */ if (r < .45) { const h = heads.find(c => onRun(c, t)); if (h) return h.id; }   /* trucks coming up a straight: the head-on long lens */
     if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
     if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
-  for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1 }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
+  for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1, fixed: true }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
   /* a long lens following "the nearest truck" swings round when a different truck becomes the nearest: never let it. At that moment cut instead,
      to the camera on the side of the truck it would have swung to */
   const out = []; all.forEach((c, i) => { out.push(c); const cam = STUDIO.cams.find(x => x.id === c.cam); if (!cam || !cam.track || cam.track.mode !== 'nearest') return;
     const end = i + 1 < all.length ? all[i + 1].t : D; let who = nearestCar(cam.pos, c.t + .05);
     for (let tt = c.t + .1; tt < end - .3; tt += .1) { const w = nearestCar(cam.pos, tt); if (w !== who) { out.push({ t: tt, cam: cams[w].side.id, sub: -1 }); break; } } });
+  /* never show a truck driving through another (the see-through moments after a reset): while two trucks overlap, cut to the bonnet of
+     the truck furthest away, then back to what was on */
+  for (let t2 = 0; t2 < D; t2 += .2) { let hit = null; for (let a = 0; a < N && !hit; a++) for (let b = a + 1; b < N; b++) if (V.len(V.sub(pos(a, t2), pos(b, t2))) < 2.4) { hit = [a, b]; break; }
+    if (!hit) continue; let t3 = t2; while (t3 < D) { t3 += .2; if (V.len(V.sub(pos(hit[0], t3), pos(hit[1], t3))) >= 2.4) break; }
+    const p0 = pos(hit[0], t2); let far = -1, fd = 0; for (let k = 0; k < N; k++) { const d = V.len(V.sub(pos(k, t2), p0)); if (d > fd) { fd = d; far = k; } }
+    if (far >= 0 && fd > 40) { let cur = out[0]; for (const c of out) if (c.t <= t3 + .3) cur = c; out.push({ t: Math.max(0, t2 - .3), cam: cams[far].hood.id, sub: -1, fixed: true }, { t: t3 + .3, cam: cur.cam, sub: -1, fixed: true }); out.sort((x, y) => x.t - y.t);
+      out.splice(0, out.length, ...out.filter(c => c.fixed || c.t < t2 - .3 || c.t > t3 + .3)); }
+    t2 = t3 + .5; }
+  /* variety: never cut from one kind of camera to the same kind (wheel cam to wheel cam, side mount to side mount), and never back to a camera
+     used in the last few cuts. A filler shot that would repeat is swapped: after a camera on a truck, a broadcast one; after a broadcast one, a truck */
+  const kind = id => { const c = STUDIO.cams.find(x => x.id === id); if (!c) return '?'; if (c.group) return c.group; const m = /Auto · (\w+)/.exec(c.name || ''); return m ? m[1] : c.type; };
+  const mounted = k => ['side', 'hood', 'cab', 'wheel', 'rear'].includes(k);
+  for (let i = 1; i < out.length; i++) { const c = out[i]; if (c.fixed) continue; const pk = kind(out[i - 1].cam), recent = out.slice(Math.max(0, i - 4), i).map(x => x.cam);
+    if (kind(c.cam) !== pk && !recent.includes(c.cam)) continue; const L = leader(c.t), opts = [];
+    if (mounted(pk)) { const tc = trackNear(pos(L, c.t)); if (tc) opts.push(tc.id); const h = heads.find(x => onRun(x, c.t)); if (h) opts.push(h.id); opts.push(cams[L].heli.id); }
+    else { for (let k = 0; k < N; k++) { const w = nearestTo(k, c.t, 15); if (w >= 0) opts.push(cams[k].cab.id); } opts.push(cams[L].side.id, cams[L].hood.id, cams[L].wheel.id, cams[L].rear.id); }
+    const pick = opts.find(id => kind(id) !== pk && !recent.includes(id)); if (pick) c.cam = pick; }
+  /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
+     (worked out in real time, so the slow-motion stretches are allowed for) */
+  const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;
+  if (song && song.bpm) { const step = 120 / song.bpm; let wall = 0, prevT = 0, spd = 1;
+    for (let i = 0; i < out.length; i++) { const c = out[i]; wall += (c.t - prevT) / spd; prevT = c.t;
+      if (i > 0 && !c.fixed) { const wb = song.beat0 + Math.round((wall - song.beat0) / step) * step, nt = c.t + (wb - wall) * spd, lo = out[i - 1].t + .5, hi = i + 1 < out.length ? out[i + 1].t - .5 : D;
+        if (nt > lo && nt < hi) { wall = wb; c.t = nt; prevT = nt; } }
+      spd = c.spd || 1; } }
   return out.filter((c, i, A) => i === 0 || c.cam !== A[i - 1].cam || c.spd !== A[i - 1].spd); }
 function recapStart(R) { if (RECAP.on || typeof replayStart !== 'function') return; const hud = document.getElementById('rallyhud'), html = hud ? hud.innerHTML : '';
   if (!replayStart()) return; RECAP.on = true; RECAP.R = R; STUDIO.showUI = false; try { STUDIO.cuts = recapEdit(REPLAY.rec); STUDIO.mode = 'program'; } catch (e) { console.warn('recap', e); }
@@ -80,4 +116,4 @@ function recapEnd(how) { if (!RECAP.on) return; RECAP.on = false; if (RECAP.el) 
   if (REPLAY.on) replayStop(); if (typeof stopRallyRace === 'function') stopRallyRace();
   if (how === 'again' && typeof startRallyRace === 'function') startRallyRace(); else if (typeof raceMenuShow === 'function') raceMenuShow(); }
 /* keep it looping; if the studio was closed some other way (Esc), finish up */
-setInterval(() => { if (!RECAP.on) return; if (!REPLAY.on) { recapEnd('menu'); return; } if (REPLAY.rec && REPLAY.t >= recDur(REPLAY.rec) - .05) { REPLAY.t = 0; REPLAY.playing = true; } }, 250);
+setInterval(() => { if (!RECAP.on) return; if (!REPLAY.on) { recapEnd('menu'); return; } if (REPLAY.rec && REPLAY.t >= recDur(REPLAY.rec) - .05) { REPLAY.t = 0; REPLAY.playing = true; if (typeof RADIO !== 'undefined' && RADIO.el) try { RADIO.el.currentTime = 0; } catch (e) { } } }, 250);
