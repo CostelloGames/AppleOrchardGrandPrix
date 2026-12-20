@@ -226,17 +226,20 @@ function cutDelete() { if (STUDIO.selCut < 0) return; STUDIO.cuts.splice(STUDIO.
 /* ---------- panning cameras: 37 more tripods round every course, the kind a TV crew scatters about: over the spectators' shoulders, low by
    the verge, up on a bank, and away down the road past a bend. They don't zoom; they pan smoothly with the trucks as they go by (they glide
    along the road like the trackside lenses, never snap from truck to truck). Key Y, press again for the next one ---------- */
-function studioPanners() { if (!RALLY.path || STUDIO.cams.some(c => c.group === 'panner')) return; const P = RALLY.path, M = P.length, hw = RALLY.hw, props = RALLY.props || [], seed = (RALLY.course ? RALLY.course.name.length * 7.7 : 1) + M * .013;
+function studioPanners() { if (!RALLY.path) return; if (STUDIO.cams.some(c => c.group === 'panner' && !c.pv2)) STUDIO.cams = STUDIO.cams.filter(c => c.group !== 'panner'); if (STUDIO.cams.some(c => c.group === 'panner')) return; const P = RALLY.path, M = P.length, hw = RALLY.hw, props = RALLY.props || [], seed = (RALLY.course ? RALLY.course.name.length * 7.7 : 1) + M * .013;
   const clear = (x, z, m) => { for (let i = 0; i < M; i += 2) if (Math.hypot(P[i].x - x, P[i].z - z) < hw + m) return false; return Math.abs(x) < 495 && Math.abs(z) < 495; };
   const used = STUDIO.cams.find(c => c.slot === 15); if (used) used.slot = -1; let n = 0, tries = 0;
-  while (n < 37 && tries < 600) { tries++; const r = hash1(seed + tries * 3.71), r2 = hash1(seed + tries * 9.13), r3 = hash1(seed + tries * 1.37), kind = tries % 4; let x, z, y, label;
+  while (n < 37 && tries < 600) { tries++; const r = hash1(seed + tries * 3.71), r2 = hash1(seed + tries * 9.13), r3 = hash1(seed + tries * 1.37), kind = [0, 1, 0, 1, 1, 2, 0, 3][tries % 8];   /* mostly right at the roadside */ let x, z, y, label;
     if (kind === 0 && props.length) { const [px, pz] = props[Math.floor(r * props.length) % props.length], q = P[rallyNearest(px, pz)[0]], dx = px - q.x, dz = pz - q.z, dl = Math.hypot(dx, dz) || 1;
       x = px + dx / dl * (1.6 + r2); z = pz + dz / dl * (1.6 + r2); y = 1.65; label = 'Over the crowd'; }                       /* behind a spectator, looking past them */
     else { const i = Math.floor(r * M), q = P[i], sd = r2 < .5 ? 1 : -1, off = kind === 1 ? hw + 4 + r3 * 5 : kind === 2 ? hw + 10 + r3 * 14 : hw + 22 + r3 * 20;
       x = q.x + q.n[0] * sd * off; z = q.z + q.n[1] * sd * off; y = kind === 1 ? .7 + r3 * .5 : kind === 2 ? 1.6 + r3 * 2.5 : 2 + r3 * 4; label = kind === 1 ? 'Low by the verge' : kind === 2 ? 'Up on the bank' : 'Down the road'; }
     if (!clear(x, z, kind === 0 ? 3 : 3.5) || STUDIO.cams.some(c => c.group === 'panner' && Math.hypot(c.pos[0] - x, c.pos[2] - z) < 18)) continue;
+    /* it has to see the road: up and down the road from where it stands, nothing (a bank, a cutting wall, a hill) in the way */
+    { const ey = groundH(x, z) + y, ni = rallyNearest(x, z)[0]; let ok = 0; for (const di of [-12, -6, 0, 6, 12]) { const q = P[(ni + di + M) % M], ty = groundH(q.x, q.z) + 1; let vis = true;
+        for (let f = .08; f < .95; f += .08) { const gx = x + (q.x - x) * f, gz = z + (q.z - z) * f; if (groundH(gx, gz) > ey + (ty - ey) * f + .1) { vis = false; break; } } if (vis) ok++; } if (ok < 4) continue; }
     const c = camDefaults('tripod'); c.pos = [x, groundH(x, z) + y, z]; const q = P[rallyNearest(x, z)[0]]; c.yaw = Math.atan2(q.z - z, q.x - x); c.pitch = 0; c.track.mode = 'nearest';
-    c.lens.fov = 36 + r3 * 20; c.lens.dof = r2 > .6; c.lens.dofAmt = .8; c.lens.focusMode = 'nearest'; c.group = 'panner'; camAdd(c, 'Pan ' + (n + 1) + ' · ' + label); c.slot = n ? -1 : 15; n++; }
+    c.lens.fov = kind <= 1 ? 50 + r3 * 16 : 36 + r3 * 20; c.lens.dof = r2 > .6; c.lens.dofAmt = .8; c.lens.focusMode = 'nearest'; c.group = 'panner'; c.pv2 = true; camAdd(c, 'Pan ' + (n + 1) + ' · ' + label); c.slot = n ? -1 : 15; n++; }
   if (used) used.slot = camFree(); }
 /* ---------- drones ----------
    rise:    the classic pan up. It hovers low by the road ahead of the truck, then climbs straight up, tilting down to keep the truck, as the
