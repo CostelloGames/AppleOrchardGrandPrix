@@ -648,10 +648,20 @@ const GROUND_FS = `
     vec3 c = mix(grass, ff, smoothstep(.3,.7,forest + (n3-.5)*.4)); float m = forest > .5 ? 24. : 20.;
     /* roads, from the distance to the centre line: a hard ragged edge, ruts where the wheels run, a grass strip down the middle of the tracks */
     float d = abs(rr.r * 255. - 128.) / 12., w = max(rr.g * 255. / 40., 1.), gravel = rr.b; if (rr.a < .99) d = 99.;
+    float isWood = 0., woodF = 1., woodDust = 0.;
     /* a built track: wooden planks laid along it, each its own shade, dark seams between, a little grain */
     if (gravel > .3 && gravel < .7 && rr.a > .99) { float lat = (rr.r * 255. - 128.) / 6., pf = lat / .55, pid = floor(pf), f = fract(pf), hh = fract(sin(pid * 12.9898) * 43758.5);
       vec3 wd = mix(vec3(.52,.34,.19), vec3(.7,.49,.29), hh) * (.88 + .24*n2); wd *= .93 + .1 * sin(dot(vW.xz, vec2(.61, 1.17)) * 7. + n * 9. + hh * 20.);
-      float bj = fract((vW.x * .37 + vW.z * .41) / 3.1 + hh); if (f < .06 || f > .96 || bj < .015) wd *= .42; c = wd; m = 21.; d = 99.; }
+      float bj = fract((vW.x * .37 + vW.z * .41) / 3.1 + hh); float seam = (f < .06 || f > .96 || bj < .015) ? .42 : 1.; wd *= seam;
+      /* wear on the boards: dark rubber laid down in the lanes the trucks actually use (wandering, broken, two tyre lines each), dusty dirt
+         carried onto it in big soft smears, fine grit, a slow change of tone over hundreds of metres so no stretch looks like the last */
+      float wan = (vn(vW.xz * .021) - .5) * 9., lane = min(min(abs(lat - (-7. + wan)), abs(lat - (0. + wan * .6))), abs(lat - (6. + wan * .8)));
+      float tyre = smoothstep(.34, .08, abs(lane - .9)) * (.35 + .65 * smoothstep(.35, .65, vn(vW.xz * .23 + 4.))) * (.55 + .45 * smoothstep(.2, .6, vn(vW.xz * .05)));
+      float dust = smoothstep(.55, .78, vn(vW.xz * .045 + 9.) * .7 + vn(vW.xz * .19) * .3), grit = fine > 1. - .16 * near ? (fine2 > .5 ? 1.18 : .8) : 1.;
+      woodF = (.88 + .24 * hh) * (.88 + .24 * n2) * seam * grit * (1. - .38 * tyre) * (.9 + .2 * vn(vW.xz * .013 + 2.)); woodDust = dust * .45;
+      /* banking you can read at speed: the steeper the boards, the deeper the shade, and the high side of a berm a touch lighter */
+      { vec3 Nw = normalize(cross(dFdx(vW), dFdy(vW))); if (Nw.y < 0.) Nw = -Nw; float st = smoothstep(.04, .45, 1. - Nw.y); woodF *= 1. - .26 * st; woodF *= 1. + .08 * st * smoothstep(0., 6., abs(lat)); }
+      c = mix(wd * (1. - .38 * tyre) * grit, vec3(.46, .37, .26) * (.9 + .2 * n), woodDust); m = 21.; d = 99.; isWood = 1.; }
     float edge = w * (.92 + (n3 - .5) * .25 + (fine - .5) * .06 * near);
     if (d < edge) { vec3 dirt = mix(vec3(.36,.28,.19), vec3(.44,.35,.24), n2) * (.9 + .2*n);
       if (gravel > .5) { dirt = mix(vec3(.42,.38,.32), vec3(.5,.46,.39), n2) * (.88 + .24*n); if (fine > 1. - .18*near) dirt *= fine2 > .5 ? 1.25 : .7; }
@@ -670,7 +680,7 @@ const GROUND_FS = `
     if (uSkin > .5) { float two = step(.5, n5 + (n2 - .5) * .35); vec3 sc = mix(uSk[0], uSk[1], two);
       if (m == 24.) sc = mix(uSk[2], uSk[2] * .86, step(.5, n3));
       if (m == 21.) { if (uSkin > 1.5) { float t = clamp(d / max(edge, .01), 0., .999), k = floor(t * 4.); sc = hue3(k / 4. * .8 + (vW.x + vW.z) * .004) * (k == 3. ? 1.15 : .95) + .08; }
-        else { sc = uSk[3]; if (abs(d - .86) < .26) sc = uSk[4]; } }
+        else { sc = uSk[3]; if (abs(d - .86) < .26) sc = uSk[4]; if (isWood > .5) sc = mix(uSk[3] * woodF, uSk[4] * (.9 + .2 * n), woodDust); } }
       if (m == 22. || m == 40.) sc = uSk[5]; if (m == 23.) sc = min(uSk[5] * 1.18, vec3(1.)); if (m == 25.) sc = uSk[6] * (two > .5 ? 1. : .9);
       /* wet ground (a wet look, or rain): ragged damp patches and a wet margin round every patch of water/mud, where dirt goes darker and
          richer, sand goes damp, and the wheel ruts hold puddles. The tyres throw water exactly where this paints it wet (splash.js wetAt) */
