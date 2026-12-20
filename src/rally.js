@@ -355,8 +355,9 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
       else say('Bogged: rev it before you drop it', 1.6); } R.wasPark = TRUCK.park; }
   if (R.st === 'done') { R.t -= dt; R.clock += dt; el.innerHTML = ban + R.finalHtml + rallyBoard(R);
     /* three seconds after the finish: the results go over a recap of the race (switch) */
-    if (S.raceRecap !== false && !R.recapped && R.clock - R.finishClock > 3 && typeof recapStart === 'function') { R.recapped = true; recapStart(R); return; }
-    if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on)) stopRallyRace(); return; }
+    if (!R.recapped && R.clock - R.finishClock > 3) { R.recapped = true; const go = () => { if (S.raceRecap !== false && typeof recapStart === 'function' && RALLY.race === R) recapStart(R); else R.t = Math.min(R.t, 2); };
+      /* YOU WON! and the podium first (they hand on to the recap) */ if (typeof ceremonyStart === 'function') ceremonyStart(R, go); else go(); return; }
+    if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on) && !(typeof CER !== 'undefined' && CER.on)) stopRallyRace(); return; }
   R.clock += dt;
   if (R.spectate) { TRUCK.park = true; const A = AIS.reduce((a, b) => b.prog > a.prog ? b : a); if (AIS.every(a => a.done)) { R.st = 'done'; R.t = 8; R.finishClock = R.clock; announce('Finish!'); R.finalHtml = `<div style="font-size:15px">AI practice done · fastest lap ${fmtT(Math.min(...AIS.map(a => a.bestLap || 1e9)))}</div>`; return; }
     el.innerHTML = ban + `AI practice · ${A.name} lap ${A.lap}/${R.laps} · ${fmtT(R.clock)}${A.bestLap ? ` · best lap ${fmtT(A.bestLap)}` : ''}` + rallyBoard(R); return; }
