@@ -15,15 +15,24 @@ function garageOpen() { if (GAR.on) return; GAR.on = true; if (MENU.el) MENU.el.
       #garage canvas{width:100%;background:#2a3040;border-radius:6px;touch-action:none;cursor:move} #garage .row{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0} #garage input{font:14px ui-monospace,monospace;padding:5px;width:150px}`;
     document.head.append(st); }
   el.style.display = ''; garDraw(); }
-function garageClose() { GAR.on = false; if (GAR.el) GAR.el.style.display = 'none'; if (MENU.el && MENU.open) { MENU.el.style.display = 'flex'; raceMenuDraw(); } }
+function garageClose() { garRevert(); GAR.on = false; if (GAR.el) GAR.el.style.display = 'none'; if (MENU.el && MENU.open) { MENU.el.style.display = 'flex'; raceMenuDraw(); } }
 function garMsg(t) { GAR.msg = t; clearTimeout(GAR.mt); GAR.mt = setTimeout(() => { GAR.msg = ''; if (GAR.on) garDraw(); }, 2500); }
 /* one shop line: shows owned / equipped / price; click buys (if affordable) and uses it */
 function garItem(p, cat, it, equipped, use, swatch) { const C = car(), own = carOwns(cat, it[0]), b = document.createElement('button'); b.className = 'it' + (equipped ? ' eq' : '');
   b.innerHTML = '<span>' + (swatch ? `<i class="sw" style="background:rgb(${swatch.join(',')})"></i>` : '') + it[1] + '</span>' + (equipped ? '<span class="own">IN USE</span>' : own ? '<span class="own">OWNED</span>' : `<span class="pr${C.money < it[2] ? ' no' : ''}">$${it[2].toLocaleString()}</span>`);
-  b.onclick = () => { if (!own) { if (!carBuy(cat, it[0])) { garMsg('Not enough in the bank: $' + it[2].toLocaleString() + ' needed'); garDraw(); return; } garMsg('Bought: ' + it[1]); } use(); carSave(); garDraw(); }; p.append(b); return b; }
+  b.onclick = () => { if (!own) { garTry(cat, it, use); return; } use(); if (!GAR.prev) carSave(); garDraw(); }; p.append(b); return b; }
+/* try before you buy: anything you don't own goes on the truck (or your driver) to look at, with Buy or Put back. Leaving puts it back */
+function garTry(cat, it, use) { if (!GAR.prev) GAR.prev = { items: [], truck: JSON.stringify(car().truck), drv: JSON.stringify(myDrv()) }; const P = GAR.prev; P.items = P.items.filter(x => !(x[0] === cat && (cat !== 'acc' && cat !== 'sticker' && cat !== 'colour'))); if (!P.items.some(x => x[0] === cat && x[1][0] === it[0])) P.items.push([cat, it]); use();   /* several things can be tried on together (a respray and a livery, say); trying another of the same kind swaps it */ if (typeof CC !== 'undefined') CC.cache.clear(); garDraw(); }
+function garRevert() { const P = GAR.prev; if (!P) return; GAR.prev = null; car().truck = JSON.parse(P.truck); store.set('myDriver', JSON.parse(P.drv)); if (typeof CC !== 'undefined') CC.cache.clear(); setS('raceBody', car().truck.body === 'rally' ? 'rally' : 'block'); carSave(); }
+function garBuyPrev() { const P = GAR.prev; if (!P) return; const tot = P.items.reduce((a, x) => a + (carOwns(x[0], x[1][0]) ? 0 : x[1][2]), 0); if (car().money < tot) { garMsg('Not enough in the bank: $' + tot.toLocaleString() + ' needed (you have $' + car().money.toLocaleString() + ')'); garDraw(); return; }
+  for (const x of P.items) carBuy(x[0], x[1][0]); GAR.prev = null; carSave(); garMsg('Bought: ' + P.items.map(x => x[1][1]).join(', ')); garDraw(); }
 function garDraw() { const el = GAR.el, C = car(), T = C.truck; el.innerHTML = ''; const add = (p, tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; p.append(e); return e; };
   add(el, 'h1', 'Garage & shop'); add(el, 'div', 'Bank: $' + C.money.toLocaleString(), 'bank'); if (GAR.msg) add(el, 'div', GAR.msg, 'note');
-  const tabs = add(el, 'div', '', 'tabs'); for (const t of ['Paint', 'Body', 'Wheels', 'Interior', 'Extras', 'Decals', 'Driver', 'Career']) { const b = add(tabs, 'button', t, GAR.tab === t ? 'on' : ''); b.onclick = () => { GAR.tab = t; garDraw(); }; }
+  add(el, 'div', 'Tap anything to see it on your truck (or your driver) first; buy it if you like it.', 'note');
+  if (GAR.prev) { const P = GAR.prev, bar = add(el, 'div', '', 'row'); bar.style.cssText = 'position:sticky;top:0;z-index:2;background:#2a2410;border:1px solid #ffd23a;border-radius:8px;padding:8px;align-items:center;justify-content:space-between';
+    const tot = P.items.reduce((a, x) => a + (carOwns(x[0], x[1][0]) ? 0 : x[1][2]), 0); add(bar, 'span', 'Trying on: ' + P.items.map(x => x[1][1]).join(' + ')).style.color = '#ffd23a'; const by = add(bar, 'button', 'Buy all $' + tot.toLocaleString()); by.style.cssText = 'background:' + (C.money >= tot ? '#7ef07a;color:#0a1a0a' : '#555;color:#ccc') + ';font-weight:bold'; by.onclick = garBuyPrev;
+    const pb = add(bar, 'button', 'Put back'); pb.onclick = () => { garRevert(); garDraw(); }; }
+  const tabs = add(el, 'div', '', 'tabs'); for (const t of ['Paint', 'Body', 'Wheels', 'Interior', 'Extras', 'Decals', 'Driver', 'Career']) { const b = add(tabs, 'button', t, GAR.tab === t ? 'on' : ''); b.onclick = () => { garRevert(); GAR.tab = t; garDraw(); }; }
   const sect = t => add(el, 'h2', t), list = (cat, cur, set, sw) => CAT[cat].forEach(it => garItem(el, cat, it, cur === it[0], () => set(it[0]), sw ? sw(it) : null));
   const colourPick = (label, key) => { sect(label); CAR_COLS.forEach(([n, c], i) => garItem(el, 'colour', CAT.colour[i], T[key] === i, () => { T[key] = i; }, c)); };
   if (GAR.tab === 'Paint') { sect('Condition'); list('cond', T.cond, v => T.cond = v);

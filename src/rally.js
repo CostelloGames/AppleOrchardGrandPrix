@@ -207,23 +207,37 @@ function rallyNearest(x, z, from, span) { const P = RALLY.path, M = P.length; le
 function rallyBridge() { const P = RALLY.path, M = P.length, hw = RALLY.hw, hwS = hw + 1, low = P.filter(p => rallyDs(p.s, RALLY.sLow) < 45);
   const dLow = p => { let b = 1e9; for (const q of low) b = Math.min(b, Math.hypot(q.x - p.x, q.z - p.z) - 0); return b; };
   /* the span: wherever the upper road is over the cutting (checked across its whole width, with room to spare) */
-  const p0 = P[0], u = p0.t, v = p0.n; let hl = 0; for (let la = -30; la <= 30; la += .5) for (let lw = -hw - .5; lw <= hw + .5; lw += 1) { const q = { x: p0.x + u[0] * la + v[0] * lw, z: p0.z + u[1] * la + v[1] * lw }; if (dLow(q) < hwS + 3.4) hl = Math.max(hl, Math.abs(la)); }
+  const p0 = P[0], u = p0.t, v = p0.n; let hl = 0; for (let la = -30; la <= 30; la += .5) for (let lw = -hw - 2.6; lw <= hw + 2.6; lw += 1) { const q = { x: p0.x + u[0] * la + v[0] * lw, z: p0.z + u[1] * la + v[1] * lw }; if (dLow(q) < hwS + 3.4) hl = Math.max(hl, Math.abs(la)); }
   hl += .6; const ya = rallyYAt(-hl), yb = rallyYAt(hl);
-  const D = { c: [p0.x, p0.z], u, v, hl, hw: hw + .5, y0: (ya + yb) / 2, slope: (yb - ya) / (2 * hl) }; D.n = V.norm([-u[0] * D.slope, 1, -u[1] * D.slope]);
+  const D = { c: [p0.x, p0.z], u, v, hl, hw: hw + 2.6,   /* wide: room either side of the road, so a truck running wide isn't scraping the parapet */ y0: (ya + yb) / 2, slope: (yb - ya) / (2 * hl) }; D.n = V.norm([-u[0] * D.slope, 1, -u[1] * D.slope]); D.prof = 1;
   RALLY.decks.push(D);
+  /* the ground under the deck is kept just below it, so no lumps of earth show through the bridge's road */
+  { const N = MAP.n, c = MAP.cell, r = Math.hypot(hl, D.hw) + 2; for (let j = Math.floor((D.c[1] - r + MAP.half) / c); j <= Math.ceil((D.c[1] + r + MAP.half) / c); j++) for (let i = Math.floor((D.c[0] - r + MAP.half) / c); i <= Math.ceil((D.c[0] + r + MAP.half) / c); i++) {
+      if (i < 0 || j < 0 || i > N || j > N) continue; const x = -MAP.half + i * c, z = -MAP.half + j * c, t = rallyDeckTop(x, z); if (t === null) continue; const k = j * (N + 1) + i; if (HG[k] > t - .25) HG[k] = t - .25; } }
   /* parapets: solid, so you can't drop off the bridge (in short pieces that follow the slope) */
-  for (const sd of [-1, 1]) for (let la = -hl - 3; la < hl + 3; la += 2) { const m = la + 1, cx = D.c[0] + u[0] * m + v[0] * sd * (D.hw + .15), cz = D.c[1] + u[1] * m + v[1] * sd * (D.hw + .15); STATIC_BOXES.push({ c: [cx, D.y0 + m * D.slope + .5, cz], h: [1.05, .5, .18], yaw: -Math.atan2(u[1], u[0]), rally: 1 }); }
+  /* parapets: knee-high, only along the deck itself (none hanging off the ends over the approach road) */
+  for (const sd of [-1, 1]) for (let la = -hl; la < hl - .5; la += 2) { const m = Math.min(la + 1, hl - 1), cx = D.c[0] + u[0] * m + v[0] * sd * (D.hw + .15), cz = D.c[1] + u[1] * m + v[1] * sd * (D.hw + .15); STATIC_BOXES.push({ c: [cx, rallyYAt(m) + .45, cz], h: [1.05, .45, .18], yaw: -Math.atan2(u[1], u[0]), rally: 1 }); }
   /* retaining walls either side of the cutting, as tall as the bank behind them */
   const walls = RALLY.walls = []; for (const sd of [-1, 1]) for (const p of low) { const ox = p.x + p.n[0] * sd * (hwS + 1.6), oz = p.z + p.n[1] * sd * (hwS + 1.6), g = _gH0(ox, oz), top = Math.max(g, rallyDeckTop(ox, oz) ?? -1e9);
     if (top - p.y > .5) walls.push({ p, sd, top: top - .03 }); }
-  for (const w of walls) { const p = w.p, o = hwS + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o, h = (w.top - p.y) / 2; STATIC_BOXES.push({ c: [cx, p.y + h, cz], h: [1.1, h, .3], yaw: -Math.atan2(p.t[1], p.t[0]), rally: 1 }); } }
+  for (const w of walls) { const p = w.p, o = hwS + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o;
+    /* a wall under the deck stops just below it (its top was poking up through the bridge's road at the edge) */ let top = w.top; for (const a of [-1.1, 0, 1.1]) { const dt = rallyDeckTop(cx + p.t[0] * a, cz + p.t[1] * a); if (dt !== null) top = Math.min(top, dt - .3); } w.top = top; const h = (top - p.y) / 2; if (h < .2) { w.skip = 1; continue; } STATIC_BOXES.push({ c: [cx, p.y + h, cz], h: [1.1, h, .3], yaw: -Math.atan2(p.t[1], p.t[0]), rally: 1 }); } }
 function rallyYAt(sd) { const P = RALLY.path, M = P.length, f = ((sd / 2) % M + M) % M, i = Math.floor(f), t = f - i; return P[i].y * (1 - t) + P[(i + 1) % M].y * t; }
-function rallyDeckTop(x, z) { for (const D of RALLY.decks) { const dx = x - D.c[0], dz = z - D.c[1], la = dx * D.u[0] + dz * D.u[1], lw = dx * D.v[0] + dz * D.v[1]; if (Math.abs(la) <= D.hl && Math.abs(lw) <= D.hw) return D.y0 + la * D.slope; } return null; }
+/* the deck's surface: the road's own height profile carried straight across (so where the road meets the bridge there's no step and no
+   kink) */
+function rallyDeckTop(x, z) { for (const D of RALLY.decks) { const dx = x - D.c[0], dz = z - D.c[1], la = dx * D.u[0] + dz * D.u[1], lw = dx * D.v[0] + dz * D.v[1]; if (Math.abs(la) <= D.hl && Math.abs(lw) <= D.hw) {
+      let y = D.prof ? rallyYAt(la) : D.y0 + la * D.slope;
+      /* the ends meet the ground you drive on from, all the way across: over the last 3 m the deck ramps to the height of the ground just
+         beyond its end at that same spot (on the road that's the same height; on the verge beside it, no step up or down onto the bridge) */
+      const e = D.hl - Math.abs(la); if (D.prof && e < 3) { const sg = Math.sign(la) || 1, gx = D.c[0] + D.u[0] * sg * (D.hl + .6) + D.v[0] * lw, gz = D.c[1] + D.u[1] * sg * (D.hl + .6) + D.v[1] * lw, g = _gH0(gx, gz) + (Math.abs(la) - D.hl - .6) * 0 , ye = rallyYAt(sg * D.hl);
+        if (Math.abs(g - ye) < 2.5) y += (g - ye) * (1 - smooth(e / 3)); }
+      return y; } } return null; }
+function rallyDeckN(x, z) { const D = RALLY.decks[0], e = .5, a = rallyDeckTop(x - e, z), b = rallyDeckTop(x + e, z), c = rallyDeckTop(x, z - e), d = rallyDeckTop(x, z + e); if (a === null || b === null || c === null || d === null) return D.n; return V.norm([a - b, 2 * e, c - d]); }
 /* ground queries that know about the deck: anything at deck height (or a little under it) is on the bridge */
 function rallyDeckAt(x, z, y) { if (y === undefined || !RALLY.decks.length) return null; const t = rallyDeckTop(x, z); return t !== null && y > t - 1.2 ? t : null; }
 { const gH = groundH, gN = groundN, gT = groundType;
-  groundH = (x, z, y) => { const t = rallyDeckAt(x, z, y); return t !== null ? Math.max(t, gH(x, z)) : gH(x, z); };
-  groundN = (x, z, y) => rallyDeckAt(x, z, y) !== null ? RALLY.decks[0].n : gN(x, z);
+  groundH = (x, z, y) => { const t = rallyDeckAt(x, z, y); return t !== null ? t : gH(x, z); };   /* on the bridge it's the bridge's surface alone: the lumpy ground of the cutting's rim under its ends no longer pokes up through it */
+  groundN = (x, z, y) => rallyDeckAt(x, z, y) !== null ? rallyDeckN(x, z) : gN(x, z);
   groundType = (x, z, y) => rallyDeckAt(x, z, y) !== null ? 6 : gT(x, z); }
 { const bG = buildGround; buildGround = function () { for (let i = STATIC_BOXES.length - 1; i >= 0; i--) if (STATIC_BOXES[i].rally) STATIC_BOXES.splice(i, 1); bG(); rallyGround(); }; }
 
@@ -255,7 +269,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
       box([ctr[0] + D.v[0] * sd * o, ctr[1] + 1.03, ctr[2] + D.v[1] * sd * o], [D.hl + 3, .04, .22], [196, 60, 40], 10, yaw, th);
 } }
   /* retaining walls down the cutting */
-  for (const w of RALLY.walls) { const p = w.p, o = hw + 1 + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o, h = (w.top - p.y) / 2 + .3; box([cx, p.y - .3 + h, cz], [1.05, h, .3], (Math.floor(p.s / 2) % 2) ? CON : CON2, 10, yawOf(p.t)); }
+  for (const w of RALLY.walls) { if (w.skip) continue; const p = w.p, o = hw + 1 + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o, h = (w.top - p.y) / 2 + .3; box([cx, p.y - .3 + h, cz], [1.05, h, .3], (Math.floor(p.s / 2) % 2) ? CON : CON2, 10, yawOf(p.t)); }
   /* start / finish: chequered line across the road and a gate with a banner */
   { const i0 = RALLY.startIdx, p = P[i0], yaw = yawOf(p.t), y = p.y;
     for (let r = 0; r < 2; r++) for (let c2 = 0; c2 < 11; c2++) { const o = -hw + (c2 + .5) * (2 * hw / 11), a = (r - .5) * .9; box([p.x + p.n[0] * o + p.t[0] * a, y + .03, p.z + p.n[1] * o + p.t[1] * a], [.45, .03, hw / 11], (r + c2) % 2 ? [30, 30, 32] : [236, 236, 230], 10, yaw); }
