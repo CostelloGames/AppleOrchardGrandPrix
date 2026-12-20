@@ -17,10 +17,14 @@ function introStart() { if (S.introOn === false || INTRO.done || store.get('intr
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); if (INTRO.skipBox && e.clientX > INTRO.skipBox[0] && e.clientY < INTRO.skipBox[1]) { introEnd(true); return; } go(e); });
   INTRO.key = e => { if (!INTRO.on || CC.on) return; if (INTRO.stage === 'press') go(e); else if (INTRO.stage === 'tour' && e.key === 'Escape') introEnd(true); };
   addEventListener('keydown', INTRO.key, true); INTRO.last = performance.now(); requestAnimationFrame(introFrame); }
-function introEnd(skipped) { INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; INTRO.on = false; INTRO.done = true; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); if (skipped && INTRO.a) { INTRO.a.pause(); INTRO.playing = false; } INTRO.sync = false; if (CC.on) creatorClose(); }
+/* map look, sky, hour per track in the tour: [look, sky, hour] */
+const INTRO_LOOKS = [[0, 0, 15.5], [2, 1, 11], [3, 3, 17.2], [7, 5, 16.6], [8, 2, 12.5], [4, 6, 9.5], [6, 0, 16]];
+function introLook(i) { if (!INTRO.keepLook) INTRO.keepLook = { m: S.raceMap, s: S.raceSky, t: CLOCK.t }; const L = INTRO_LOOKS[i % INTRO_LOOKS.length]; S.raceMap = Math.min(L[0], RT_MAPS.length - 1); S.raceSky = L[1]; CLOCK.t = L[2]; }
+function introLookBack() { const k = INTRO.keepLook; if (!k) return; INTRO.keepLook = null; S.raceMap = k.m; S.raceSky = k.s; CLOCK.t = k.t; }
+function introEnd(skipped) { introLookBack(); INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; INTRO.on = false; INTRO.done = true; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); if (skipped && INTRO.a) { INTRO.a.pause(); INTRO.playing = false; } INTRO.sync = false; if (CC.on) creatorClose(); }
 /* into the truck: the first race, Figure eight, against five, held on the grid till the song's drop */
 function introRace() { if (INTRO.raced) return; INTRO.raced = true; store.set('introDone', 1); if (INTRO.cv) INTRO.cv.style.display = 'none';
-  try { const i = COURSES.findIndex(c => c.id === 'eight'); raceMenuPick(i < 0 ? 0 : i); MENU.ai = '5'; MENU.laps = 3; INTRO.sync = true; raceMenuGo(); setTimeout(() => { if (typeof cineStart === 'function' && S.introCine !== false) cineStart(); }, 600); } catch (e) { console.warn('intro race', e); }
+  try { const i = COURSES.findIndex(c => c.id === 'eight'); raceMenuPick(i < 0 ? 0 : i); MENU.ai = '5'; MENU.laps = 3; INTRO.sync = true; RALLY.teachNext = S.raceTeach !== false; raceMenuGo(); setTimeout(() => { if (typeof cineStart === 'function' && S.introCine !== false) cineStart(); }, 600); } catch (e) { console.warn('intro race', e); }
   setTimeout(() => { INTRO.on = false; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); }, 400); }
 /* hold the start countdown so GO is on the song's drop */
 { const _rt = rallyTick; rallyTick = function (dt) { const R = RALLY.race; if (INTRO.sync && R && R.st === 'count' && INTRO.a) { R.t = Math.max(.21, INTRO.GO - introSongT() + .2); if (introSongT() >= INTRO.GO - .02) R.t = .2; } if (INTRO.sync && R && R.st === 'run') INTRO.sync = false; return _rt.apply(this, arguments); }; }
@@ -44,6 +48,8 @@ function introFrame(now) { if (!INTRO.on) return; requestAnimationFrame(introFra
         const P0 = Cc.path || RALLY.path; if (P0 && P0.length) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P0) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
           const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ext = Math.max(x1 - x0, z1 - z0, 150), a = i * 2.1 + (k - 6 - i * per) * .26, r = ext * .42, gy = groundH(cx, cz);
           INTRO.cam = { pos: [cx + Math.cos(a) * r, gy + ext * .17 + 30, cz + Math.sin(a) * r], at: [cx + Math.cos(a) * r * -.15, gy, cz + Math.sin(a) * r * -.15], menu: true };
+          /* each track gets its own look, sky and hour, and the clip is a close pass over what makes it special (the menu goes back to your own look after) */
+          introLook(i); if (S.introClose !== false) { try { INTRO.cam = featureShot(Cc, u, i % 2 ? 1 : -1); INTRO.cam.drone = false; } catch (e) { } }
           CAM.force = INTRO.cam; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(10,14,30,.28)'; g.fillRect(0, 0, W, H);
           const vg = g.createLinearGradient(0, 0, 0, H * .3); vg.addColorStop(0, 'rgba(0,0,0,.65)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = vg; g.fillRect(0, 0, W, H * .3); } }
       text('TRACK ' + (i + 1) + ' OF ' + C.length, W / 2, H * .1, px * 5, '#9fb0ff'); text(Cc.name.toUpperCase(), W / 2, H * .2, px * 14, '#ffd23a');
@@ -56,7 +62,7 @@ function introFrame(now) { if (!INTRO.on) return; requestAnimationFrame(introFra
       if (Cc.id === 'super7' && typeof KIT_PNG !== 'undefined') { const I = kitImgs().track_tour; if (I.complete) { const ps = px * 34; g.drawImage(I, 64, 0, 64, 64, W * .82 - ps / 2, H * .6 - ps / 2, ps, ps); } } }
     text('RACE IN ' + Math.max(0, Math.ceil(INTRO.GO - s)) + 's', W - px * 4, H - px * 5, px * 5, 'rgba(255,255,255,.6)', 'right'); skip(); return; }
   /* 0:29: make your driver, with the clock running */
-  if (!INTRO.creator) { INTRO.creator = true; INTRO.stage = 'creator'; INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; const cap = document.querySelector('#racemenu .cap'); if (cap) cap.style.display = '';
+  if (!INTRO.creator) { introLookBack(); INTRO.creator = true; INTRO.stage = 'creator'; INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; const cap = document.querySelector('#racemenu .cap'); if (cap) cap.style.display = '';
     creatorOpen(() => { INTRO.stage = 'truck'; introRace(); }, () => { const r = Math.max(0, INTRO.GO - 11 - introSongT()); return 'TO YOUR TRUCK IN ' + Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0'); }); }
   if (CC.on && s > INTRO.GO - 11) creatorClose();   /* time's up: into the truck */
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }

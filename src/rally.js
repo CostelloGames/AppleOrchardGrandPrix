@@ -332,10 +332,12 @@ function rallyGoto() { rallyPick(); if (DRIVE.plane || DRIVE.hoe) { DRIVE.plane 
 /* the starting grid: two by two, the player at the back so there's someone to catch */
 function rallyGrid(n) { const out = []; for (let k = 0; k < n; k++) { const row = Math.floor(k / 2), side = n === 1 ? 0 : (k % 2 ? 2.6 : -2.6); out.push({ back: 14 + row * 9, side }); } return out; }
 function startRallyRace() { rallyGoto(); const laps = +(S.rallyLaps || 3), d = rallyDir(), nAI = S.aiOn === false ? 0 : clamp(+(S.aiCount || 1), 0, 7), grid = rallyGrid(nAI + 1);
+  /* the teaching first race: you alone on the line, the others strung out up the road ahead for you to hunt down */
+  const teach = !!RALLY.teachNext; RALLY.teachNext = false; if (teach) for (let k = 0; k < nAI; k++) grid[k] = { back: 14 - 38 * (nAI - k), side: k % 2 ? 2.6 : -2.6 }; if (teach) grid[nAI] = { back: 14, side: 0 };
   aiClear(); const at = (g) => { const sp = rallyStartPose(g.back), p = sp.p; return { x: p.x + p.n[0] * g.side * d, z: p.z + p.n[1] * g.side * d, yaw: sp.yaw, i: sp.i }; };
   for (let k = 0; k < nAI; k++) { const g = grid[k], q = at(g), A = makeAI(q.x, q.z, q.yaw, k); Object.assign(A, { idx: q.i, prog: -g.back }); AIS.push(A); }
   const gp = grid[nAI], q = at(gp); placeTruck(q.x, q.z, q.yaw);
-  TRUCK.park = true; RALLY.race = { st: 'count', t: 4.2, laps, lap: 1, prog: -gp.back, idx: q.i, lapStart: 0, clock: 0, laps_t: [], wrongT: 0, off: false, ai: nAI > 0, n: nAI + 1, sector: 0, secStart: 0, said: -1, pos: nAI + 1, posT: 0, banner: null };
+  TRUCK.park = true; RALLY.race = { st: 'count', t: 4.2, laps, lap: 1, prog: -gp.back, idx: q.i, lapStart: 0, clock: 0, laps_t: [], wrongT: 0, off: false, ai: nAI > 0, n: nAI + 1, sector: 0, secStart: 0, said: -1, pos: nAI + 1, posT: 0, banner: null, teach };
   announce('Get ready!'); }
 /* the AI on its own: you sit out by the start and the camera follows the leader, so you can watch its line and see how fast it gets */
 function startAiPractice() { const n = S.aiOn === false ? 1 : clamp(+(S.aiCount || 1), 1, 7); if (S.aiOn === false) setS('aiOn', true); startRallyRace(); const R = RALLY.race; R.spectate = true; R.pos = 0;

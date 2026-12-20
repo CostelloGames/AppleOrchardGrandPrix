@@ -90,9 +90,24 @@ function menuCam() { const B = TRUCK.body; if (!B || !MENU.open) return; if (MEN
   /* picking a track: a drone sweeps round the real track, slowly and for as long as you look, under its yellow diagram (the garage shows your truck instead) */
   if (!(typeof GAR !== 'undefined' && GAR.on) && S.menuDrone !== false) { const C = COURSES[MENU.i], P = (C && C.path) || RALLY.path; if (P && P.length) { if (!C.mbox) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } C.mbox = [x0, x1, z0, z1]; }
       const [x0, x1, z0, z1] = C.mbox, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ext = Math.max(x1 - x0, z1 - z0, 150), t = performance.now() / 1000, a = t * .07, r = ext * (.42 + .08 * Math.sin(t * .05)), gy = groundH(cx, cz), h = ext * .17 + 30 + Math.sin(t * .09) * ext * .05;
-      CAM.force = { pos: [cx + Math.cos(a) * r, gy + h, cz + Math.sin(a) * r], at: [cx - Math.cos(a) * r * .15, gy, cz - Math.sin(a) * r * .15], menu: true, drone: true }; menuMap(C, P); return; } }
+      CAM.force = { pos: [cx + Math.cos(a) * r, gy + h, cz + Math.sin(a) * r], at: [cx - Math.cos(a) * r * .15, gy, cz - Math.sin(a) * r * .15], menu: true, drone: true };
+      /* every so often the drone drops down for a close pass over the track's showpiece, then climbs back out */
+      const cyc = t % 24; if (cyc > 15 && P === RALLY.path) { try { CAM.force = featureShot(C, (cyc - 15) / 9, Math.floor(t / 24) % 2 ? 1 : -1); } catch (e) { } }
+      menuMap(C, P); return; } }
   if (MENU.map2) MENU.map2.style.display = 'none'; const t = performance.now() / 1000, a = t * .32, r = S.raceHigh ? 6.8 : 7.8, c = B.x, ca = Math.cos(a), sa = Math.sin(a), pos = [c[0] + ca * r, c[1] + 2.5 + Math.sin(t * .4) * .4, c[2] + sa * r];
   const rt = V.norm(V.cross(V.norm(V.sub([c[0], c[1] + .9, c[2]], pos)), [0, 1, 0])), W = innerWidth, sh = W > 760 ? 2.1 : 0; CAM.force = { pos, at: [c[0] - rt[0] * sh, c[1] + .9, c[2] - rt[2] * sh], menu: true }; }
+
+/* a track's showpiece for close drone clips: the bridge on the figure eight, otherwise the spot where the road
+   heaves most (jumps, whoops, berms) or, on flat tracks, its tightest banked turn */
+function trackFeature(C) { if (C.feat && C.feat.n === RALLY.path.length) return C.feat; const P = RALLY.path, n = P.length; let best = -1, bi = 0;
+  if (RALLY.decks && RALLY.decks.length && C.bridge) { const D = RALLY.decks[0]; let bd = 1e9; for (let j = 0; j < n; j++) { const d = Math.hypot(P[j].x - D.c[0], P[j].z - D.c[1]); if (d < bd) { bd = d; bi = j; } } }
+  else { const h = P.map(p => groundH(p.x, p.z)), k = 6; for (let j = 0; j < n; j++) { const a = P[(j - k + n) % n], b = P[j], c = P[(j + k) % n], v = Math.abs(h[(j - k + n) % n] - 2 * h[j] + h[(j + k) % n]),
+      t = Math.abs(Math.atan2(Math.sin(Math.atan2(c.z - b.z, c.x - b.x) - Math.atan2(b.z - a.z, b.x - a.x)), Math.cos(Math.atan2(c.z - b.z, c.x - b.x) - Math.atan2(b.z - a.z, b.x - a.x)))), sc = v * 3 + t; if (sc > best) { best = sc; bi = j; } } }
+  return C.feat = { i: bi, n }; }
+/* u 0..1: a low drone slides along the road past the showpiece, off to one side, keeping it in frame */
+function featureShot(C, u, side) { const P = RALLY.path, n = P.length, F = trackFeature(C), p = P[F.i], q = P[(F.i + 4) % n], o = P[(F.i - 4 + n) % n], dl = Math.hypot(q.x - o.x, q.z - o.z) || 1, d = [(q.x - o.x) / dl, (q.z - o.z) / dl], nx = -d[1] * side, nz = d[0] * side,
+    gy = groundH(p.x, p.z), s = -26 + 52 * u, px = p.x + d[0] * s + nx * 22, pz = p.z + d[1] * s + nz * 22;
+  return { pos: [px, Math.max(gy, groundH(px, pz)) + 10 + 4 * Math.sin(u * 3.1), pz], at: [p.x + d[0] * s * .35, gy + 1.5, p.z + d[1] * s * .35], menu: true, drone: true }; }
 /* the yellow diagram of the picked track, over the drone picture: the line of the road and where the start is */
 function menuMap(C, P) { let cv = MENU.map2; if (!cv) { cv = MENU.map2 = document.createElement('canvas'); cv.width = cv.height = 260; cv.style.cssText = 'position:fixed;right:16px;top:60px;width:min(26vw,260px);height:min(26vw,260px);z-index:9;pointer-events:none'; document.body.append(cv); }
   cv.style.display = MENU.open && !(typeof INTRO !== 'undefined' && INTRO.on) && !(typeof CC !== 'undefined' && CC.on) ? '' : 'none'; if (cv._c === C.name) return; cv._c = C.name; const g = cv.getContext("2d"), [x0, x1, z0, z1] = C.mbox, sc = 220 / Math.max(x1 - x0, z1 - z0), ox = 130 - (x0 + x1) / 2 * sc, oz = 130 - (z0 + z1) / 2 * sc;
