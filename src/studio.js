@@ -232,11 +232,19 @@ function cutDelete() { if (STUDIO.selCut < 0) return; STUDIO.cuts.splice(STUDIO.
             the truck. With no bridge in reach it does the loop anyway. Its tilt is a real drone's: it leans the way it is pushing, so turns
             bank it and the loop turns it upside down */
 function droneT0(cam, t) { const cu = STUDIO.mode === 'program' && STUDIO.cuts.length ? cutAt(t) : null; if (cu && cu.cam === cam.id) return cu.t; return cam._t0 !== undefined ? cam._t0 : 0; }
-function droneFrame(k, t) { const c = carPose(k, t), F0 = Q.rot(c.q, [1, 0, 0]), l = Math.hypot(F0[0], F0[2]) || 1, F = [F0[0] / l, 0, F0[2] / l]; return { c, F, S: [-F[2], 0, F[0]] }; }
+/* the drone's sense of 'ahead' is the way the truck is travelling over the last and next half second, not the way its body points, so a
+   drifting or spinning truck doesn't swing the drone round with it */
+function droneFrame(k, t) { const c = carPose(k, t), a = carPose(k, Math.max(0, t - .5)).o, b = carPose(k, t + .5).o; let F = [b[0] - a[0], 0, b[2] - a[2]], l = Math.hypot(F[0], F[2]);
+  if (l < 2) { const F0 = Q.rot(c.q, [1, 0, 0]); F = [F0[0], 0, F0[2]]; l = Math.hypot(F[0], F[2]) || 1; } F = [F[0] / l, 0, F[2] / l]; return { c, F, S: [-F[2], 0, F[0]] }; }
+/* where the operator points it: a soft spring on a spot a little ahead of the truck (room for the road it is heading into), with a dead zone:
+   while the truck stays inside the middle of the picture the drone doesn't chase it at all; only when it drifts out does the drone ease round */
+function droneAim(k, t, t0, pos) { const h = 1 / 30, ts = Math.max(t0, t - 5), w = 1.7, raw = tt => { const c = carPose(k, tt), F = droneFrame(k, tt).F, sp = Math.min(25, V.len(c.v)); return V.add(c.c, V.mul(F, sp * .45)); };
+  let p = raw(ts), v = [0, 0, 0]; for (let tt = ts + h; tt <= t + 1e-6; tt += h) { const g = raw(tt), e = V.sub(g, p), el = V.len(e), dz = Math.max(1, V.len(V.sub(g, pos)) * .09);
+    const goal = el > dz ? V.sub(g, V.mul(e, dz / el)) : p; v = V.add(v, V.mul(V.sub(V.mul(V.sub(goal, p), w * w), V.mul(v, 2 * w)), h)); p = V.add(p, V.mul(v, h)); } return p; }
 function droneKeys(cam, k, t0) { const key = k + ':' + t0.toFixed(3) + ':' + (cam.drone && cam.drone.mode); if (cam._dk && cam._dk.key === key) return cam._dk.K;
   const rel = (t, f, s, h) => { const { c, F, S } = droneFrame(k, t); return [c.o[0] + F[0] * f + S[0] * s, c.o[1] + h, c.o[2] + F[2] * f + S[2] * s]; }, K = [];
-  K.push([0, rel(t0, -45, 20, 28)], [2.2, rel(t0 + 2.2, -9, 4, 3)]);
-  for (let i = 0; i <= 5; i++) { const a = Math.PI * .5 + i * Math.PI * 2 / 5 * .999, tt = t0 + 2.9 + i * .7, { c, F, S } = droneFrame(k, tt), r = 7;
+  K.push([0, rel(t0, -45, 20, 28)], [2.2, rel(t0 + 2.2, -12, 5, 3.5)]);
+  for (let i = 0; i <= 5; i++) { const a = -Math.PI * .5 + .45 + i * Math.PI * 1.19 / 5, tt = t0 + 2.9 + i * .7, { c, F, S } = droneFrame(k, tt), r = 9;
     K.push([tt - t0, [c.o[0] + (S[0] * Math.cos(a) + F[0] * Math.sin(a)) * r, c.o[1] + 2.2, c.o[2] + (S[2] * Math.cos(a) + F[2] * Math.sin(a)) * r]]); }
   const off = rel(t0 + 7.4, 22, 0, 5); K.push([7.4, off]);
   /* the bridge: under the deck, along the low road through the cutting */
@@ -244,12 +252,11 @@ function droneKeys(cam, k, t0) { const key = k + ':' + t0.toFixed(3) + ':' + (ca
   let U = null; if (RALLY.bridge && RALLY.decks.length && RALLY.path && isFinite(RALLY.sLow)) { const D = RALLY.decks[0], P = RALLY.path, M = P.length; let li = -1, bd = 1e9;
     P.forEach((p, i) => { const d = Math.hypot(p.x - D.c[0], p.z - D.c[1]); if (rallyDs(p.s, RALLY.sLow) < 30 && d < bd) { bd = d; li = i; } });
     if (li >= 0) { const pt = j => { const p = P[(li + j + M) % M], gy = groundH(p.x, p.z), top = D.y0; return [p.x, gy + clamp((top - gy) * .4, 1.6, 4), p.z]; }; U = { pt }; } }
-  const dU = U ? Math.hypot(U.pt(0)[0] - off[0], U.pt(0)[2] - off[2]) : 1e9;
-  if (U && dU < 260) { const ea = U.pt(-20), eb = U.pt(20), sg = Math.hypot(ea[0] - off[0], ea[2] - off[2]) < Math.hypot(eb[0] - off[0], eb[2] - off[2]) ? 1 : -1, fly = clamp(dU / 60, 1.4, 4.2), tA = 7.4 + fly;
-    /* in fast and high, then dropping into the cutting */ K.push([7.4 + fly * .55, V.add(lerpV(off, U.pt(-20 * sg), .6), [0, 9, 0])]);
-    [-20, -10, 0, 10, 20].forEach((j, n) => K.push([tA + n * .45, U.pt(j * sg)]));
-    const ex = U.pt(32 * sg), te = tA + 2.3; K.push([te + 1.1, V.add(ex, [0, 22, 0])], [te + 2.3, V.add(U.pt(18 * sg), [0, 30, 0])]);   /* up into the loop, upside down over the top */
-    K.push([te + 4.2, rel(t0 + te + 4.2, -14, 3, 6)]); K.under = [tA - .9, te + .4]; }
+  /* under the bridge only if the truck it is filming goes under it in the next few seconds: then it drops in behind the truck and follows it
+     through, low on its tail, and pulls up into the loop the other side. A truck that isn't going that way gets no bridge run */
+  let tu = -1; if (U) { const u0 = U.pt(0); let bd = 1e9; for (let tt = t0 + 7.6; tt < t0 + 12; tt += .1) { const c = carPose(k, tt).o, d = Math.hypot(c[0] - u0[0], c[2] - u0[2]); if (d < bd && c[1] < u0[1] + 2) { bd = d; tu = tt; } } if (bd > 7) tu = -1; }
+  if (tu > 0) { const r = tu - t0; K.push([r - 1.6, rel(tu - 1.6, -10, 0, 3)], [r - .8, rel(tu - .8, -8, 0, 2.2)], [r, rel(tu, -7, 0, 2)], [r + .8, rel(tu + .8, -8, 0, 2.4)]);
+    const { F } = droneFrame(k, tu + .8), a = rel(tu + .8, 6, 0, 3); K.push([r + 2, V.add(a, [0, 16, 0])], [r + 3.2, V.add(V.add(a, V.mul(F, -14)), [0, 26, 0])], [r + 4.8, rel(tu + 4.8, -14, 3, 6)]); K.under = [r - 2, r + 1.1]; }
   else { const { F } = droneFrame(k, t0 + 7.4), a = V.add(off, V.mul(F, 26)); K.push([8.6, V.add(a, [0, 10, 0])], [9.8, V.add(a, [0, 30, 0])], [11, V.add(V.add(a, V.mul(F, -22)), [0, 30, 0])], [12.4, rel(t0 + 12.4, -12, 3, 7)]); }
   K.push([K[K.length - 1][0] + 1.6, rel(t0 + K[K.length - 1][0] + 1.6, -12, 2, 4.5)]);
   cam._dk = { key, K }; return K; }
@@ -259,17 +266,20 @@ function droneAt(K, u) { const n = K.length; if (u <= K[0][0]) return K[0][1]; i
   return V.add(V.add(V.mul(P1, 2 * s3 - 3 * s2 + 1), V.mul(m1, s3 - 2 * s2 + s)), V.add(V.mul(P2, -2 * s3 + 3 * s2), V.mul(m2, s3 - s2))); }
 function droneEval(cam, t) { const D = cam.drone || (cam.drone = { mode: 'rise' }), k = clamp(cam.car | 0, 0, REPLAY.rec.n - 1), t0 = droneT0(cam, t), u = Math.max(0, t - t0), c = carPose(k, t);
   let pos, look, up = [0, 1, 0];
-  if (D.mode === 'rotate') { const a = (D.phase || 0) + u * .45, r = 15, h = 5 + Math.sin(u * .5) * 1.2, { F, S } = droneFrame(k, t); pos = [c.o[0] + (S[0] * Math.cos(a) + F[0] * Math.sin(a)) * r, c.o[1] + h, c.o[2] + (S[2] * Math.cos(a) + F[2] * Math.sin(a)) * r];
-    look = V.norm(V.sub(c.c, pos)); const r2 = V.norm(V.cross(look, [0, 1, 0])); up = V.norm(V.add([0, 1, 0], V.mul(r2, -.12))); }
-  else if (D.mode === 'acro') { const K = droneKeys(cam, k, t0), h = .06, P = u2 => droneAt(K, u2); pos = P(u); const v = V.mul(V.sub(P(u + h), P(Math.max(0, u - h))), 1 / (2 * h)), a = V.mul(V.add(V.sub(P(u + h), V.mul(pos, 2)), P(Math.max(0, u - h))), 1 / (h * h));
-    const end = K[K.length - 1][0], sp = V.len(v), vd = sp > .5 ? V.mul(v, 1 / sp) : V.norm(V.sub(c.c, pos)), toC = V.norm(V.sub(c.c, pos));
+  if (D.mode === 'rotate') { /* circles a smoothed centre (the truck's bumps and twitches don't shake the circle), at a steady world turn rate */
+    const cs = droneAim(k, t, t0, c.c), { S } = droneFrame(k, t0), a0 = Math.atan2(S[2], S[0]), a = a0 + (D.phase || 0) + u * .4, r = 15, h = 5 + Math.sin(u * .5) * 1.2;
+    pos = [cs[0] + Math.cos(a) * r, c.o[1] + h, cs[2] + Math.sin(a) * r]; look = V.norm(V.sub(cs, pos)); const r2 = V.norm(V.cross(look, [0, 1, 0])); up = V.norm(V.add([0, 1, 0], V.mul(r2, -.1))); }
+  else if (D.mode === 'acro') { const K = droneKeys(cam, k, t0), h = .06, kE = K[K.length - 1][0], tail = u2 => { const { c, F, S } = droneFrame(k, t0 + u2); return [c.o[0] - F[0] * 12 + S[0] * 2, c.o[1] + 4.5, c.o[2] - F[2] * 12 + S[2] * 2]; },
+      P = u2 => u2 <= kE ? droneAt(K, u2) : tail(u2);   /* after the last move it settles in behind the truck and rides along (no dead stop) */ pos = P(u); const v = V.mul(V.sub(P(u + h), P(Math.max(0, u - h))), 1 / (2 * h)), a = V.mul(V.add(V.sub(P(u + h), V.mul(pos, 2)), P(Math.max(0, u - h))), 1 / (h * h));
+    const end = K[K.length - 1][0], sp = V.len(v), aim = droneAim(k, t, t0, pos), toC = V.norm(V.sub(aim, pos)), vd = sp > .5 ? V.mul(v, 1 / sp) : toC;
     /* where it looks: at the truck coming in and going round it, down its flight path when it flies off and under the bridge, back to the truck at the end */
-    const w = u < 7.4 ? .85 : K.under && u > K.under[0] && u < K.under[1] ? .03 : u < end - 1.6 ? .4 : smooth(clamp((u - (end - 1.6)) / 1.2, 0, 1)) * .8 + .2; look = V.norm(V.add(V.mul(vd, 1 - w), V.mul(toC, w)));
+    const w = K.under && u > K.under[0] && u < K.under[1] ? .35 : u < 7 ? .85 : u < end - 1.6 ? .85 - .3 * smooth(clamp(u - 7, 0, 1)) : .55 + .3 * smooth(clamp((u - (end - 1.6)) / 1.2, 0, 1));
+    { const dd = V.dot(vd, toC), w2 = w + (1 - w) * smooth(clamp((.35 - dd) / .7, 0, 1)); look = V.norm(V.add(V.mul(vd, 1 - w2), V.mul(toC, w2))); }   /* flying away from the truck it keeps looking back at it rather than flip */
     /* a drone leans the way it pushes: its up is its thrust, which is its acceleration plus holding itself up against gravity */
-    let th = V.add(clampLen(a, 26), [0, 9.8, 0]); if (V.len(th) < .5) th = [0, 1, 0]; up = V.norm(th);
+    let th = V.add(clampLen(a, 18), [0, 9.8, 0]); if (V.len(th) < .5) th = [0, 1, 0]; up = V.norm(th);
     /* the barrel roll as it flies off */ if (u > 7.4 && u < 8.6) { const ang = smooth((u - 7.4) / 1.2) * Math.PI * 2; up = rotAbout(up, look, ang); } }
   else { /* rise */ const s = droneFrame(k, t0), base = [s.c.o[0] + s.F[0] * 34 + s.S[0] * (RALLY.hw + 9), 0, s.c.o[2] + s.F[2] * 34 + s.S[2] * (RALLY.hw + 9)], g = groundH(base[0], base[2]), e = smooth(clamp(u / 9, 0, 1));
-    pos = [base[0] - s.F[0] * u * .8, g + 1.4 + 42 * e * e * (3 - 2 * e) / 1, base[2] - s.F[2] * u * .8]; look = V.norm(V.sub(c.c, pos)); }
+    pos = [base[0] - s.F[0] * u * .8, g + 1.4 + 42 * e * e * (3 - 2 * e) / 1, base[2] - s.F[2] * u * .8]; look = V.norm(V.sub(droneAim(k, t, t0, pos), pos)); }
   if (Math.abs(V.dot(up, look)) > .98) up = upFor(look, 0); return { pos, f: look, up, k }; }
 function clampLen(v, m) { const l = V.len(v); return l > m ? V.mul(v, m / l) : v; }
 function studioDrones() { if (STUDIO.cams.some(c => c.group === 'drone')) return; const used = STUDIO.cams.find(c => c.slot === 14); if (used) used.slot = -1;
