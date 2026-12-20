@@ -101,6 +101,11 @@ function buildGround() { const N = MAP.n; buildLot();
   for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) { const k = j * (N + 1) + i, sx = HG[k + 1] - HG[k - 1], sz = HG[k + N + 1] - HG[k - N - 1], sl = Math.hypot(sx, sz) / (2 * MAP.cell);
     if (sl > .7 && GT[k] !== 1) GT[k] = 5; GSL[k] = clamp((sl - .45) * 3, 0, 1) * 255; } }
 function groundH(x, z) { if (inLot(x, z)) return lotH(x, z); const N = MAP.n, fx = clamp((x + MAP.half) / MAP.cell, 0, N - 1e-4), fz = clamp((z + MAP.half) / MAP.cell, 0, N - 1e-4), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * (N + 1) + i;
+  /* on steep ground (a banked wall) a smooth curved surface through the heights round about, not two flat triangles: no creases for a tyre to
+     catch. Flat ground keeps the triangles that match the mesh exactly */
+  if ((typeof S === 'undefined' || S.raceBermSmooth !== false) && i > 0 && j > 0 && i < N - 2 && j < N - 2) { const a = HG[k], b = HG[k + 1], c = HG[k + N + 1], d = HG[k + N + 2], span = Math.max(a, b, c, d) - Math.min(a, b, c, d);
+    if (span > 1.2) { const cr = (p0, p1, p2, p3, t) => p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0))), row = r => { const q = k + r * (N + 1); return cr(HG[q - 1], HG[q], HG[q + 1], HG[q + 2], u); };
+      const bc = cr(row(-1), row(0), row(1), row(2), v); return span > 2 ? bc : bc + ((u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)) - bc) * (2 - span) / .8; } }
   /* two triangles per cell, matching the mesh */
   if (u + v < 1) return HG[k] + (HG[k + 1] - HG[k]) * u + (HG[k + N + 1] - HG[k]) * v;
   return HG[k + N + 2] + (HG[k + N + 1] - HG[k + N + 2]) * (1 - u) + (HG[k + 1] - HG[k + N + 2]) * (1 - v); }

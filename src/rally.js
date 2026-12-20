@@ -185,6 +185,14 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
       /* a few muddy stretches with standing water: the truck ahead throws it at your windscreen */
       if (RALLY.mudS.some(([a, b]) => qn.s > a && qn.s < b)) { const m = fbm(x * .15 + 3, z * .15, 2), pw = fbm(x * .2 + 9, z * .2 + 4, 2);
         if (m > .4) { GT[k] = 2; GF[o + 1] = 255; } if (pw > .52) { GT[k] = 3; GF[o + 1] = 255; GF[o + 2] = 255; HG[k] -= .07; } } } else if (e < hw + 2.5) { GF[o] = Math.max(GF[o], 150); GF[o + 1] = GF[o + 2] = 0; } }
+  /* the banked walls smoothed hard: the toe where the road starts to climb, the face, and the lip at the top all rounded off, many passes of
+     a soft blur over the wall only (the middle of the road and the land beyond are left as they were), so a truck rides up and round on a
+     smooth curve instead of a stack of flat 2 m facets with creases between them */
+  if (Cdef.bank && (typeof S === 'undefined' || S.raceBermSmooth !== false)) { const H = MAP.n + 1, wt = new Float32Array(W * (j1 - j0 + 1)), tmp = new Float32Array(W * (j1 - j0 + 1));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = (j - j0) * W + (i - i0), d = dg[g]; wt[g] = smooth(clamp((d - hw * .25) / (hw * .3), 0, 1)) * (1 - smooth(clamp((d - (hw * 1.35 + 4)) / 8, 0, 1))); }
+    for (let pass = 0; pass < (Cdef.slick ? 10 : 5); pass++) { for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0), k = j * H + i; if (wt[g] <= 0) { tmp[g] = HG[k]; continue; }
+        const b = (HG[k - H - 1] + HG[k - H + 1] + HG[k + H - 1] + HG[k + H + 1] + 2 * (HG[k - 1] + HG[k + 1] + HG[k - H] + HG[k + H]) + 4 * HG[k]) / 16; tmp[g] = HG[k] + (b - HG[k]) * wt[g]; }
+      for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0); if (wt[g] > 0) HG[j * H + i] = tmp[g]; } } }
   /* rock on the steep banks */
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * (N + 1) + i, sx = HG[k + 1] - HG[k - 1], sz = HG[k + N + 1] - HG[k - N - 1], sl = Math.hypot(sx, sz) / (2 * c);
     const wall = Cdef.bank && dg[(j - j0) * W + (i - i0)] < hw + 9;   /* a banked wall stays dirt, not rock */
