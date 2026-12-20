@@ -83,6 +83,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
   const [rec, t] = drvSource(); let st = dCam < 35 && S.raceDrvAnim !== false ? drvState(rec, k, t) : { steer: rec ? 0 : 0, b: [0, 0, 0], h: [0, 0, 0], ex: 0, blink: 0, glance: 0 };
   /* in the cab, live: when you look round, so does he (behind you = the mirror: eyes to the right as you see him) */
   if (typeof EJ !== 'undefined' && EJ.cut && EJ.cut.k === k && !REPLAY.on) st = Object.assign({}, st, { face: TIME - EJ.cut.t0 < 1.1 ? 2 : 3 });   /* the reaction shot: a gasp, then a laugh */
+  if (typeof CINE !== 'undefined' && CINE.on && CINE.face[k] !== undefined) st = Object.assign({}, st, { face: CINE.face[k] });   /* the race-day film picks their faces */
   if (k === 0 && S.camMode === 'cab' && !REPLAY.on && rec) { const y = Math.atan2(Math.sin(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)), Math.cos(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)));
     if (Math.abs(y) > .6 && [0, 4, 7, 8, 9, 14, 42, 44, 45].includes(st.face || 0)) { st = Object.assign({}, st, { face: Math.abs(y) > 2.6 ? (drvDart(TIME, 0) ? 42 : st.face) : Math.abs(y) > 1.7 ? (y > 0 ? 44 : 45) : y > 0 ? 9 : 8 }); } }   /* behind you: the mirror; back over a shoulder: that shoulder */
   if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }

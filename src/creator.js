@@ -40,19 +40,24 @@ function kitBody(P, pose = 'stand', expr = 'normal') { const key = 'b|' + JSON.s
 const CC_ROWS = [['Face shape', 'head', () => KIT_ROWS.heads], ['Skin tone', 'tone', () => KIT_TONES], ['Eyes', 'eyes', () => KIT_ROWS.eyes], ['Eyebrows', 'brows', () => KIT_ROWS.brows], ['Mouth', 'mouth', () => KIT_ROWS.mouths],
   ['Hair', 'hair', () => KIT_ROWS.hair_front], ['Hair colour', 'hairC', () => KIT_TINTS.map(t => t[0])], ['Facial hair', 'fh', () => KIT_ROWS.facial_hair], ['Facial hair colour', 'fhC', () => KIT_TINTS.map(t => t[0])],
   ['Hat', 'hat', () => KIT_ROWS.headwear], ['Glasses', 'glasses', () => KIT_ROWS.eyewear], ['Shirt', 'shirt', () => KIT_ROWS.cab_torso], ['Trousers', 'pants', () => ['denim', 'black', 'olive', 'khaki', 'red', 'white', 'yellow', 'purple']],
-  ['Shoes', 'shoes', () => ['black boots', 'brown boots', 'red sneakers', 'white sneakers', 'yellow boots']], ['DONE', null, null]];
+  ['Shoes', 'shoes', () => ['black boots', 'brown boots', 'red sneakers', 'white sneakers', 'yellow boots']], ['Truck colour', '__truck', () => CAR_COLS.slice(0, CAR_STARTCOLS).map(c => c[0])], ['DONE', null, null]];
+/* in a career, hats, glasses and clothes you haven't bought are skipped (the Garage shop sells them); your starter truck's colour is picked here */
+const CC_CAT = { hat: 'hat', glasses: 'glasses', shirt: 'shirt', pants: 'pants', shoes: 'shoes' };
+const ccAllowed = (key, i) => !(typeof careerOn === 'function' && careerOn()) || !CC_CAT[key] || carOwns(CC_CAT[key], CAT[CC_CAT[key]][i][0]);
+const ccRows = () => CC_ROWS.filter(R => R[1] !== '__truck' || (typeof careerOn === 'function' && careerOn()));
+const ccGet = key => key === '__truck' ? Math.min(car().truck.a, CAR_STARTCOLS - 1) : CC.P[key];
 /* open it; onDone(profile) when they finish. info() can return a line to show at the top (the intro's countdown) */
-function creatorOpen(onDone, info) { const P = myDrv(); CC.P = P; CC.sel = 0; CC.on = true; CC.done = onDone; CC.info = info; CC.t = 0; CC.hits = [];
+function creatorOpen(onDone, info) { const P = myDrv(); for (const k in CC_CAT) if (!ccAllowed(k, P[k])) { const n = CAT[CC_CAT[k]].length; for (let v = 0; v < n; v++) if (ccAllowed(k, v)) { P[k] = v; break; } } CC.P = P; CC.sel = 0; CC.on = true; CC.done = onDone; CC.info = info; CC.t = 0; CC.hits = [];
   if (!CC.cv) { const cv = CC.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:48;touch-action:none'; document.body.append(cv);
     cv.addEventListener('pointerdown', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
       for (const h of CC.hits) if (x >= h[0] && x <= h[0] + h[2] && y >= h[1] && y <= h[1] + h[3]) { h[4](); return; } });
     addEventListener('keydown', e => { if (!CC.on) return; e.preventDefault(); e.stopPropagation(); ccKey(e.key); }, true); }
   CC.cv.style.display = ''; CC.last = performance.now(); requestAnimationFrame(ccFrame); }
-function ccChange(i, d) { const R = CC_ROWS[i]; if (!R[1]) return; const n = R[2]().length; CC.P[R[1]] = (CC.P[R[1]] + d + n) % n; store.set('myDriver', CC.P); try { auTone(520 + d * 60, 560, .05, .1 * sv('vol'), 'square'); } catch (e) { } }
-function ccRandom() { for (const R of CC_ROWS) if (R[1]) CC.P[R[1]] = Math.floor(Math.random() * R[2]().length); if (Math.random() < .6) CC.P.fh = 0; if (Math.random() < .5) CC.P.glasses = 0; store.set('myDriver', CC.P); }
-function ccKey(k) { if (k === 'ArrowUp') CC.sel = (CC.sel - 1 + CC_ROWS.length) % CC_ROWS.length; else if (k === 'ArrowDown') CC.sel = (CC.sel + 1) % CC_ROWS.length;
+function ccChange(i, d) { const R = ccRows()[i]; if (!R[1]) return; const n = R[2]().length; if (R[1] === '__truck') { car().truck.a = (ccGet('__truck') + d + n) % n; carSave(); return; } let v = CC.P[R[1]]; for (let k = 0; k < n; k++) { v = (v + d + n) % n; if (ccAllowed(R[1], v)) break; } CC.P[R[1]] = v; store.set('myDriver', CC.P); try { auTone(520 + d * 60, 560, .05, .1 * sv('vol'), 'square'); } catch (e) { } }
+function ccRandom() { for (const R of CC_ROWS) if (R[1] && R[1] !== '__truck') { const n = R[2]().length; let v = Math.floor(Math.random() * n); for (let k = 0; k < n && !ccAllowed(R[1], v); k++) v = (v + 1) % n; CC.P[R[1]] = v; } if (Math.random() < .6) CC.P.fh = 0; if (Math.random() < .5) CC.P.glasses = 0; store.set('myDriver', CC.P); }
+function ccKey(k) { if (k === 'ArrowUp') CC.sel = (CC.sel - 1 + ccRows().length) % ccRows().length; else if (k === 'ArrowDown') CC.sel = (CC.sel + 1) % ccRows().length;
   else if (k === 'ArrowLeft') ccChange(CC.sel, -1); else if (k === 'ArrowRight') ccChange(CC.sel, 1); else if (k === 'r' || k === 'R') ccRandom();
-  else if (k === 'Enter' || k === ' ') { if (CC_ROWS[CC.sel][1]) ccChange(CC.sel, 1); else creatorClose(); } }
+  else if (k === 'Enter' || k === ' ') { if (ccRows()[CC.sel][1]) ccChange(CC.sel, 1); else creatorClose(); } }
 function creatorClose() { if (!CC.on) return; CC.on = false; store.set('myDriver', CC.P); CC.cv.style.display = 'none'; const d = CC.done; CC.done = null; if (d) d(CC.P); }
 function ccFrame(now) { if (!CC.on) return; requestAnimationFrame(ccFrame); const dt = Math.min(.05, (now - CC.last) / 1000); CC.last = now; CC.t += dt;
   { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p); if (gp) { const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
@@ -70,11 +75,12 @@ function ccFrame(now) { if (!CC.on) return; requestAnimationFrame(ccFrame); cons
   const cs = Math.min(px * 1.9, H * .5 / 64), cx = W * .2, cy = H * .45; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(cx - 34 * cs, cy - 34 * cs, 68 * cs, 68 * cs); g.drawImage(kitCab(P, ex, steer), cx - 32 * cs, cy - 32 * cs, 64 * cs, 64 * cs);
   const bsz = Math.min(px * 1.5, H * .42 / 64); g.drawImage(kitBody(P, Math.floor(t / 2.5) % 3 === 2 ? 'waveR' : 'stand', ex === 'cheering' ? 'cheering' : 'normal'), W * .41 - 32 * bsz, H * .5 - 32 * bsz, 64 * bsz, 64 * bsz);
   /* the choices */
-  const x0 = W * .54, rh = Math.min(px * 9, H / (CC_ROWS.length + 3)), y0 = px * 22, fs = Math.max(10, rh * .5), ib = rh * .9;
-  CC_ROWS.forEach((R, i) => { const y = y0 + i * rh, sel = i === CC.sel; if (sel) { g.fillStyle = 'rgba(255,210,58,.18)'; g.fillRect(x0 - px * 2, y - rh / 2, W - x0 - px * 2, rh); }
+  const x0 = W * .54, rh = Math.min(px * 9, H / (ccRows().length + 3)), y0 = px * 22, fs = Math.max(10, rh * .5), ib = rh * .9;
+  ccRows().forEach((R, i) => { const y = y0 + i * rh, sel = i === CC.sel; if (sel) { g.fillStyle = 'rgba(255,210,58,.18)'; g.fillRect(x0 - px * 2, y - rh / 2, W - x0 - px * 2, rh); }
     CC.hits.push([x0 - px * 2, y - rh / 2, W * .2, rh, () => { CC.sel = i; }]);
     if (!R[1]) { text('DONE  ▶', x0, y, fs * 1.1, sel ? '#7ef07a' : '#bfe8bf'); CC.hits.push([x0, y - rh / 2, W * .3, rh, () => creatorClose()]); return; }
     text(R[0].toUpperCase(), x0, y, fs * .85, sel ? '#ffd23a' : '#cfd3ee'); const vx = x0 + W * .2; icon('left', vx, y - ib / 2, ib, () => { CC.sel = i; ccChange(i, -1); });
-    text(String(R[2]()[P[R[1]]]).replace(/_/g, ' ').toUpperCase(), vx + ib + px * 2, y, fs * .85, '#fff'); icon('right', W - px * 4 - ib, y - ib / 2, ib, () => { CC.sel = i; ccChange(i, 1); }); });
+    text(String(R[2]()[ccGet(R[1])]).replace(/_/g, ' ').toUpperCase(), vx + ib + px * 2, y, fs * .85, '#fff'); if (R[1] === '__truck') { g.fillStyle = 'rgb(' + carCol(ccGet('__truck')).join(',') + ')'; g.fillRect(vx + ib + px * 2 + fs * 8, y - fs * .35, fs * .7, fs * .7); } icon('right', W - px * 4 - ib, y - ib / 2, ib, () => { CC.sel = i; ccChange(i, 1); }); });
+  if (typeof careerOn === 'function' && careerOn()) text('more hats, glasses and clothes in the Garage shop', x0, y0 + ccRows().length * rh, fs * .6, 'rgba(255,255,255,.55)');
   icon('randomize', px * 6, H - px * 6 - px * 14, px * 14, () => ccRandom()); text('RANDOM (R)', px * 22, H - px * 13, px * 5, '#fff');
   text('▲▼ pick   ◀▶ change   R random   ENTER on DONE', W - px * 4, H - px * 4, px * 4, 'rgba(255,255,255,.6)', 'right'); }

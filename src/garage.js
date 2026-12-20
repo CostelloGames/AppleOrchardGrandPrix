@@ -41,7 +41,7 @@ function garDraw() { const el = GAR.el, C = car(), T = C.truck; el.innerHTML = '
   if (GAR.tab === 'Career') { sect('Record'); add(el, 'div', `${C.races} races · ${C.wins} wins · ${C.podiums} podiums · $${C.earned.toLocaleString()} earned in all`);
     sect('Recent races'); if (!C.results.length) add(el, 'div', 'No races yet: get out there.', 'note');
     for (const r of C.results.slice(0, 20)) add(el, 'div', `${new Date(r.d).toLocaleDateString()} · ${r.course} · ${r.laps} laps · ${r.place ? ORDS(r.place) + ' of ' + r.field : 'time trial'} · ${fmtT(r.time)} · +$${r.pay}`, 'note');
-    sect('Start over'); const x = add(el, 'button', 'Reset my career (money, truck, purchases)'); x.onclick = async () => { if (typeof askYes === 'function' && !(await askYes('Reset your whole career? Money, truck and everything bought go.'))) return; CAR.st = carNew(); carSave(); garDraw(); }; }
+    sect('Start over'); const x = add(el, 'button', 'Reset my career (money, truck, purchases)'); x.onclick = async () => { if (typeof askYes === 'function' && !(await askYes('Reset your whole career? Money, truck and everything bought go.'))) return; CAR.st = carNew(); carSave(); store.set('introDone', 0); garMsg('Career reset: the opening plays again next time the game opens'); garDraw(); }; }
   const close = add(el, 'button', '◀ Back to the races'); close.style.cssText = 'width:100%;margin-top:12px;background:#ffd23a;color:#16130a;font-weight:bold;padding:10px'; close.onclick = garageClose; }
 /* ---------- the decal editor: a flat picture of the truck's side (and hood); drag a decal to move it ---------- */
 function garDecals(el, add) { const C = car(), T = C.truck, D = T.decals, hasKit = carOwns('letters', 'kit');

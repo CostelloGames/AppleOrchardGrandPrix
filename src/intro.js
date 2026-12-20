@@ -9,7 +9,7 @@
 { const st = document.createElement('style'); st.textContent = 'body.introtour > *:not(canvas){visibility:hidden!important}'; document.head.append(st); }
 const INTRO = { on: false, a: null, GO: 99, cv: null, stage: 'press', t: 0 };
 function introSongT() { return INTRO.fake !== undefined ? INTRO.fake : INTRO.a ? INTRO.a.currentTime : 0; }   /* (fake: a test can set the song clock) */
-function introStart() { if (S.introOn === false || INTRO.done) return; INTRO.on = true; INTRO.stage = 'press';
+function introStart() { if (S.introOn === false || INTRO.done || store.get('introDone', 0)) return;   /* once: a career that has started doesn't see the opening (or hear the song) again */ INTRO.on = true; INTRO.stage = 'press';
   const cv = INTRO.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:47;cursor:pointer;background:transparent'; document.body.append(cv);
   INTRO.title = new Image(); INTRO.title.src = 'art/title.png';
   const go = e => { if (INTRO.stage !== 'press') return; if (e) { e.preventDefault(); e.stopPropagation(); } INTRO.stage = 'song'; try { audioStart(); } catch (er) { }
@@ -19,8 +19,8 @@ function introStart() { if (S.introOn === false || INTRO.done) return; INTRO.on 
   addEventListener('keydown', INTRO.key, true); INTRO.last = performance.now(); requestAnimationFrame(introFrame); }
 function introEnd(skipped) { INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; INTRO.on = false; INTRO.done = true; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); if (skipped && INTRO.a) { INTRO.a.pause(); INTRO.playing = false; } INTRO.sync = false; if (CC.on) creatorClose(); }
 /* into the truck: the first race, Figure eight, against five, held on the grid till the song's drop */
-function introRace() { if (INTRO.raced) return; INTRO.raced = true; if (INTRO.cv) INTRO.cv.style.display = 'none';
-  try { const i = COURSES.findIndex(c => c.id === 'eight'); raceMenuPick(i < 0 ? 0 : i); MENU.ai = '5'; MENU.laps = 3; INTRO.sync = true; raceMenuGo(); } catch (e) { console.warn('intro race', e); }
+function introRace() { if (INTRO.raced) return; INTRO.raced = true; store.set('introDone', 1); if (INTRO.cv) INTRO.cv.style.display = 'none';
+  try { const i = COURSES.findIndex(c => c.id === 'eight'); raceMenuPick(i < 0 ? 0 : i); MENU.ai = '5'; MENU.laps = 3; INTRO.sync = true; raceMenuGo(); setTimeout(() => { if (typeof cineStart === 'function' && S.introCine !== false) cineStart(); }, 600); } catch (e) { console.warn('intro race', e); }
   setTimeout(() => { INTRO.on = false; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); }, 400); }
 /* hold the start countdown so GO is on the song's drop */
 { const _rt = rallyTick; rallyTick = function (dt) { const R = RALLY.race; if (INTRO.sync && R && R.st === 'count' && INTRO.a) { R.t = Math.max(.21, INTRO.GO - introSongT() + .2); if (introSongT() >= INTRO.GO - .02) R.t = .2; } if (INTRO.sync && R && R.st === 'run') INTRO.sync = false; return _rt.apply(this, arguments); }; }
