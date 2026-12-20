@@ -20,32 +20,42 @@ const stormMix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
     STORM.was = on;
     if (on && RACE.cel) { const g = [.3, .33, .38], k = .62 * Math.min(1, WX.storm || 0); SKY.zen = stormMix(SKY.zen, g.map(v => v * .55), k); SKY.hor = stormMix(SKY.hor, g, k); SKY.fogC = stormMix(SKY.fogC, [.36, .39, .44], k); } }; }
 
-/* a bolt: from the cloud base down to the ground, somewhere 500 m to 1.2 km off, in front of the camera so you see it */
-function stormBolt(big) { if (!CAM.vp) return; const f = V.sub(CAM.at, CAM.pos), yaw = Math.atan2(f[2], f[0]) + (Math.random() - .5) * 1.6, d = 500 + Math.random() * 700;
-  const x = CAM.pos[0] + Math.cos(yaw) * d, z = CAM.pos[2] + Math.sin(yaw) * d, y0 = Math.max(0, groundH(clamp(x, -500, 500), clamp(z, -500, 500))), top = [x + (Math.random() - .5) * 120, y0 + 200 + Math.random() * 80, z + (Math.random() - .5) * 120];
-  const P = p => { const m = CAM.vp, cx = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return cw > .1 ? [(cx / cw * .5 + .5) * innerWidth, (.5 - cy / cw * .5) * innerHeight] : null; };
-  const a = P(top), b = P([x, y0, z]); if (!a || !b) return;
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]), jag = (p0, p1, n, amp) => { const pts = [p0]; for (let i = 1; i < n; i++) { const t = i / n; pts.push([p0[0] + (p1[0] - p0[0]) * t + (Math.random() - .5) * amp, p0[1] + (p1[1] - p0[1]) * t + (Math.random() - .5) * amp * .3]); } pts.push(p1); return pts; };
-  const main = jag(a, b, 14, len * .14), branches = [];
-  for (let k = 0; k < (big ? 3 : 1) + Math.floor(Math.random() * 2); k++) { const s = main[2 + Math.floor(Math.random() * 8)], ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + (Math.random() < .5 ? -1 : 1) * (.4 + Math.random() * .6), L = len * (.15 + Math.random() * .25);
-    branches.push(jag(s, [s[0] + Math.cos(ang) * L, s[1] + Math.sin(ang) * L], 6, L * .25)); }
-  STORM.bolts.push({ main, branches, t: 0, life: big ? .55 : .38, w: big ? 1 : .7, seed: Math.random() });
-  if (typeof FLASH !== 'undefined') FLASH = Math.max(FLASH, big ? 1 : .55);
-  setTimeout(() => { try { auNoiseHit(70 + Math.random() * 40, 1, 2.5 + Math.random() * 2, (big ? .45 : .25) * sv('volRain') * sv('vol'), 'lowpass'); } catch (e) { } }, 500 + d * 2.2); }
+/* ---------- lightning ----------
+   A bolt is a real thing out in the sky, 420–780 m away: a branching tree of jagged segments built in the world, from the cloud base to the
+   ground, drawn into the scene (so hills and trucks in front hide it, and it stays put as the camera moves). While it burns, the clouds round
+   it light up from inside; the land gets only a faint lift, no screen-wide flash. Each strike flickers: a leader, a dark gap, return strokes. */
+function stormTree(p0, p1, w, depth, out) { const segs = [p0], n = 8 + depth * -2 + 6, L = V.len(V.sub(p1, p0));
+  for (let i = 1; i < n; i++) { const t = i / n, j = L * .07 * (depth ? .7 : 1); segs.push([p0[0] + (p1[0] - p0[0]) * t + (Math.random() - .5) * j * 2, p0[1] + (p1[1] - p0[1]) * t + (Math.random() - .5) * j * .5, p0[2] + (p1[2] - p0[2]) * t + (Math.random() - .5) * j * 2]); }
+  segs.push(p1); for (let i = 0; i < segs.length - 1; i++) out.push([segs[i], segs[i + 1], w * (1 - i / segs.length * .4)]);
+  if (depth < 2) { const nb = depth ? 1 + (Math.random() < .5) : 3 + Math.floor(Math.random() * 3);
+    for (let b = 0; b < nb; b++) { const s = segs[1 + Math.floor(Math.random() * (segs.length * .7))], dir = V.norm(V.sub(p1, p0)), side = V.norm([Math.random() - .5, 0, Math.random() - .5]), bl = L * (.18 + Math.random() * .25) / (depth + 1);
+      const e = V.add(s, V.mul(V.norm(V.add(V.mul(dir, .8 + Math.random() * .4), V.mul(side, .7 + Math.random() * .8))), bl)); stormTree(s, e, w * .45, depth + 1, out); } } }
+function stormBolt(big) { if (!CAM.vp) return; const f = V.sub(CAM.at, CAM.pos), yaw = Math.atan2(f[2], f[0]) + (Math.random() - .5) * 1.7, d = 420 + Math.random() * 360;
+  const x = CAM.pos[0] + Math.cos(yaw) * d, z = CAM.pos[2] + Math.sin(yaw) * d, y0 = Math.max(SCEN && SCEN.wat ? SCEN.wat[0] : -50, groundH(clamp(x, -500, 500), clamp(z, -500, 500))), top = [x + (Math.random() - .5) * 110, Math.max(y0, CAM.pos[1]) + 140 + Math.random() * 70, z + (Math.random() - .5) * 110];
+  const segs = []; stormTree(top, [x, y0, z], big ? 3.2 : 2.2, 0, segs);
+  /* the strike's timeline: leader, gap, return strokes, fade (brightness 0..1 at each moment) */
+  const life = big ? .75 : .5, strokes = big ? [[0, .07], [.16, .26], [.34, .5]] : [[0, .08], [.2, .34]];
+  STORM.bolts.push({ segs, t: 0, life, strokes, mid: V.mul(V.add(top, [x, y0, z]), .5), big });
+  setTimeout(() => { try { auNoiseHit(70 + Math.random() * 40, 1, 2.5 + Math.random() * 2, (big ? .45 : .25) * sv('volRain') * sv('vol'), 'lowpass'); } catch (e) { } }, 300 + d * 2.9); }
+const boltI = B => { let a = 0; for (const [s, e] of B.strokes) { const u = B.t / B.life; if (u >= s && u <= e) a = Math.max(a, 1 - (u - s) / (e - s) * .5); } return a * (B.big ? 1 : .75); };
+function stormDrawGL(gl, VP) { if (!STORM.bolts.length) return;
+  if (!STORM.prog) { STORM.prog = R.prog(`layout(location=0) in vec3 aP; layout(location=1) in vec2 aU; uniform mat4 uVP; out vec2 vU; void main(){ vU = aU; gl_Position = uVP * vec4(aP, 1.); }`,
+      `in vec2 vU; out vec4 o; void main(){ float x = vU.x; float core = exp(-x * x * 40.), glow = exp(-x * x * 3.5) * .28; o = vec4(vec3(.82, .87, 1.) * glow + vec3(1.) * core, 1.) * vU.y; }`);
+    STORM.buf = gl.createBuffer(); STORM.vao = gl.createVertexArray(); gl.bindVertexArray(STORM.vao); gl.bindBuffer(gl.ARRAY_BUFFER, STORM.buf);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); gl.bindVertexArray(null); }
+  const out = []; for (const B of STORM.bolts) { const I = boltI(B); if (I <= .01) continue;
+    for (const [a, b, w] of B.segs) { const dir = V.norm(V.sub(b, a)), mid = V.mul(V.add(a, b), .5), side = V.norm(V.cross(dir, V.norm(V.sub(CAM.pos, mid)))), W = w * 3.2, s = V.mul(side, W), A0 = V.sub(a, s), A1 = V.add(a, s), B0 = V.sub(b, s), B1 = V.add(b, s);
+      for (const [p, u] of [[A0, -1], [A1, 1], [B1, 1], [A0, -1], [B1, 1], [B0, -1]]) out.push(p[0], p[1], p[2], u, I); } }
+  if (!out.length) return; const P = STORM.prog; gl.useProgram(P.p); gl.uniformMatrix4fv(P.U.uVP, false, VP); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.CULL_FACE); const dm = gl.getParameter(gl.DEPTH_WRITEMASK); gl.depthMask(false);
+  gl.bindVertexArray(STORM.vao); gl.bindBuffer(gl.ARRAY_BUFFER, STORM.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, out.length / 5); gl.bindVertexArray(null); gl.depthMask(dm); }
 
 function stormTick() { requestAnimationFrame(stormTick); const now = performance.now() / 1000, dt = Math.min(.1, now - (STORM.t || now)); STORM.t = now;
-  let cv = STORM.cv; const show = STORM.on && !(typeof MENU !== 'undefined' && MENU.open) && (WX.storm || 0) > .4;
-  if (!cv) { cv = STORM.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2'; document.body.append(cv); }
-  if (!show) { if (STORM.bolts.length || cv.width > 1) { STORM.bolts = []; cv.width = 1; cv.height = 1; } return; }
-  if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
-  if (!S.pause || (typeof REPLAY !== 'undefined' && REPLAY.on)) { STORM.next -= dt; if (STORM.next < 0) { const big = Math.random() < .35; stormBolt(big); if (Math.random() < .3) setTimeout(() => stormBolt(false), 120 + Math.random() * 300); STORM.next = 1.5 + Math.random() * 5; } }
-  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.lineCap = 'round'; g.lineJoin = 'round';
-  for (const B of STORM.bolts) { B.t += dt; const u = B.t / B.life; if (u >= 1) continue;
-    /* it flickers: on, a gap, on again, fading */
-    const fl = u < .18 ? 1 : u < .3 ? .15 : u < .5 ? .9 : (1 - u) * 1.6; if (fl <= 0) continue;
-    const line = (pts, w, a) => { g.globalAlpha = a; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); g.stroke(); };
-    g.shadowColor = 'rgba(150,180,255,1)'; g.shadowBlur = 22; g.strokeStyle = 'rgba(160,190,255,1)';
-    line(B.main, 7 * B.w, .35 * fl); for (const br of B.branches) line(br, 4 * B.w, .25 * fl);
-    g.shadowBlur = 8; g.strokeStyle = '#fff'; line(B.main, 2 * B.w, fl); for (const br of B.branches) line(br, 1.1 * B.w, .8 * fl); }
-  g.globalAlpha = 1; g.shadowBlur = 0; STORM.bolts = STORM.bolts.filter(B => B.t < B.life); }
+  const show = STORM.on && !(typeof MENU !== 'undefined' && MENU.open) && (WX.storm || 0) > .4;
+  if (!show) { STORM.bolts = []; STORM.glow = null; return; }
+  if (!S.pause || (typeof REPLAY !== 'undefined' && REPLAY.on)) { STORM.next -= dt; if (STORM.next < 0) { const big = Math.random() < .35; stormBolt(big); if (Math.random() < .3) setTimeout(() => stormBolt(false), 150 + Math.random() * 400); STORM.next = 2.5 + Math.random() * 6; }
+    for (const B of STORM.bolts) B.t += dt; }
+  STORM.bolts = STORM.bolts.filter(B => B.t < B.life);
+  /* the brightest bolt lights its patch of cloud; the land gets a faint lift only */
+  let best = null, bi = 0; for (const B of STORM.bolts) { const I = boltI(B); if (I > bi) { bi = I; best = B; } }
+  STORM.glow = best ? { d: V.norm(V.sub(best.mid, CAM.pos)), i: bi } : null; if (typeof FLASH !== 'undefined') FLASH = Math.max(FLASH, bi * .05); }
 requestAnimationFrame(stormTick);

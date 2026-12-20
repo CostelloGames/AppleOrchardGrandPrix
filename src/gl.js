@@ -682,7 +682,7 @@ const POST_FS = `
   uniform vec2 uRes; uniform vec2 uMoonDir2; uniform float uRim; uniform float uRimW; uniform float uFog; uniform vec3 uFogC; uniform vec4 uWat; uniform vec3 uWatC; uniform vec3 uWatD; uniform float uBeamGlow; uniform float uOutline;
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
-  uniform float uStorm; uniform float uFlashL; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
+  uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
   uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
@@ -717,6 +717,7 @@ const POST_FS = `
       cc += vec3(.22, .12, .06) * (1. - uDay) * (1. - smoothstep(.0, .8, v.y)) * (.6 + .4 * (1. - tops));   /* at night the city's sodium glow on their bellies */
       cc += uSunGlowC * pow(max(0., dot(v, uSun)), 3.) * tops * .6;                                 /* the low sun catching their edges */
       cc += vec3(.6, .65, .85) * uFlashL * (.35 + tops) * (.5 + .5 * vn2(q * .7 + uTime));          /* lightning glowing through */
+      { float bd = max(0., dot(v, uBolt.xyz)); cc += vec3(.78, .82, 1.) * uBolt.w * (pow(bd, 40.) * 2.2 + pow(bd, 9.) * .9) * (.4 + tops) * (.6 + .6 * n); }   /* the clouds round the bolt lit up from inside */
       c *= uSkyB; c = mix(c, cc * max(uSkyB, .9), clamp(cov * (.75 + uStorm * .35), 0., 1.)); c *= 1. - uStorm * .25 * smoothstep(.0, .5, v.y); return c; }   /* night or day, the clouds show */
     return c * uSkyB; }
   /* sharp shadows: is this point hidden from the sun (or moon)? one sample, no softening */
@@ -875,7 +876,13 @@ const POST_FS = `
           vec2 dd = (P.xz - F.xz) * vec2(1., 1.); float r = length(dd); ao = max(ao, (1. - smoothstep(.12, .55, r)) * (1. - smoothstep(.05, .35, hy))); }
         col *= 1. - .55 * ao; }
       /* puddles: mirror the sky and the moon */
-      if (mat == 23.) { vec3 r = reflect(V, vec3(0.,1.,0.)); float wob = sin(P.x*9.+uTime*3.)*sin(P.z*7.-uTime*2.)*.01; r.x += wob; col = mix(col, sky(normalize(r)) * 1.6 * uPud + alb*lit, .8); }
+      /* puddles: dark muddy water that mirrors the sky. How much it mirrors follows the angle (looking straight down you see into the water;
+         at a low angle it's a mirror) and the weather: under a grey sky the reflection is a dull grey, not a glare; the sun only glints in
+         a puddle when it's out */
+      if (mat == 23.) { vec3 r = reflect(V, vec3(0.,1.,0.)); float wob = sin(P.x*9.+uTime*3.)*sin(P.z*7.-uTime*2.)*.01; r.x += wob; r = normalize(r);
+        float ov = clamp(max(uCloud, uStorm), 0., 1.), cs = clamp(-V.y, 0., 1.), fr = .04 + .96 * pow(1. - cs, 5.), sunOut = (1. - smoothstep(.35, .8, ov)) * uDay;
+        vec3 water = alb * lit * .42, refl = sky(r) * mix(1., .55, ov) * mix(.35, 1., fr) * uPud;
+        col = mix(water, refl, mix(.35, .85, fr)) + uKeyC * pow(max(0., dot(r, uSun)), 380.) * sunOut * 2.5 * uPud; }
       /* the sea: wherever the ground lies lower than the water level it is seen through the water: sand in the shallows, turquoise, then deep blue;
          a net of light on the bottom, swells and crests drifting by, white foam where it meets the shore, the sky on it at a glancing angle, glints of sun */
       if (uWat.x > -50. && P.y < uWat.x && ((mat > 19.5 && mat < 26.) || mat == 40. || mat == 90.)) { float dp = uWat.x - P.y, t = uTime; vec2 q = P.xz;
