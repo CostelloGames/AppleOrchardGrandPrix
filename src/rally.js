@@ -262,14 +262,14 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   const box = (c, h, col, mat, yaw, pitch) => { const q = pitch ? Q.mul(Q.axis([0, 1, 0], yaw), Q.axis([0, 0, 1], pitch)) : Q.axis([0, 1, 0], yaw || 0); mbBox(b, c, h, col, mat, null, p => Q.rot(q, p)); };
   const CON = [150, 146, 138], CON2 = [128, 124, 118];
   /* the bridge deck, its beams and parapets */
-  if (D) { const yaw = yawOf(D.u), th = Math.atan(D.slope), ctr = [D.c[0], D.y0, D.c[1]];
+  if (D && typeof bridgeBuild !== 'function') { const yaw = yawOf(D.u), th = Math.atan(D.slope), ctr = [D.c[0], D.y0, D.c[1]];
     box([ctr[0], ctr[1] - .3, ctr[2]], [D.hl + .4, .3, D.hw + .4], CON, 10, yaw, th);
     for (const o of [-D.hw + 1, 0, D.hw - 1]) box([ctr[0] + D.v[0] * o, ctr[1] - .95, ctr[2] + D.v[1] * o], [D.hl + .3, .35, .3], CON2, 10, yaw, th);
     for (const sd of [-1, 1]) { const o = D.hw + .15; box([ctr[0] + D.v[0] * sd * o, ctr[1] + .5, ctr[2] + D.v[1] * sd * o], [D.hl + 3, .5, .18], CON, 10, yaw, th);
       box([ctr[0] + D.v[0] * sd * o, ctr[1] + 1.03, ctr[2] + D.v[1] * sd * o], [D.hl + 3, .04, .22], [196, 60, 40], 10, yaw, th);
 } }
   /* retaining walls down the cutting */
-  for (const w of RALLY.walls) { if (w.skip) continue; const p = w.p, o = hw + 1 + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o, h = (w.top - p.y) / 2 + .3; box([cx, p.y - .3 + h, cz], [1.05, h, .3], (Math.floor(p.s / 2) % 2) ? CON : CON2, 10, yawOf(p.t)); }
+  if (typeof bridgeBuild !== 'function') for (const w of RALLY.walls) { if (w.skip) continue; const p = w.p, o = hw + 1 + .45, cx = p.x + p.n[0] * w.sd * o, cz = p.z + p.n[1] * w.sd * o, h = (w.top - p.y) / 2 + .3; box([cx, p.y - .3 + h, cz], [1.05, h, .3], (Math.floor(p.s / 2) % 2) ? CON : CON2, 10, yawOf(p.t)); }
   /* start / finish: chequered line across the road and a gate with a banner */
   { const i0 = RALLY.startIdx, p = P[i0], yaw = yawOf(p.t), y = p.y;
     for (let r = 0; r < 2; r++) for (let c2 = 0; c2 < 11; c2++) { const o = -hw + (c2 + .5) * (2 * hw / 11), a = (r - .5) * .9; box([p.x + p.n[0] * o + p.t[0] * a, y + .03, p.z + p.n[1] * o + p.t[1] * a], [.45, .03, hw / 11], (r + c2) % 2 ? [30, 30, 32] : [236, 236, 230], 10, yaw); }

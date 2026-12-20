@@ -64,6 +64,12 @@ const XI = {
   derrick(P, R, C, k) { P([[-1, 0], [-.9, 0], [-.08, 6], [.08, 6], [.9, 0], [1, 0], [.12, 6.4], [-.12, 6.4]], [60, 56, 56]); for (const y of [1.5, 3, 4.5]) { const w = 1 - y / 6.4 * .9; P(XR(-w, y, w, y + .1), [60, 56, 56]); } if (!k) P(XR(-1.5, 0, 1.5, .4), [80, 74, 70]); },
   watertower(P, R, C, k) { for (const x of [-1, 1]) P([[x - .1, 0], [x + .1, 0], [x * .7 + .08, 3], [x * .7 - .08, 3]], [120, 90, 60]); P(XR(-1.1, 3, 1.1, 4.6), [150, 110, 70]); P([[-1.2, 4.6], [1.2, 4.6], [0, 5.3]], [90, 70, 60]); if (!k) P(XR(-1.1, 3.6, 1.1, 3.7), [90, 70, 50], .03); },
   wagonwheel(P) { P(XC(14, 0, .9, .9), [120, 84, 50]); P(XC(14, 0, .9, .75), [210, 170, 120], .02); for (let q = 0; q < 4; q++) P([[0, .9], [Math.cos(q * .785) * .75, .9 + Math.sin(q * .785) * .75], [-Math.cos(q * .785) * .75, .9 - Math.sin(q * .785) * .75]], [120, 84, 50], .03); },
+  /* ---- Arizona / Route 66 ---- */
+  route66(P, R) { P(XR(-.06, 0, .06, 2.4), [110, 110, 116]); P([[-.75, 2.3], [.75, 2.3], [.8, 3.2], [.55, 3.55], [0, 3.4], [-.55, 3.55], [-.8, 3.2]], [250, 250, 245], .02); P([[-.62, 2.42], [.62, 2.42], [.66, 3.15], [.48, 3.42], [0, 3.28], [-.48, 3.42], [-.66, 3.15]], [24, 24, 26], .04); P(XR(-.4, 2.55, -.08, 3.05), [250, 250, 245], .06); P(XR(.08, 2.55, .4, 3.05), [250, 250, 245], .06); P(XR(-.32, 2.62, -.16, 2.85), [24, 24, 26], .07); P(XR(.16, 2.62, .32, 2.85), [24, 24, 26], .07); },
+  diner(P, R) { const s = [210, 214, 220]; P(XR(-2.6, 0, 2.6, 2.4), s); P(XA(0, 2.4, 0, 2.6, 0, 3.1416, 8).slice(0, 9).map(p => [p[0], 2.4 + (p[1] - 2.4) * .3]), s); P(XR(-2.6, .9, 2.6, 1.6), [150, 200, 230], .03); P(XR(-2.6, .6, 2.6, .8), [210, 40, 40], .03); P(XR(-1.6, 3.2, 1.6, 3.9), [210, 40, 40], .04); P(XR(-1.4, 3.35, 1.4, 3.75), [255, 230, 120], .06, XG); P(XR(-.12, 2.9, .12, 3.2), [110, 110, 116]); },
+  motelsign(P, R) { P(XR(-.1, 0, .1, 4.4), [90, 90, 96]); P([[-1.4, 4], [1, 4], [1.4, 5.6], [-1.2, 5.8]], [40, 120, 110]); P([[-1.1, 4.3], [.8, 4.3], [1.1, 5.3], [-.9, 5.5]], [255, 90, 140], .03, XG); P(XR(-.9, 3.2, .9, 3.8), [250, 220, 60], .03, XG); const st = []; for (let q = 0; q < 10; q++) { const r = q % 2 ? .18 : .42, t = q / 10 * 6.2832 + 1.5708; st.push([1.4 + Math.cos(t) * r, 6.1 + Math.sin(t) * r]); } P(st, [255, 240, 120], .04, XG); },
+  gaspump(P, R) { for (let q = 0; q < 2; q++) { const x = q ? .7 : -.7, c = q ? [40, 90, 170] : [210, 40, 40]; P(XR(x - .35, 0, x + .35, 1.7), c, .01 * q); P(XC(10, x, 1.95, .3), [250, 250, 240], .01 * q); P(XC(8, x, 1.95, .2), c, .02 + .01 * q); P(XR(x - .22, .9, x + .22, 1.3), [240, 240, 230], .02 + .01 * q); } P(XR(-1.4, 2.6, 1.4, 2.75), [200, 200, 205]); for (const x of [-1.3, 1.3]) P(XR(x - .06, 0, x + .06, 2.6), [200, 200, 205]); },
+  rustcar(P, R) { const c = [150, 80, 44]; P([[-1.8, .3], [1.8, .3], [1.9, .9], [1, 1], [.6, 1.5], [-.9, 1.5], [-1.3, 1], [-1.8, .95]], c); P([[-.75, 1.05], [.45, 1.05], [.55, 1.4], [-.7, 1.4]], [60, 70, 80], .03); for (const x of [-1.1, 1.1]) P(XC(8, x, .3, .32), [40, 36, 34], .03); P(XC(6, (R() - .5) * 2, .7, .25), [110, 56, 30], .04); },
   /* ---- space ---- */
   rover(P, R, C, k) { P(XR(-1.2, .6, 1.2, 1.2), [220, 222, 228]); for (const x of [-.9, 0, .9]) P(XC(8, x, .35, .35), [50, 50, 56], .03); if (!k) { P(XR(-.04, 1.2, .04, 2.1), [180, 180, 186]); P(XC(8, 0, 2.2, .45, .12), [230, 230, 236], .03); } },
   dish(P, R, C, k) { P([[-.4, 0], [.4, 0], [.1, 2.5], [-.1, 2.5]], [180, 182, 190]); P(XA(0, 3.6, 0, 1.6, 3.6, 5.8, 8), [236, 236, 240]); if (!k) P(XR(-.03, 2.6, .03, 3.6), [120, 120, 126]); },
@@ -153,7 +159,7 @@ const XLOOK = {
   'Snow': ['snowman', 'igloo', 'skiflags', 'sled', 'icehut', 'rocks'],
   'Desert': ['skullpost', 'tumbleweed', 'mesa', 'derrick', 'watertower', 'wagonwheel', 'signpost'],
   'Autumn': ['pumpkin', 'hay', 'scarecrow', 'leaves', 'barn', 'mailbox'],
-  'Red planet': ['rover', 'dish', 'habitat', 'flag', 'rocks', 'planet'],
+  'Arizona': ['route66', 'diner', 'motelsign', 'gaspump', 'rustcar', 'watertower', 'skullpost', 'tumbleweed', 'windmill'],
   'Starlight run': ['planet', 'starpole', 'planet', 'neonstar', 'astronaut'],
   'Apple orchard': ['crate', 'hay', 'scarecrow', 'fence', 'barn', 'windmill'],
   'Toy box': ['blocks', 'duck', 'soldier', 'top', 'beachball', 'balloons'],
@@ -189,3 +195,10 @@ function sceneryExtras(b, K) { if (S.raceExtras === false) return; const kind = 
   const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99;
   for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const R = rng(T.seed), ic = XI[icons[Math.floor(R() * icons.length)]], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); ic((pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }, R2, C, 0); } } }
+
+/* Arizona: saguaros, banded red-rock buttes and hoodoos, low desert scrub */
+SC_KINDS.arizona = function (b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.14;
+  if (q < .45) { SC_KINDS.cactus(b, X, Y, Z, s * (.9 + R() * .5), R, C); return; }
+  if (q < .7) { const w = 2.6 + R() * 3, h = 3 + R() * 4, n = 4 + Math.floor(R() * 3), ph = Math.floor(R() * 4); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < n; t++) { const y0 = t * h / n, y1 = (t + 1) * h / n, ww = w * (1 - t * .04); scPoly(b, X, Y, Z, a, s, [[-ww - .3, y0], [ww + .3, y0], [ww, y1], [-ww, y1]], C.r[(t + ph) % C.r.length]); } scPoly(b, X, Y, Z, a, s, [[-w * .9, h], [w * .9, h], [w * .8, h + .25], [-w * .8, h + .25]], [120, 46, 30]); } return; }
+  if (q < .85) { const h = 3 + R() * 3; for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < 5; t++) { const y0 = t * h / 5, w = .5 + .25 * Math.sin(t * 1.7 + a0); scPoly(b, X, Y, Z, a, s, [[-w, y0], [w, y0], [w * .9, y0 + h / 5], [-w * .9, y0 + h / 5]], C.r[t % C.r.length]); } scPoly(b, X, Y, Z, a, s, XC(8, 0, h + .3, .75, .4), [130, 50, 32]); } return; }
+  for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, XC(8, 0, .4, .9 + R() * .3, .45), C.s); } };
