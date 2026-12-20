@@ -6,17 +6,18 @@
      1:28  at the latest: into your truck on the Figure eight grid (sooner if you finish your driver early)
      1:39  the song kicks in and the lights go green: the race countdown is held so GO lands on the beat
    The song plays once and never again; the radio stays quiet while it plays. Skip button for testing. Switch: introOn */
+{ const st = document.createElement('style'); st.textContent = 'body.introtour > *:not(canvas){visibility:hidden!important}'; document.head.append(st); }
 const INTRO = { on: false, a: null, GO: 99, cv: null, stage: 'press', t: 0 };
 function introSongT() { return INTRO.fake !== undefined ? INTRO.fake : INTRO.a ? INTRO.a.currentTime : 0; }   /* (fake: a test can set the song clock) */
 function introStart() { if (S.introOn === false || INTRO.done) return; INTRO.on = true; INTRO.stage = 'press';
-  const cv = INTRO.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:47;cursor:pointer;background:#000'; document.body.append(cv);
+  const cv = INTRO.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:47;cursor:pointer;background:transparent'; document.body.append(cv);
   INTRO.title = new Image(); INTRO.title.src = 'art/title.png';
   const go = e => { if (INTRO.stage !== 'press') return; if (e) { e.preventDefault(); e.stopPropagation(); } INTRO.stage = 'song'; try { audioStart(); } catch (er) { }
     const a = INTRO.a = new Audio('music/gages_new_song.mp3'); a.volume = clamp(sv('vol'), 0, 1); a.play().catch(() => { }); a.onended = () => { INTRO.playing = false; }; INTRO.playing = true; };
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); if (INTRO.skipBox && e.clientX > INTRO.skipBox[0] && e.clientY < INTRO.skipBox[1]) { introEnd(true); return; } go(e); });
   INTRO.key = e => { if (!INTRO.on || CC.on) return; if (INTRO.stage === 'press') go(e); else if (INTRO.stage === 'tour' && e.key === 'Escape') introEnd(true); };
   addEventListener('keydown', INTRO.key, true); INTRO.last = performance.now(); requestAnimationFrame(introFrame); }
-function introEnd(skipped) { INTRO.on = false; INTRO.done = true; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); if (skipped && INTRO.a) { INTRO.a.pause(); INTRO.playing = false; } INTRO.sync = false; if (CC.on) creatorClose(); }
+function introEnd(skipped) { INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; INTRO.on = false; INTRO.done = true; if (INTRO.cv) INTRO.cv.remove(); removeEventListener('keydown', INTRO.key, true); if (skipped && INTRO.a) { INTRO.a.pause(); INTRO.playing = false; } INTRO.sync = false; if (CC.on) creatorClose(); }
 /* into the truck: the first race, Figure eight, against five, held on the grid till the song's drop */
 function introRace() { if (INTRO.raced) return; INTRO.raced = true; if (INTRO.cv) INTRO.cv.style.display = 'none';
   try { const i = COURSES.findIndex(c => c.id === 'eight'); raceMenuPick(i < 0 ? 0 : i); MENU.ai = '5'; MENU.laps = 3; INTRO.sync = true; raceMenuGo(); } catch (e) { console.warn('intro race', e); }
@@ -38,6 +39,13 @@ function introFrame(now) { if (!INTRO.on) return; requestAnimationFrame(introFra
     else if (k < 6) { const f = Math.floor(INTRO.t / .2) % 8, ts = px * 60; if (typeof TROPHY_PNG !== 'undefined') { INTRO.tro = INTRO.tro || Object.assign(new Image(), { src: TROPHY_PNG }); g.drawImage(INTRO.tro, f * 64, 0, 64, 64, W / 2 - ts / 2, H * .44 - ts / 2, ts, ts); }
       text('SEVEN TRACKS. ONE GOLDEN APPLE.', W / 2, H * .84, px * 10, '#ffd23a'); }
     else { const C = COURSES, per = 13 / C.length, i = Math.min(C.length - 1, Math.floor((k - 6) / per)), Cc = C[i], u = ((k - 6) - i * per) / per;
+      /* under the diagram: the real track, live, from a drone sweeping round it high up (the course is loaded behind, the menu kept out of sight) */
+      if (S.introDrone !== false) { if (MENU.i !== i) { try { raceMenuPick(i); } catch (e) { } } if (MENU.el) MENU.el.style.display = 'none'; const cap = document.querySelector('#racemenu .cap'); if (cap) cap.style.display = 'none'; document.body.classList.add('introtour');
+        const P0 = Cc.path || RALLY.path; if (P0 && P0.length) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P0) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+          const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ext = Math.max(x1 - x0, z1 - z0, 150), a = i * 2.1 + (k - 6 - i * per) * .26, r = ext * .42, gy = groundH(cx, cz);
+          INTRO.cam = { pos: [cx + Math.cos(a) * r, gy + ext * .17 + 30, cz + Math.sin(a) * r], at: [cx + Math.cos(a) * r * -.15, gy, cz + Math.sin(a) * r * -.15], menu: true };
+          CAM.force = INTRO.cam; g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(10,14,30,.28)'; g.fillRect(0, 0, W, H);
+          const vg = g.createLinearGradient(0, 0, 0, H * .3); vg.addColorStop(0, 'rgba(0,0,0,.65)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = vg; g.fillRect(0, 0, W, H * .3); } }
       text('TRACK ' + (i + 1) + ' OF ' + C.length, W / 2, H * .1, px * 5, '#9fb0ff'); text(Cc.name.toUpperCase(), W / 2, H * .2, px * 14, '#ffd23a');
       /* the course from above: its own line, drawn on as you watch; the kit's postcard where there is one */
       const P = Cc.path; if (P && P.length) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
@@ -48,7 +56,7 @@ function introFrame(now) { if (!INTRO.on) return; requestAnimationFrame(introFra
       if (Cc.id === 'super7' && typeof KIT_PNG !== 'undefined') { const I = kitImgs().track_tour; if (I.complete) { const ps = px * 34; g.drawImage(I, 64, 0, 64, 64, W * .82 - ps / 2, H * .6 - ps / 2, ps, ps); } } }
     text('RACE IN ' + Math.max(0, Math.ceil(INTRO.GO - s)) + 's', W - px * 4, H - px * 5, px * 5, 'rgba(255,255,255,.6)', 'right'); skip(); return; }
   /* 0:29: make your driver, with the clock running */
-  if (!INTRO.creator) { INTRO.creator = true; INTRO.stage = 'creator';
+  if (!INTRO.creator) { INTRO.creator = true; INTRO.stage = 'creator'; INTRO.cam = null; document.body.classList.remove('introtour'); if (CAM.force && CAM.force.menu) CAM.force = null; if (MENU.el && MENU.open) MENU.el.style.display = 'flex'; const cap = document.querySelector('#racemenu .cap'); if (cap) cap.style.display = '';
     creatorOpen(() => { INTRO.stage = 'truck'; introRace(); }, () => { const r = Math.max(0, INTRO.GO - 11 - introSongT()); return 'TO YOUR TRUCK IN ' + Math.floor(r / 60) + ':' + String(Math.floor(r % 60)).padStart(2, '0'); }); }
   if (CC.on && s > INTRO.GO - 11) creatorClose();   /* time's up: into the truck */
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }

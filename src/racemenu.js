@@ -82,7 +82,7 @@ function raceMenuDraw() { const m = MENU.el, op = m.querySelector('.panel'), kee
   /* what you are looking at, over the live picture of your truck on the start line */
   const cap = add(m, 'div', '', 'cap'); cap.innerHTML = '<b>' + C0.name + '</b> · ' + mk.name.replace(' (original)', '') + '<br>' + sk.name + ' · driver: <b>' + sk.who + '</b>'; }
 /* behind the menu the camera slowly circles your truck on the start line, so you see the paint, the driver and the level you've picked */
-function menuCam() { const B = TRUCK.body; if (!B || !MENU.open) return; const t = performance.now() / 1000, a = t * .32, r = S.raceHigh ? 6.8 : 7.8, c = B.x, ca = Math.cos(a), sa = Math.sin(a), pos = [c[0] + ca * r, c[1] + 2.5 + Math.sin(t * .4) * .4, c[2] + sa * r];
+function menuCam() { const B = TRUCK.body; if (!B || !MENU.open) return; if (typeof INTRO !== 'undefined' && INTRO.on && INTRO.cam) { CAM.force = INTRO.cam; return; } const t = performance.now() / 1000, a = t * .32, r = S.raceHigh ? 6.8 : 7.8, c = B.x, ca = Math.cos(a), sa = Math.sin(a), pos = [c[0] + ca * r, c[1] + 2.5 + Math.sin(t * .4) * .4, c[2] + sa * r];
   const rt = V.norm(V.cross(V.norm(V.sub([c[0], c[1] + .9, c[2]], pos)), [0, 1, 0])), W = innerWidth, sh = W > 760 ? 2.1 : 0; CAM.force = { pos, at: [c[0] - rt[0] * sh, c[1] + .9, c[2] - rt[2] * sh], menu: true }; }
 /* choosing a course puts the truck on its start line, so you see the course behind the menu */
 function raceMenuPick(i) { MENU.i = i; const C = COURSES[i]; setS('rallyCourse', C.name); if (MESH.rallyBy) MESH.rally = MESH.rallyBy[C.name]; try { rallyGoto(); TRUCK.park = true; const m = document.getElementById('msg'); if (m) m.style.display = 'none'; } catch (e) { console.warn('menu course', e); } raceMenuDraw(); }
