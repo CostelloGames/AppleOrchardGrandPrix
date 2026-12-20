@@ -142,9 +142,9 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
   if (C.bank) { const raw = path.map(p => -Math.sign(p.k) * clamp(Math.abs(p.k) * 30, 0, 1)), M2 = path.length;
     for (let i = 0; i < M2; i++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-j * j / 40); a += raw[(i + j + M2) % M2] * g; w += g; } const v = a / w; path[i].bank = C.bank * Math.abs(v); path[i].bside = Math.sign(v) || 1; }
     /* a giant berm: one corner's wall made huge, a hill you ride up to turn round on */
-    for (const G of C.bigBerm || []) for (const p of path) { const d = Math.hypot(p.x - G.at[0], p.z - G.at[1]); if (d < G.r) p.bank = Math.max(p.bank, G.bank * Math.min(1, (G.r - d) / (G.r * .35)) * Math.min(1, p.bank / C.bank * 1.5)); }
+    for (const G of C.bigBerm || []) for (const p of path) { const d = Math.hypot(p.x - G.at[0], p.z - G.at[1]); if (d < G.r) p.bank = Math.max(p.bank, G.bank * ((typeof S !== 'undefined' && S.raceBermSmooth === false) ? Math.min(1, (G.r - d) / (G.r * .35)) : smooth(clamp((G.r - d) / (G.r * .6), 0, 1))) * Math.min(1, p.bank / C.bank * 1.5)); }   /* the big wall eases in and out along the road (an S-curve, not a ramp with corners) */
     /* and the banks smoothed along the road once more, so a wall never ripples */
-    if (C.slick) for (let it = 0; it < 30; it++) { const b2 = path.map(p => p.bank); for (let i = 0; i < M2; i++) path[i].bank = (b2[(i - 1 + M2) % M2] + 2 * b2[i] + b2[(i + 1) % M2]) / 4; } } }
+    if (C.slick) for (let it = 0; it < ((typeof S !== 'undefined' && S.raceBermSmooth === false) ? 30 : 90); it++) { const b2 = path.map(p => p.bank); for (let i = 0; i < M2; i++) path[i].bank = (b2[(i - 1 + M2) % M2] + 2 * b2[i] + b2[(i + 1) % M2]) / 4; } } }
 /* the road surface across its width: flat, except the outside of a banked corner curving up into a wall (so = sideways offset from the centre line) */
 function rallyRoadY(q, so, hw) { if (!q.bank) return q.y; const out = so * q.bside; return out <= 0 ? q.y : q.y + q.bank * hw * Math.pow(Math.min(out, hw * 1.25) / hw, 2); }
 
@@ -189,8 +189,8 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
      a soft blur over the wall only (the middle of the road and the land beyond are left as they were), so a truck rides up and round on a
      smooth curve instead of a stack of flat 2 m facets with creases between them */
   if (Cdef.bank && (typeof S === 'undefined' || S.raceBermSmooth !== false)) { const H = MAP.n + 1, wt = new Float32Array(W * (j1 - j0 + 1)), tmp = new Float32Array(W * (j1 - j0 + 1));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = (j - j0) * W + (i - i0), d = dg[g]; wt[g] = smooth(clamp((d - hw * .25) / (hw * .3), 0, 1)) * (1 - smooth(clamp((d - (hw * 1.35 + 4)) / 8, 0, 1))); }
-    for (let pass = 0; pass < (Cdef.slick ? 10 : 5); pass++) { for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0), k = j * H + i; if (wt[g] <= 0) { tmp[g] = HG[k]; continue; }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = (j - j0) * W + (i - i0), d = dg[g]; wt[g] = smooth(clamp((d - hw * .1) / (hw * .3), 0, 1)) * (1 - smooth(clamp((d - (hw * 1.35 + 4)) / 8, 0, 1))); }
+    for (let pass = 0; pass < (Cdef.slick ? 22 : 8); pass++) { for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0), k = j * H + i; if (wt[g] <= 0) { tmp[g] = HG[k]; continue; }
         const b = (HG[k - H - 1] + HG[k - H + 1] + HG[k + H - 1] + HG[k + H + 1] + 2 * (HG[k - 1] + HG[k + 1] + HG[k - H] + HG[k + H]) + 4 * HG[k]) / 16; tmp[g] = HG[k] + (b - HG[k]) * wt[g]; }
       for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0); if (wt[g] > 0) HG[j * H + i] = tmp[g]; } } }
   /* rock on the steep banks */
