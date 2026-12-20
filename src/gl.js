@@ -235,6 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
+  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex;
   uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform sampler2D uDrvTex2; uniform vec2 uDrvTorso; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
@@ -606,7 +607,19 @@ const OBJ_FS = `
       else if (pat == 5.) { if (side && P.y > .8 && P.y < .87) pc = uPaintB.rgb; else if (side && P.y >= .87 && P.y < .94) pc = uPaintC.rgb; else if (side && P.y >= .94 && P.y < 1.01) pc = mix(uPaintB.rgb, uPaint.rgb, .45); }
       else if (pat == 6.) { if ((side && P.x > -.2 && P.x < 1.05 && P.y < 1.23) || (P.y > 1.26 && P.x > 1.25 && az < .62)) pc = uPaintB.rgb; else if (side && P.y < .74) pc = uPaintC.rgb; }
       else if (pat == 7.) { if (P.y > 1.85 || (P.y > 1.26 && P.x > 1.22)) pc = uPaintB.rgb; else if (side && P.y < .72) pc = uPaintC.rgb; }
-      c = pc * sh; m = 1.; }
+      c = pc * sh; m = 1.;
+      /* your own truck: the decals and lettering you placed, on both sides (reading the right way on each) and on the hood */
+      if (uMyDecal.x > .5) { vec2 tc = vec2(-1.); if (side && P.y > .45 && P.y < 1.95) tc = vec2((P.z > 0. ? (P.x + 2.65) : (2.55 - P.x)) * 200., (1.95 - P.y) * 200.);
+        else if (!side && P.x > .95 && P.y > 1.3 && P.y < 1.5 && az < .92) tc = vec2((.92 - P.z) * 200., 320. + (P.x - .92) * 200.);
+        if (tc.x >= 0. && tc.x < 1040. && tc.y >= 0. && tc.y < 700.) { vec4 d = texelFetch(uMyDecalTex, ivec2(tc), 0); c = mix(c, d.rgb * sh, d.a); } } }
+    /* your own truck's parts: bumper finish, rims, tyre walls, the cab's inside colours */
+    if (uMyBump.w > .5 && m == 2. && uIsWheel < .5) c = uMyBump.rgb * (.85 + .3 * dot(vCol.rgb, vec3(.333)));
+    if (uMyRim.w > .5 && uIsWheel > .5 && (m == 9. || m == 2.)) c = uMyRim.rgb * (m == 2. ? 1.15 : .9);
+    if (uMyRim.w > 1.5 && uIsWheel > .5 && m == 8. && abs(vO.z) > .12) { float rr = length(vO.xy); if (uMyRim.w < 2.5 ? (rr > .39 && rr < .43) : (rr > .33 && rr < .44)) c = vec3(.92, .91, .88); }   /* white letters ring / whitewalls */
+    if (uMyInt.w > .5 && (m == 10. || m == 35.)) { vec3 vc = vCol.rgb * 255.; float lum = dot(vCol.rgb, vec3(.333));
+      if (m == 35. || distance(vc, vec3(58., 42., 36.)) < 6. || distance(vc, vec3(96., 74., 56.)) < 6.) c = uMySeat.rgb * (.7 + lum * 1.2);
+      else if (distance(vc, vec3(22., 22., 24.)) < 5. || uMySteer.w > 1.5) c = uMySteer.rgb;
+      else c = uMyInt.rgb * (.6 + lum * 1.6); }
     if (uPaint.w > .5 && uPaintB.w >= 20. && m != 1.) c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 19), uPaintB.w >= 120.);
     /* from the driver's seat the glass is see-through (the rain on it is painted later), and the inside of the shell is the cab's lining */
     if (uSeeThrough > .5) { if (m == 3.) discard; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 10.; o = vec4(c, m / 255.); return; } }

@@ -139,7 +139,7 @@ function lkPaint(gl, U, cfg) { if (!U.uPaint) return; const c = LK_COLS[cfg.pain
   const on = !(cfg.paint === 'Factory cream' && cfg.rust === 'Keep the rust' && (cfg.stripes || 'None') === 'None');
   gl.uniform4f(U.uPaint, c[0] / 255, c[1] / 255, c[2] / 255, on ? 1 : 0); gl.uniform4f(U.uPaintB, c2[0] / 255, c2[1] / 255, c2[2] / 255, Math.max(0, LK_STRIPES.indexOf(cfg.stripes)));
   gl.uniform4f(U.uPaintC, c3[0] / 255, c3[1] / 255, c3[2] / 255, cfg.rust === 'Mint condition' ? 2 : cfg.rust === 'Fresh paint' ? 1 : 0); }
-function lkPaintOff(gl, U) { if (U.uPaint) gl.uniform4f(U.uPaint, 0, 0, 0, 0); }
+function lkPaintOff(gl, U) { if (U.uPaint) gl.uniform4f(U.uPaint, 0, 0, 0, 0); if (typeof myTruckOff === 'function') myTruckOff(gl, U, true); }
 
 /* ---------- little builders ---------- */
 const lkRz = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]];

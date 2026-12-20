@@ -52,6 +52,10 @@ function raceMenuDraw() { const m = MENU.el, op = m.querySelector('.panel'), kee
   const add = (p, tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; p.append(e); return e; };
   const P = add(m, 'div', '', 'panel'), rgb = c => 'rgb(' + c.map(v => Math.round(v)).join(',') + ')', sk = RT_SKINS[+MENU.skin - 1], mk = RT_MAPS[+MENU.map - 1], C0 = COURSES[MENU.i];
   add(P, 'h1', 'Apple Orchard Grand Prix');
+  /* your career: the bank, your record, and the way into the garage and shop */
+  if (typeof careerOn === 'function' && careerOn()) { const C = car(), cr = add(P, 'div', '', 'row'); cr.style.cssText = 'justify-content:space-between;width:100%;align-items:center';
+    add(cr, 'span', '$' + C.money.toLocaleString() + ' · ' + C.races + ' races · ' + C.wins + ' wins').style.cssText = 'color:#7ef07a;font-weight:bold';
+    const gb = add(cr, 'button', '🔧 Garage & shop'); gb.style.cssText = 'background:#7ef07a;color:#0a1a0a;font-weight:bold'; gb.onclick = () => garageOpen(); }
   add(P, 'h2', 'Level');
   const cs = add(P, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
