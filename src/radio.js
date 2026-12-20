@@ -6,7 +6,7 @@ function radioAudio() { if (!RADIO.el) { const a = RADIO.el = new Audio(); a.pre
 function radioLoad() { const a = radioAudio(), s = RADIO.songs[RADIO.i]; if (!a.src.endsWith(s.src)) a.src = s.src; }
 function radioToast(t) { let d = document.getElementById('radiotoast'); if (!d) { d = document.createElement('div'); d.id = 'radiotoast'; d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:30;font:bold 14px ui-monospace,monospace;color:#fff;background:rgba(10,10,20,.72);padding:6px 14px;border-radius:999px;pointer-events:none;transition:opacity .6s'; document.body.append(d); }
   d.textContent = '\u266B ' + t; d.style.opacity = 1; clearTimeout(RADIO.tt); RADIO.tt = setTimeout(() => d.style.opacity = 0, 3500); }
-setInterval(() => { const a = radioAudio(), racing = typeof RALLY !== 'undefined' && RALLY.race && !(typeof MENU !== 'undefined' && MENU.open) && (!(typeof REPLAY !== 'undefined' && REPLAY.on) || (typeof RECAP !== 'undefined' && RECAP.on)), want = S.raceRadio !== false && racing;
+setInterval(() => { const a = radioAudio(), racing = typeof RALLY !== 'undefined' && RALLY.race && !(typeof MENU !== 'undefined' && MENU.open) && (!(typeof REPLAY !== 'undefined' && REPLAY.on) || (typeof RECAP !== 'undefined' && RECAP.on)), want = S.raceRadio !== false && racing && !(typeof INTRO !== 'undefined' && INTRO.playing);
   a.volume = clamp((S.raceRadioVol ?? 60) / 100 * sv('vol'), 0, 1);
   if (want && a.paused) { radioLoad(); a.play().then(() => { const s = RADIO.songs[RADIO.i]; if (RADIO.shown !== s.title) { RADIO.shown = s.title; radioToast(s.title); } }).catch(() => { }); }
   else if (!want && !a.paused) { a.pause(); RADIO.shown = ''; }
