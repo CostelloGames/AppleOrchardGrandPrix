@@ -7,10 +7,24 @@ const SPL = { w: [], r: [], t: 0, rt: null, prog: null, buf: null, vao: null };
 function splS(k, d) { const v = +S[k]; return Number.isFinite(v) ? v : d; }
 /* on looks that paint the mud as water (the beach looks: turquoise where the mud would be), the mud counts as water too */
 function splashMudWet() { const K = typeof rtMap === 'function' ? rtMap() : null, p = K && K.pal; return !!(p && p[17] > p[15] + .15 && p[17] > .45); }
-function splashWet(g) { return g === 3 || (g === 2 && splashMudWet()); }
+/* ---------- surface wetness, the same numbers the ground shader paints with, so the tyres throw water exactly where it looks wet ---------- */
+const h2j = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnj = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = h2j(i, j), b = h2j(i + 1, j), c = h2j(i, j + 1), d = h2j(i + 1, j + 1); return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fy; };
+/* how wet this look is: 1 on a look whose mud is painted as water, plus rain */
+function wetLook() { const K = typeof rtMap === 'function' ? rtMap() : null; if (!K || !K.mode || S.snow) return 0; return clamp((splashMudWet() ? 1 : 0) + (WX.rain || 0) * .8 + (WX.storm || 0) * .5, 0, 1); }
+function mudAt(x, z) { const N = MAP.n, fx = clamp((x + MAP.half) / MAP.cell, 0, N), fz = clamp((z + MAP.half) / MAP.cell, 0, N), i = Math.min(N - 1, Math.floor(fx)), j = Math.min(N - 1, Math.floor(fz)), u = fx - i, v = fz - j, g = (a, b) => GF[((j + b) * (N + 1) + i + a) * 4 + 1] / 255;
+  return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v; }
+/* the mud that's painted as water: the shader's own test (field plus two noises) */
+function paintedWater(x, z) { return mudAt(x, z) + (vnj(x * .7, z * .7) - .5) * .3 + (vnj(x * 3.1, z * 3.1) - .5) * .2 > .45; }
+function wetAt(x, z) { const L = wetLook(); if (L < .01) return 0; const pt = smooth(clamp((vnj(x * .05, z * .05) * .6 + vnj(x * .17 + 3, z * .17 + 1) * .4 - .5) / .16, 0, 1)), halo = smooth(clamp((mudAt(x, z) - .12) / .24, 0, 1)); return L * Math.max(pt, halo); }
+/* water flies off a tyre in a real puddle, on mud painted as water (only where it is painted), and in the ruts that hold water on wet ground */
+function splashWet(g, x, z) { if (g === 3) return true; if (x === undefined) return g === 2 && splashMudWet();
+  if (g === 2 && splashMudWet()) return paintedWater(x, z);
+  if (g === 1 && wetAt(x, z) > .6 && vnj(x * .6, z * .6) > .7) return true; return false; }
 function splashOn() { return S.raceSplash !== false; }
 function splashEmit(B, fwd, right, up, hub, wheelSteer, cg, R0, dt, isFront, key, v, slip = 0) {
-  const a = Math.hypot(v[0], v[2]); if (a < 1.5) return; const wet = splashWet(cg) || (SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1); if (!wet) { SPL[key] = 0; return; }
+  const a = Math.hypot(v[0], v[2]); if (a < 1.5) return; const wet = splashWet(cg, hub[0], hub[2]) || (SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1); if (!wet) { SPL[key] = 0; return; }
   const sgn = (v[0] * fwd[0] + v[2] * fwd[2]) >= 0 ? 1 : -1, st = wheelSteer || 0, fw = V.norm([fwd[0] * Math.cos(st) + right[0] * Math.sin(st), 0, fwd[2] * Math.cos(st) + right[2] * Math.sin(st)]);
   const rt = V.norm([-fw[2], 0, fw[0]]), side = Math.sign((hub[0] - B[0]) * rt[0] + (hub[2] - B[2]) * rt[2]) || 1, gy = SCEN.wat && hub[1] - R0 < SCEN.wat[0] + .1 ? SCEN.wat[0] : groundH(hub[0], hub[2]);
   const c = [hub[0], gy + .02, hub[2]], sz = splS('splashSize', 1) * (isFront ? 1 : splS('splashRear', 0.6)), sp = splS('splashSpeed', 1), wd = splS('splashWidth', 1), sc = splS('splashScatter', 1);
@@ -50,10 +64,10 @@ function splashSim(dt) { if (!(dt > 0)) return; const g = 9.8 * .8;
   for (const Rr of SPL.r) Rr.t += dt / Math.max(.2, splS('rippleLife', 2));   /* ripples last longer with the duration slider */ SPL.w = SPL.w.filter(W => W.t < W.life); SPL.r = SPL.r.filter(Rr => Rr.t < Rr.life); }
 function splashGather(dt) { const R0 = TRUCK_BASE.wheelR * sv('wheelSize');
   if (typeof REPLAY !== 'undefined' && REPLAY.on && REPLAY.rec) { const rec = REPLAY.rec; for (let k = 0; k < rec.n; k++) { const C = recCar(rec, k, REPLAY.t); if (!C) continue; const fwd = Q.rot(C.q, [1, 0, 0]), right = Q.rot(C.q, [0, 0, 1]);
-      if (camSeenDist(Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2])) > 90) continue; splashDrift(C.p, fwd, right, C.wheels.map(w => w.hub), C.wheels.map(w => splashWet(w.cg)), C.v, dt, 'd' + k); C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
+      if (camSeenDist(Math.hypot(C.p[0] - CAM.pos[0], C.p[2] - CAM.pos[2])) > 90) continue; splashDrift(C.p, fwd, right, C.wheels.map(w => w.hub), C.wheels.map(w => splashWet(w.cg, w.hub[0], w.hub[2])), C.v, dt, 'd' + k); C.wheels.forEach((w, i) => splashEmit(C.p, fwd, right, [0, 1, 0], w.hub, w.steer, w.cg, R0, dt, i < 2 || Math.abs(w.steer) > .001, 'k' + k + '_' + i, C.v, w.slip || 0)); } return; }
   const list = [TRUCK]; if (typeof AIS !== 'undefined') for (const A of AIS) list.push(A);
   for (const T of list) { const B = T.body; if (!B || !T.wheels || camSeenDist(Math.hypot(B.x[0] - CAM.pos[0], B.x[2] - CAM.pos[2])) > 90) continue; const fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]);
-    if (T.wheels.every(w => w.hub)) splashDrift(B.x, fwd, right, T.wheels.map(w => w.hub), T.wheels.map(w => w.contact && splashWet(w.gt)), B.v, dt, 'd' + (T === TRUCK ? 'p' : AIS.indexOf(T)));
+    if (T.wheels.every(w => w.hub)) splashDrift(B.x, fwd, right, T.wheels.map(w => w.hub), T.wheels.map(w => w.contact && splashWet(w.gt, w.hub[0], w.hub[2])), B.v, dt, 'd' + (T === TRUCK ? 'p' : AIS.indexOf(T)));
     T.wheels.forEach((w, i) => { if (!w.contact || !w.hub) return; splashEmit(B.x, fwd, right, [0, 1, 0], w.hub, w.steer, w.gt, R0, dt, !!w.front, (T === TRUCK ? 'p' : 'a' + AIS.indexOf(T)) + '_' + i, B.v, w.slip || 0); }); } }
 function splashDraw(gl, VP) { if (!splashOn()) { SPL.w.length = 0; SPL.r.length = 0; return; }
   const now = performance.now() / 1000; let dt = S.pause ? 0 : Math.min(.05, SPL.t ? now - SPL.t : .016); SPL.t = now;

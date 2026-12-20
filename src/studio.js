@@ -268,22 +268,17 @@ function droneEval(cam, t) { const D = cam.drone || (cam.drone = { mode: 'rise' 
   let pos, look, up = [0, 1, 0];
   if (D.mode === 'rotate') { /* circles a smoothed centre (the truck's bumps and twitches don't shake the circle), at a steady world turn rate */
     const cs = droneAim(k, t, t0, c.c), { S } = droneFrame(k, t0), a0 = Math.atan2(S[2], S[0]), a = a0 + (D.phase || 0) + u * .4, r = 15, h = 5 + Math.sin(u * .5) * 1.2;
-    pos = [cs[0] + Math.cos(a) * r, c.o[1] + h, cs[2] + Math.sin(a) * r]; look = V.norm(V.sub(cs, pos)); const r2 = V.norm(V.cross(look, [0, 1, 0])); up = V.norm(V.add([0, 1, 0], V.mul(r2, -.1))); }
-  else if (D.mode === 'acro') { const K = droneKeys(cam, k, t0), h = .06, kE = K[K.length - 1][0], tail = u2 => { const { c, F, S } = droneFrame(k, t0 + u2); return [c.o[0] - F[0] * 12 + S[0] * 2, c.o[1] + 4.5, c.o[2] - F[2] * 12 + S[2] * 2]; },
-      P = u2 => u2 <= kE ? droneAt(K, u2) : tail(u2);   /* after the last move it settles in behind the truck and rides along (no dead stop) */ pos = P(u); const v = V.mul(V.sub(P(u + h), P(Math.max(0, u - h))), 1 / (2 * h)), a = V.mul(V.add(V.sub(P(u + h), V.mul(pos, 2)), P(Math.max(0, u - h))), 1 / (h * h));
-    const end = K[K.length - 1][0], sp = V.len(v), aim = droneAim(k, t, t0, pos), toC = V.norm(V.sub(aim, pos)), vd = sp > .5 ? V.mul(v, 1 / sp) : toC;
-    /* where it looks: at the truck coming in and going round it, down its flight path when it flies off and under the bridge, back to the truck at the end */
-    const w = K.under && u > K.under[0] && u < K.under[1] ? .35 : u < 7 ? .85 : u < end - 1.6 ? .85 - .3 * smooth(clamp(u - 7, 0, 1)) : .55 + .3 * smooth(clamp((u - (end - 1.6)) / 1.2, 0, 1));
-    { const dd = V.dot(vd, toC), w2 = w + (1 - w) * smooth(clamp((.35 - dd) / .7, 0, 1)); look = V.norm(V.add(V.mul(vd, 1 - w2), V.mul(toC, w2))); }   /* flying away from the truck it keeps looking back at it rather than flip */
-    /* a drone leans the way it pushes: its up is its thrust, which is its acceleration plus holding itself up against gravity */
-    let th = V.add(clampLen(a, 18), [0, 9.8, 0]); if (V.len(th) < .5) th = [0, 1, 0]; up = V.norm(th);
-    /* the barrel roll as it flies off */ if (u > 7.4 && u < 8.6) { const ang = smooth((u - 7.4) / 1.2) * Math.PI * 2; up = rotAbout(up, look, ang); } }
+    pos = [cs[0] + Math.cos(a) * r, c.o[1] + h, cs[2] + Math.sin(a) * r]; look = V.norm(V.sub(cs, pos)); up = [0, 1, 0]; }
+  else if (D.mode === 'acro') { /* the sweep: swoops in from high and wide, eases down into a low circle round the truck and keeps circling.
+       Level horizon the whole way: no banking, no rolls, no loops */
+    const cs = droneAim(k, t, t0, c.c), { S } = droneFrame(k, t0), a0 = Math.atan2(-S[2], -S[0]), e = smooth(clamp(u / 4, 0, 1)), a = a0 + u * .32, r = 38 + (13 - 38) * e, h = 24 + (4.5 - 24) * e + Math.sin(u * .4) * .8 * e;
+    pos = [cs[0] + Math.cos(a) * r, c.o[1] + h, cs[2] + Math.sin(a) * r]; look = V.norm(V.sub(cs, pos)); up = [0, 1, 0]; }
   else { /* rise */ const s = droneFrame(k, t0), base = [s.c.o[0] + s.F[0] * 34 + s.S[0] * (RALLY.hw + 9), 0, s.c.o[2] + s.F[2] * 34 + s.S[2] * (RALLY.hw + 9)], g = groundH(base[0], base[2]), e = smooth(clamp(u / 9, 0, 1));
     pos = [base[0] - s.F[0] * u * .8, g + 1.4 + 42 * e * e * (3 - 2 * e) / 1, base[2] - s.F[2] * u * .8]; look = V.norm(V.sub(droneAim(k, t, t0, pos), pos)); }
   if (Math.abs(V.dot(up, look)) > .98) up = upFor(look, 0); return { pos, f: look, up, k }; }
 function clampLen(v, m) { const l = V.len(v); return l > m ? V.mul(v, m / l) : v; }
 function studioDrones() { if (STUDIO.cams.some(c => c.group === 'drone')) return; const used = STUDIO.cams.find(c => c.slot === 14); if (used) used.slot = -1;
-  [['rise', 'Drone · rise'], ['rotate', 'Drone · rotate'], ['acro', 'Drone · acrobatic']].forEach(([m, nm], i) => { const c = camDefaults('drone'); c.car = 0; c.drone = { mode: m }; c.lens.fov = m === 'acro' ? 92 : m === 'rise' ? 40 : 46; c.group = 'drone'; c.fx.shake = false; c.ground.clear = .6; camAdd(c, nm); c.slot = i ? -1 : 14; });
+  [['rise', 'Drone · rise'], ['rotate', 'Drone · rotate'], ['acro', 'Drone · sweep']].forEach(([m, nm], i) => { const c = camDefaults('drone'); c.car = 0; c.drone = { mode: m }; c.lens.fov = m === 'acro' ? 92 : m === 'rise' ? 40 : 46; c.group = 'drone'; c.fx.shake = false; c.ground.clear = .6; camAdd(c, nm); c.slot = i ? -1 : 14; });
   if (used) used.slot = camFree(); }
 /* ---------- the camera bug: bottom right, thin and see-through like a broadcast feed's ident, saying which camera is on air and how it is
    set up, so anyone watching can place one like it ---------- */
@@ -292,7 +287,7 @@ function camBug(v, air) { let el = document.getElementById('cambug'); const on =
   if (!el) { el = document.createElement('div'); el.id = 'cambug'; el.style.cssText = 'position:fixed;right:16px;bottom:14px;z-index:35;pointer-events:none;text-align:right;color:rgba(255,255,255,.62);font:300 11px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 3px rgba(0,0,0,.45)'; document.body.append(el); }
   const c = air.cam, nm = (c.name || '').replace(/^Auto · /, ''), key = c.slot >= 0 && c.slot < 36 ? KEYS36[c.slot].replace(/^(Digit|Key)/, '') : '', fov = v.fov, mm = 12 / Math.tan(fov * Math.PI / 360);
   const kind = c.group === 'straight' ? 'Tripod · locked off' : c.group === 'headon' ? 'Tripod · locked off · head-on' : c.group === 'crowd' ? 'Tripod · crowd eye level' : c.group === 'trackside' ? 'Tracking · pans along the road' :
-    c.type === 'rigid' || c.type === 'gimbal' ? 'Bolted to truck ' + ((c.car | 0) + 1) : c.type === 'drone' ? 'Drone · ' + ({ rise: 'rise', rotate: 'rotate', acro: 'acrobatic FPV' }[(c.drone || {}).mode] || 'rise') + ' · truck ' + ((c.car | 0) + 1) : c.type === 'orbit' ? 'Helicopter · orbiting truck ' + ((c.car | 0) + 1) : c.type === 'tracking' ? 'Tracking · ' + (c.track.mode === 'car' ? 'locked on truck ' + ((c.track.car | 0) + 1) : 'nearest truck') : (CAM_TYPES.find(x => x[0] === c.type) || [0, c.type])[1];
+    c.type === 'rigid' || c.type === 'gimbal' ? 'Bolted to truck ' + ((c.car | 0) + 1) : c.type === 'drone' ? 'Drone · ' + ({ rise: 'rise', rotate: 'rotate', acro: 'sweep' }[(c.drone || {}).mode] || 'rise') + ' · truck ' + ((c.car | 0) + 1) : c.type === 'orbit' ? 'Helicopter · orbiting truck ' + ((c.car | 0) + 1) : c.type === 'tracking' ? 'Tracking · ' + (c.track.mode === 'car' ? 'locked on truck ' + ((c.track.car | 0) + 1) : 'nearest truck') : (CAM_TYPES.find(x => x[0] === c.type) || [0, c.type])[1];
   const yaw = ((Math.atan2(v.f[2], v.f[0]) * 180 / Math.PI) + 360) % 360, pit = Math.asin(clamp(v.f[1], -1, 1)) * 180 / Math.PI, gh = v.pos[1] - groundH(v.pos[0], v.pos[2]);
   const subj = v.subject >= 0 ? V.len(V.sub(carPose(v.subject, REPLAY.t).c, v.pos)) : -1, spd = REPLAY.speed !== 1 ? ' · ' + (Math.round(REPLAY.speed * 100) / 100) + '× speed' : '';
   const ln = (s, o) => '<div style="opacity:' + o + '">' + s + '</div>';
@@ -525,7 +520,7 @@ function studioInspector() { const U = STUDIO.ui, R = REPLAY, rec = R.rec, air =
     { const r = row(''); btn(r, 'Put the auto cuts on the broadcast', () => { const a = clusterAuto(cam); STUDIO.cuts = STUDIO.cuts.filter(c => c.cam !== cam.id); for (const [t, i] of a) STUDIO.cuts.push({ t, cam: cam.id, sub: i }); STUDIO.cuts.sort((x, y) => x.t - y.t); STUDIO.mode = 'program'; ch(); say(a.length + ' cuts from the auto-director are now on the timeline, to edit.', 3); }); } }
   const T = sub || cam;
   if (sub) { sec('THIS LENS · ' + sub.name); }
-  if (!sub && cam.type === 'drone') { sec('DRONE'); sel(cam, 'drone.mode', 'Move', [['rise', 'Rise (pan up)'], ['rotate', 'Rotate (circle the truck)'], ['acro', 'Acrobatic (FPV)']]); sel(cam, 'car', 'Truck', carOpts()); }
+  if (!sub && cam.type === 'drone') { sec('DRONE'); sel(cam, 'drone.mode', 'Move', [['rise', 'Rise (pan up)'], ['rotate', 'Rotate (circle the truck)'], ['acro', 'Sweep (swoops in, then circles)']]); sel(cam, 'car', 'Truck', carOpts()); }
   if (!sub && (camIsCar(cam) || cam.type === 'chase' || cam.type === 'orbit')) { sec('MOUNT'); sel(cam, 'car', 'Truck', carOpts()); }
   if (!sub && cam.type === 'eject') { sec('EJECTION'); sel(cam, 'car', 'Watches', [[-1, 'Any truck'], ...carOpts()]); }
   if (!sub && camIsCar(cam)) { sel(cam, 'stab.mode', 'Steadying', STAB_MODES); if (cam.stab.mode === 'partial') num(cam, 'stab.amt', 'Absorbs', 0, 1, .05, v => Math.round(v * 100) + '%'); if (cam.stab.mode === 'gimbal') num(cam, 'stab.resp', 'Follow time', 0, 2, .05, v => v.toFixed(2) + 's');
