@@ -114,7 +114,7 @@ function recapEdit(rec) { if (!store.get('recapTests2', 0)) { store.set('recapTe
   /* immersion: a camera standing on the ground (tripod, trackside, crowd, head-on, straightaway, panning) never shows a truck driving through
      a spectator or a board, or through the camera itself. Look ahead through each such shot; just before it would happen, cut away to the
      side camera of the truck that's on screen (pinned, so the beat doesn't nudge it later) */
-  { const props = RALLY.props || [], onGround = c => c && (c.type === 'tripod' || c.type === 'tracking') && !camIsCar(c);
+  if (S.recapSpriteCut === true) { const props = RALLY.props || [], onGround = c => c && (c.type === 'tripod' || c.type === 'tracking') && !camIsCar(c);
     const fix = []; out.sort((a, b) => a.t - b.t);
     for (let i = 0; i < out.length; i++) { const c = out[i], cam = STUDIO.cams.find(x => x.id === c.cam); if (!onGround(cam)) continue; const end = i + 1 < out.length ? out[i + 1].t : D;
       for (let tt = c.t + .1; tt < end; tt += .1) { let bad = -1;
@@ -123,6 +123,40 @@ function recapEdit(rec) { if (!store.get('recapTests2', 0)) { store.set('recapTe
           for (const [px, pz] of props) if (Math.abs(px - p[0]) < 1.7 && Math.abs(pz - p[2]) < 1.7) { bad = k; break; } }
         if (bad >= 0) { const ct = Math.max(c.t + .3, tt - .5); if (ct < end - .2) fix.push({ t: ct, cam: cams[bad].side.id, sub: -1, fixed: true }); break; } } }
     if (fix.length) { out.push(...fix); out.sort((a, b) => a.t - b.t); } }
+  /* ---------- broadcast rules (switch, on): every shot has trucks in it, several wherever possible; never an empty road.
+     Open on a drone over the field; whenever five or more trucks are bunched, go to a drone circling the middle of the bunch. Otherwise long
+     track shots (the trackside long lenses, head-on and straightaway cameras) and side-of-track shots (the panning tripods, the crowd
+     cameras), alternating, each chosen for how many trucks it shows for the whole shot. Ejections keep their own sequence. ---------- */
+  if (S.recapBroadcast !== false && !S.raceRecapDrone && !S.raceRecapStraight && !S.raceRecapLong) { const tan = Math.tan, ar = innerWidth / Math.max(1, innerHeight);
+    const longC = STUDIO.cams.filter(c => c.group === 'trackside' || c.group === 'headon' || c.group === 'straight'), sideC = STUDIO.cams.filter(c => c.group === 'panner' || c.group === 'crowd');
+    const dr = (m, k) => recapCam('drone', 'Auto · drone ' + m + ' ' + k, k, c => { c.drone = { mode: m }; c.lens.fov = m === 'rise' ? 40 : 46; c.fx.shake = false; c.fx.blur = false; c.ground.clear = .6; c.group = 'drone'; });
+    /* how many trucks a camera has in its picture at a moment. A panning camera points at the truck nearest it; a fixed one where it's set */
+    const sees = (c, t) => { const hf = Math.atan(tan(c.lens.fov * Math.PI / 360) * ar) * .92, vf = c.lens.fov * Math.PI / 360 * .92, far = Math.min(260, 22 / tan(c.lens.fov * Math.PI / 360));
+      let f; if (c.track && c.track.mode !== 'manual') { const k = nearestCar(c.pos, t); f = V.norm(V.sub(pos(k, t), c.pos)); } else f = dirFrom(c.yaw, c.pitch);
+      let n = 0; for (let k = 0; k < N; k++) { const r = V.sub(pos(k, t), c.pos), d = V.len(r); if (d < 4 || d > far) continue; const fx = V.dot(r, f); if (fx <= 0) continue;
+        const side = V.norm([f[2], 0, -f[0]]), x = Math.abs(V.dot(r, side)) / fx, y = Math.abs(r[1] - f[1] * fx) / fx; if (Math.atan(x) < hf && Math.atan(y) < vf + .2) n++; } return n; };
+    /* a shot's worth: the fewest trucks it shows at any point (sampled), a little credit for the average */
+    const worth = (c, a, b) => { let mn = 99, sum = 0, m = 0; for (let t = a; t <= b; t += .5) { const n = sees(c, t); mn = Math.min(mn, n); sum += n; m++; } return mn + sum / m * .15; };
+    const bunch = t => { let best = -1, bn = 0; for (let k = 0; k < N; k++) { let n = 0; for (let j = 0; j < N; j++) if (V.len(V.sub(pos(j, t), pos(k, t))) < 45) n++; if (n > bn) { bn = n; best = k; } } return [best, bn]; };
+    /* ejection sequences from the edit above stay as they are */
+    const ejW = (rec.ej || []).map(e => [Math.max(0, e.t0 - 5), e.t0 + Math.min(3, (e.tl || 2) + .5) + 1.8]), inEj = t => ejW.some(([a, b]) => t >= a - .2 && t < b);
+    const keep = out.filter(c => inEj(c.t)), sc = []; let t = 0, lastG = 'side', recent = [];
+    { const [k] = bunch(0); sc.push({ t: 0, cam: dr('rise', Math.max(0, k)).id, sub: -1, fixed: true }); t = 5; }   /* open on a drone rising over the grid */
+    while (t < D - 1) { const w = ejW.find(([a, b]) => t >= a - .2 && t < b); if (w) { t = w[1]; continue; }
+      const len = Math.min(D - t, 3.2 + hash1(t * 1.3) * 1.6), nx = ejW.find(([a]) => a > t && a < t + len), b = nx ? nx[0] : t + len; if (b - t < .8) { t = b; continue; }
+      const [bk, bn] = bunch(t + (b - t) / 2);
+      if (bn >= Math.min(5, N) && N >= 3 && !(sc.length && /drone/.test((STUDIO.cams.find(x => x.id === sc[sc.length - 1].cam) || {}).name || ''))) { sc.push({ t, cam: dr(hash1(t) < .5 ? 'rotate' : 'acro', bk).id, sub: -1 }); t = b; continue; }
+      /* long and side shots by turns; the best of the group for trucks in picture, never one of the last few cameras */
+      const grp = lastG === 'side' ? [longC, sideC] : [sideC, longC]; let pick = null, pv = -1;
+      /* rank every camera roughly, then check the best few properly: what the camera really frames, as it will move, every half second */
+      const real = (c, tt) => { const v = camEval(c, tt, {}), r = V.norm(V.cross(v.f, v.up)), u = V.cross(r, v.f), tv = tan(v.fov * Math.PI / 360); let n = 0;
+        for (let k = 0; k < N; k++) { const d = V.sub(pos(k, tt), v.pos), z = V.dot(d, v.f); if (z < 2 || z > 300) continue; if (Math.abs(V.dot(d, r) / z / (tv * ar)) < .9 && Math.abs(V.dot(d, u) / z / tv) < .9) n++; } return n; };
+      const realWorth = c => { let mn = 99, sum = 0, m = 0; for (let tt = t + .2; tt < b; tt += .5) { const n = real(c, tt); mn = Math.min(mn, n); sum += n; m++; } return mn + sum / Math.max(1, m) * .15; };
+      for (const G of grp) { const ranked = G.filter(c => !recent.includes(c.id)).map(c => [c, worth(c, t, b)]).sort((x, y) => y[1] - x[1]).slice(0, 4);
+        for (const [c] of ranked) { const v = realWorth(c); if (v > pv) { pv = v; pick = c; } } if (pv >= Math.min(2, N)) break; }
+      if (!pick || pv < 1) { const L = leader(t); pick = cams[L].heli; }   /* nothing on the ground sees anyone: the helicopter on the leader */
+      sc.push({ t, cam: pick.id, sub: -1 }); recent = [pick.id].concat(recent).slice(0, 4); lastG = longC.includes(pick) ? 'long' : 'side'; t = b; }
+    out.splice(0, out.length, ...sc.concat(keep).sort((a, b) => a.t - b.t)); }
   /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
      (worked out in real time, so the slow-motion stretches are allowed for) */
   const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;
