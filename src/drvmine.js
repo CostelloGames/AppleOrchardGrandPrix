@@ -38,7 +38,7 @@ function drvMyTex(gl, which) { if (!drvMyCanvases()) return null; const k = whic
   gl.activeTexture(gl.TEXTURE0); return DRV[k] = t; }
 /* the two setters answer for row 21 from your textures; any other row goes to the Deluxe sheets as before */
 { const d1 = drvDeluxeSet; drvDeluxeSet = function (gl, U, row, face) { if (row !== DRV_MY) return d1(gl, U, row, face); if (!U.uDrvT || S.raceDeluxe === false) return false; const t = drvMyTex(gl, 1); if (!t) return d1(gl, U, rtSkinOf(true, 0), face);
-    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 1, Math.floor(face / 35), face % 35, 0); return true; };
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex, 9); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 1, Math.floor(face / 35), face % 35, -1); return true; };
   const d2 = drvDeluxe2Set; drvDeluxe2Set = function (gl, U, row, col) { if (row !== DRV_MY) return d2(gl, U, row, col); if (!U.uDrvT || !U.uDrvTex2 || S.raceDeluxe === false) return false; const t = drvMyTex(gl, 2); if (!t) return d2(gl, U, rtSkinOf(true, 0), col);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uDrvTex2, 10); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uDrvT, 2, 0, col, 0); return true; }; }
 if (typeof DELUXE_BODY !== 'undefined' && !DELUXE_BODY[DRV_MY]) DELUXE_BODY[DRV_MY] = DELUXE_BODY[0].map(c => c.slice());   /* until your colours are picked off the kit */

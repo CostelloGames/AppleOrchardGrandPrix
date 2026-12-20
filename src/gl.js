@@ -389,7 +389,7 @@ const OBJ_FS = `
     vec2 sL = vec2(-4.2, 3.), sR = vec2(4.2, 3.), hL = sL + 5. * vec2(cos(a1), sin(a1)), hR = sR + 5. * vec2(cos(a2), sin(a2));
     if (segD(s, sL, hL) < .7 || segD(s, sR, hR) < .7) r = vec4(arm, 1.); if (distance(s, hL) < 1. || distance(s, hR) < 1.) r = vec4(hand, 1.);
     if (r.a > .5) r.rgb = drvCoat(r.rgb, s * 2.); return r; }
-  vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5);
+  vec4 drvBill(vec2 q, int chIn){ int sec = int(uDrvA.x + .5); if (uDrvT.w < -.5) sec = min(sec, 1);   /* your own driver (kit-drawn, front only): seen from the side or behind he is still his drawing, not a stand-in */
     if (uDrvA.w > 3.5) return drvBody(q); if (uDrvA.w > 1.5) return drvFly(q, chIn); bool pas = uDrvA.w > .5; int ch = pas ? 30 : chIn; float st = pas ? 0. : uDrvB.x;
     vec2 p = vec2(q.x, q.y - uDrvB.z); p.x -= uDrvB.y * clamp((p.y + 2.) / 12., 0., 1.);                       /* bounce, then lean from the hips */
     { float hs = uDrvT.x > .5 && sec <= 1 ? 3.2 : 4.5, hk = uDrvT.x > .5 && sec <= 1 ? .5 : 1.; if (p.y >= hs) { vec2 ph = p - vec2(uDrvB.w, uDrvC.x) * hk; if (ph.y >= hs) p = ph; } }                           /* the head bobbles on its own */
