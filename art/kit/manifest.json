@@ -1,0 +1,1126 @@
+{
+  "version": 1,
+  "cell": [
+    64,
+    64
+  ],
+  "alpha": "RGBA 0/255, no chroma key, no gutters",
+  "sheets": {
+    "heads": {
+      "file": "sprites/heads.png",
+      "rows": [
+        "oval",
+        "long",
+        "square",
+        "narrow",
+        "heart",
+        "round"
+      ],
+      "columns": [
+        "front/porcelain",
+        "front/fair",
+        "front/golden",
+        "front/tan",
+        "front/deep",
+        "front/rich",
+        "front_right/porcelain",
+        "front_right/fair",
+        "front_right/golden",
+        "front_right/tan",
+        "front_right/deep",
+        "front_right/rich"
+      ],
+      "width": 768,
+      "height": 384,
+      "description": "6 face shapes x 6 skin tones; bare face with nose, no other features.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "eyes": {
+      "file": "sprites/eyes.png",
+      "rows": [
+        "round_brown",
+        "narrow_blue",
+        "wide_green",
+        "hooded_dark"
+      ],
+      "columns": [
+        "front/normal",
+        "front/mirror_right",
+        "front/mirror_left",
+        "front/squint",
+        "front/angry",
+        "front/scared_air",
+        "front/bracing",
+        "front/laughing",
+        "front/cheering",
+        "front/sad",
+        "front/shocked",
+        "front/panicked",
+        "front/wince",
+        "front/fainted",
+        "front/dead",
+        "front/dazed",
+        "front/smug",
+        "front/praying",
+        "front/eyes_down",
+        "front/eyes_up",
+        "front/eyes_left",
+        "front/eyes_right",
+        "front/bored",
+        "front/losing",
+        "front/tongue",
+        "front/gulp",
+        "front/asleep",
+        "front/whiplash",
+        "front/focus",
+        "front_right/normal",
+        "front_right/mirror_right",
+        "front_right/mirror_left",
+        "front_right/squint",
+        "front_right/angry",
+        "front_right/scared_air",
+        "front_right/bracing",
+        "front_right/laughing",
+        "front_right/cheering",
+        "front_right/sad",
+        "front_right/shocked",
+        "front_right/panicked",
+        "front_right/wince",
+        "front_right/fainted",
+        "front_right/dead",
+        "front_right/dazed",
+        "front_right/smug",
+        "front_right/praying",
+        "front_right/eyes_down",
+        "front_right/eyes_up",
+        "front_right/eyes_left",
+        "front_right/eyes_right",
+        "front_right/bored",
+        "front_right/losing",
+        "front_right/tongue",
+        "front_right/gulp",
+        "front_right/asleep",
+        "front_right/whiplash",
+        "front_right/focus"
+      ],
+      "width": 3712,
+      "height": 256,
+      "description": "Independent expression layer; shared expression IDs in every sheet.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": false
+    },
+    "brows": {
+      "file": "sprites/brows.png",
+      "rows": [
+        "fine",
+        "thick",
+        "arched",
+        "straight"
+      ],
+      "columns": [
+        "front/normal",
+        "front/mirror_right",
+        "front/mirror_left",
+        "front/squint",
+        "front/angry",
+        "front/scared_air",
+        "front/bracing",
+        "front/laughing",
+        "front/cheering",
+        "front/sad",
+        "front/shocked",
+        "front/panicked",
+        "front/wince",
+        "front/fainted",
+        "front/dead",
+        "front/dazed",
+        "front/smug",
+        "front/praying",
+        "front/eyes_down",
+        "front/eyes_up",
+        "front/eyes_left",
+        "front/eyes_right",
+        "front/bored",
+        "front/losing",
+        "front/tongue",
+        "front/gulp",
+        "front/asleep",
+        "front/whiplash",
+        "front/focus",
+        "front_right/normal",
+        "front_right/mirror_right",
+        "front_right/mirror_left",
+        "front_right/squint",
+        "front_right/angry",
+        "front_right/scared_air",
+        "front_right/bracing",
+        "front_right/laughing",
+        "front_right/cheering",
+        "front_right/sad",
+        "front_right/shocked",
+        "front_right/panicked",
+        "front_right/wince",
+        "front_right/fainted",
+        "front_right/dead",
+        "front_right/dazed",
+        "front_right/smug",
+        "front_right/praying",
+        "front_right/eyes_down",
+        "front_right/eyes_up",
+        "front_right/eyes_left",
+        "front_right/eyes_right",
+        "front_right/bored",
+        "front_right/losing",
+        "front_right/tongue",
+        "front_right/gulp",
+        "front_right/asleep",
+        "front_right/whiplash",
+        "front_right/focus"
+      ],
+      "width": 3712,
+      "height": 256,
+      "description": "Independent expression layer; shared expression IDs in every sheet.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": true
+    },
+    "mouths": {
+      "file": "sprites/mouths.png",
+      "rows": [
+        "standard",
+        "wide",
+        "small",
+        "full_lips"
+      ],
+      "columns": [
+        "front/normal",
+        "front/mirror_right",
+        "front/mirror_left",
+        "front/squint",
+        "front/angry",
+        "front/scared_air",
+        "front/bracing",
+        "front/laughing",
+        "front/cheering",
+        "front/sad",
+        "front/shocked",
+        "front/panicked",
+        "front/wince",
+        "front/fainted",
+        "front/dead",
+        "front/dazed",
+        "front/smug",
+        "front/praying",
+        "front/eyes_down",
+        "front/eyes_up",
+        "front/eyes_left",
+        "front/eyes_right",
+        "front/bored",
+        "front/losing",
+        "front/tongue",
+        "front/gulp",
+        "front/asleep",
+        "front/whiplash",
+        "front/focus",
+        "front_right/normal",
+        "front_right/mirror_right",
+        "front_right/mirror_left",
+        "front_right/squint",
+        "front_right/angry",
+        "front_right/scared_air",
+        "front_right/bracing",
+        "front_right/laughing",
+        "front_right/cheering",
+        "front_right/sad",
+        "front_right/shocked",
+        "front_right/panicked",
+        "front_right/wince",
+        "front_right/fainted",
+        "front_right/dead",
+        "front_right/dazed",
+        "front_right/smug",
+        "front_right/praying",
+        "front_right/eyes_down",
+        "front_right/eyes_up",
+        "front_right/eyes_left",
+        "front_right/eyes_right",
+        "front_right/bored",
+        "front_right/losing",
+        "front_right/tongue",
+        "front_right/gulp",
+        "front_right/asleep",
+        "front_right/whiplash",
+        "front_right/focus"
+      ],
+      "width": 3712,
+      "height": 256,
+      "description": "Independent expression layer; shared expression IDs in every sheet.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": false
+    },
+    "hair_back": {
+      "file": "sprites/hair_back.png",
+      "rows": [
+        "short",
+        "long",
+        "pompadour",
+        "widow_peak",
+        "spikes",
+        "side_part",
+        "curls",
+        "bob",
+        "bun",
+        "bald",
+        "mohawk",
+        "swept_fringe",
+        "ponytail",
+        "buzz"
+      ],
+      "columns": [
+        "front",
+        "front_right"
+      ],
+      "width": 128,
+      "height": 896,
+      "description": "Tintable gray rear and front hair layers.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": true,
+      "tint_mode": "multiply RGB, preserve alpha; choose matching front and back row"
+    },
+    "hair_front": {
+      "file": "sprites/hair_front.png",
+      "rows": [
+        "short",
+        "long",
+        "pompadour",
+        "widow_peak",
+        "spikes",
+        "side_part",
+        "curls",
+        "bob",
+        "bun",
+        "bald",
+        "mohawk",
+        "swept_fringe",
+        "ponytail",
+        "buzz"
+      ],
+      "columns": [
+        "front",
+        "front_right"
+      ],
+      "width": 128,
+      "height": 896,
+      "description": "Tintable gray rear and front hair layers.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": true,
+      "tint_mode": "multiply RGB, preserve alpha; choose matching front and back row"
+    },
+    "facial_hair": {
+      "file": "sprites/facial_hair.png",
+      "rows": [
+        "none",
+        "beard",
+        "moustache",
+        "stubble",
+        "goatee",
+        "sideburns"
+      ],
+      "columns": [
+        "front",
+        "front_right"
+      ],
+      "width": 128,
+      "height": 384,
+      "description": "Tintable independent facial hair layer.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "tintable": true
+    },
+    "headwear": {
+      "file": "sprites/headwear.png",
+      "rows": [
+        "none",
+        "rally_helmet_red",
+        "rally_helmet_yellow",
+        "army_helmet",
+        "baseball_cap",
+        "cowboy_hat",
+        "bandana",
+        "flat_cap",
+        "top_hat",
+        "chef_hat",
+        "cycling_helmet"
+      ],
+      "columns": [
+        "front",
+        "front_right"
+      ],
+      "width": 128,
+      "height": 704,
+      "description": "Racing helmets have open face cutouts; layer after front hair.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "eyewear": {
+      "file": "sprites/eyewear.png",
+      "rows": [
+        "none",
+        "glasses",
+        "sunglasses",
+        "goggles",
+        "monocle"
+      ],
+      "columns": [
+        "front",
+        "front_right"
+      ],
+      "width": 128,
+      "height": 320,
+      "description": "Clear lenses remain transparent, opaque sunglasses intentionally hide eyes.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "cab_torso": {
+      "file": "sprites/cab_torso.png",
+      "rows": [
+        "rally_suit",
+        "army_jacket",
+        "chef_coat",
+        "black_suit",
+        "brown_workshirt",
+        "red_tee",
+        "pink_top",
+        "yellow_raincoat",
+        "white_racing_suit",
+        "cream_farmer_shirt"
+      ],
+      "columns": [
+        "front/left",
+        "front/straight",
+        "front/right",
+        "front_right/left",
+        "front_right/straight",
+        "front_right/right"
+      ],
+      "width": 384,
+      "height": 640,
+      "description": "Garment layer with matching left, straight and right wheel poses.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "cab_sleeves": {
+      "file": "sprites/cab_sleeves.png",
+      "rows": [
+        "rally_suit",
+        "army_jacket",
+        "chef_coat",
+        "black_suit",
+        "brown_workshirt",
+        "red_tee",
+        "pink_top",
+        "yellow_raincoat",
+        "white_racing_suit",
+        "cream_farmer_shirt"
+      ],
+      "columns": [
+        "front/left",
+        "front/straight",
+        "front/right",
+        "front_right/left",
+        "front_right/straight",
+        "front_right/right"
+      ],
+      "width": 384,
+      "height": 640,
+      "description": "Garment layer with matching left, straight and right wheel poses.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "cab_wheel": {
+      "file": "sprites/cab_wheel.png",
+      "rows": [
+        "standard_wheel"
+      ],
+      "columns": [
+        "front/left",
+        "front/straight",
+        "front/right",
+        "front_right/left",
+        "front_right/straight",
+        "front_right/right"
+      ],
+      "width": 384,
+      "height": 64,
+      "description": "Separate wheel; transparent aperture; behind sleeves and hands.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "cab_hands": {
+      "file": "sprites/cab_hands.png",
+      "rows": [
+        "porcelain",
+        "fair",
+        "golden",
+        "tan",
+        "deep",
+        "rich"
+      ],
+      "columns": [
+        "front/left",
+        "front/straight",
+        "front/right",
+        "front_right/left",
+        "front_right/straight",
+        "front_right/right"
+      ],
+      "width": 384,
+      "height": 384,
+      "description": "Independent skin-tone hand layer.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "full_skin": {
+      "file": "sprites/full_skin.png",
+      "rows": [
+        "porcelain",
+        "fair",
+        "golden",
+        "tan",
+        "deep",
+        "rich"
+      ],
+      "columns": [
+        "flailing",
+        "spread_eagle",
+        "tucked",
+        "superman",
+        "cartwheel",
+        "falling_back",
+        "praying",
+        "fainted",
+        "ragdoll",
+        "clutch_chest",
+        "screaming",
+        "accepting_fate",
+        "windmill_1",
+        "windmill_2",
+        "windmill_3",
+        "windmill_4",
+        "look_down",
+        "look_up",
+        "look_left",
+        "look_right",
+        "trophy_overhead",
+        "wave_left",
+        "wave_right",
+        "podium_stand"
+      ],
+      "width": 1536,
+      "height": 384,
+      "description": "Separate articulated full-body layer. Use identical pose column across every layer; head stack uses manifest transform.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "full_shirt": {
+      "file": "sprites/full_shirt.png",
+      "rows": [
+        "rally_suit",
+        "army_jacket",
+        "chef_coat",
+        "black_suit",
+        "brown_workshirt",
+        "red_tee",
+        "pink_top",
+        "yellow_raincoat",
+        "white_racing_suit",
+        "cream_farmer_shirt"
+      ],
+      "columns": [
+        "flailing",
+        "spread_eagle",
+        "tucked",
+        "superman",
+        "cartwheel",
+        "falling_back",
+        "praying",
+        "fainted",
+        "ragdoll",
+        "clutch_chest",
+        "screaming",
+        "accepting_fate",
+        "windmill_1",
+        "windmill_2",
+        "windmill_3",
+        "windmill_4",
+        "look_down",
+        "look_up",
+        "look_left",
+        "look_right",
+        "trophy_overhead",
+        "wave_left",
+        "wave_right",
+        "podium_stand"
+      ],
+      "width": 1536,
+      "height": 640,
+      "description": "Separate articulated full-body layer. Use identical pose column across every layer; head stack uses manifest transform.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "full_pants": {
+      "file": "sprites/full_pants.png",
+      "rows": [
+        "denim",
+        "black",
+        "olive",
+        "khaki",
+        "red",
+        "white",
+        "yellow",
+        "purple"
+      ],
+      "columns": [
+        "flailing",
+        "spread_eagle",
+        "tucked",
+        "superman",
+        "cartwheel",
+        "falling_back",
+        "praying",
+        "fainted",
+        "ragdoll",
+        "clutch_chest",
+        "screaming",
+        "accepting_fate",
+        "windmill_1",
+        "windmill_2",
+        "windmill_3",
+        "windmill_4",
+        "look_down",
+        "look_up",
+        "look_left",
+        "look_right",
+        "trophy_overhead",
+        "wave_left",
+        "wave_right",
+        "podium_stand"
+      ],
+      "width": 1536,
+      "height": 512,
+      "description": "Separate articulated full-body layer. Use identical pose column across every layer; head stack uses manifest transform.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "full_shoes": {
+      "file": "sprites/full_shoes.png",
+      "rows": [
+        "black_boot",
+        "brown_boot",
+        "red_sneaker",
+        "white_sneaker",
+        "yellow_boot"
+      ],
+      "columns": [
+        "flailing",
+        "spread_eagle",
+        "tucked",
+        "superman",
+        "cartwheel",
+        "falling_back",
+        "praying",
+        "fainted",
+        "ragdoll",
+        "clutch_chest",
+        "screaming",
+        "accepting_fate",
+        "windmill_1",
+        "windmill_2",
+        "windmill_3",
+        "windmill_4",
+        "look_down",
+        "look_up",
+        "look_left",
+        "look_right",
+        "trophy_overhead",
+        "wave_left",
+        "wave_right",
+        "podium_stand"
+      ],
+      "width": 1536,
+      "height": 320,
+      "description": "Separate articulated full-body layer. Use identical pose column across every layer; head stack uses manifest transform.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "trophy_prop": {
+      "file": "sprites/trophy_prop.png",
+      "rows": [
+        "golden_apple_trophy"
+      ],
+      "columns": [
+        "flailing",
+        "spread_eagle",
+        "tucked",
+        "superman",
+        "cartwheel",
+        "falling_back",
+        "praying",
+        "fainted",
+        "ragdoll",
+        "clutch_chest",
+        "screaming",
+        "accepting_fate",
+        "windmill_1",
+        "windmill_2",
+        "windmill_3",
+        "windmill_4",
+        "look_down",
+        "look_up",
+        "look_left",
+        "look_right",
+        "trophy_overhead",
+        "wave_left",
+        "wave_right",
+        "podium_stand"
+      ],
+      "width": 1536,
+      "height": 64,
+      "description": "Trophy prop is visible only in trophy_overhead; other poses intentionally transparent.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    },
+    "editor_icons": {
+      "file": "intro/Editor Icons.png",
+      "rows": [
+        "navigation",
+        "editor_actions"
+      ],
+      "columns": [
+        "slot0",
+        "slot1",
+        "slot2",
+        "slot3",
+        "slot4",
+        "slot5",
+        "slot6",
+        "slot7"
+      ],
+      "width": 512,
+      "height": 128,
+      "description": "Individual transparent pixel-art buttons.",
+      "cell_origin_formula": "x=column*64, y=row*64",
+      "names_by_row": [
+        [
+          "left",
+          "right",
+          "up",
+          "down",
+          "confirm",
+          "cancel",
+          "back",
+          "next"
+        ],
+        [
+          "randomize",
+          "reset",
+          "save",
+          "color",
+          "rotate",
+          "paint",
+          "play",
+          "trophy"
+        ]
+      ]
+    },
+    "track_tour": {
+      "file": "intro/Track Tour.png",
+      "rows": [
+        "tour"
+      ],
+      "columns": [
+        "Hidden Cove",
+        "Super Seven"
+      ],
+      "width": 128,
+      "height": 64,
+      "description": "Concept thumbnails, not literal game-map renders. Replace with actual track screenshots or additional track art when the complete list is available.",
+      "cell_origin_formula": "x=column*64, y=row*64"
+    }
+  },
+  "views": [
+    "front",
+    "front_right"
+  ],
+  "mirror_right_side": "Mirror front_right horizontally for front_left. Mirror gaze direction as appropriate.",
+  "face_neck_anchor": {
+    "front": [
+      32,
+      43
+    ],
+    "front_right": [
+      28,
+      43
+    ]
+  },
+  "cab_layer_order": [
+    "hair_back",
+    "heads",
+    "eyes",
+    "brows",
+    "mouths",
+    "facial_hair",
+    "hair_front",
+    "headwear",
+    "eyewear",
+    "cab_torso",
+    "cab_wheel",
+    "cab_sleeves",
+    "cab_hands"
+  ],
+  "full_body_layer_order": [
+    "full_skin",
+    "full_pants",
+    "full_shirt",
+    "full_shoes",
+    "transformed_head_stack",
+    "trophy_prop"
+  ],
+  "full_pose_transforms": {
+    "flailing": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        31,
+        22
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "scared_air"
+    },
+    "spread_eagle": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        21
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "shocked"
+    },
+    "tucked": {
+      "view": "front_right",
+      "source_pivot": [
+        28,
+        43
+      ],
+      "destination_pivot": [
+        30,
+        28
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -26.82198,
+      "suggested_expression": "bracing"
+    },
+    "superman": {
+      "view": "front_right",
+      "source_pivot": [
+        28,
+        43
+      ],
+      "destination_pivot": [
+        42,
+        29
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 84.28941,
+      "suggested_expression": "scared_air"
+    },
+    "cartwheel": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        38.0,
+        33.0
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 90.0,
+      "suggested_expression": "shocked"
+    },
+    "falling_back": {
+      "view": "front_right",
+      "source_pivot": [
+        28,
+        43
+      ],
+      "destination_pivot": [
+        23,
+        24
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -38.4802,
+      "suggested_expression": "scared_air"
+    },
+    "praying": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        20
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "praying"
+    },
+    "fainted": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        27,
+        22
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -48.65222,
+      "suggested_expression": "fainted"
+    },
+    "ragdoll": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        35,
+        24
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 36.8699,
+      "suggested_expression": "dead"
+    },
+    "clutch_chest": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        30,
+        22
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "gulp"
+    },
+    "screaming": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        24
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "scared_air"
+    },
+    "accepting_fate": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        21
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "smug"
+    },
+    "windmill_1": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        33.0,
+        22.0
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 0.0,
+      "suggested_expression": "scared_air"
+    },
+    "windmill_2": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        41.0,
+        32.0
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 90.0,
+      "suggested_expression": "scared_air"
+    },
+    "windmill_3": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        33.0,
+        41.0
+      ],
+      "scale": 0.43,
+      "rotation_degrees": 180.0,
+      "suggested_expression": "scared_air"
+    },
+    "windmill_4": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        23.0,
+        35.0
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -90.0,
+      "suggested_expression": "scared_air"
+    },
+    "look_down": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        20
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "eyes_down"
+    },
+    "look_up": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        20
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "eyes_up"
+    },
+    "look_left": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        20
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "eyes_left"
+    },
+    "look_right": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        20
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "eyes_right"
+    },
+    "trophy_overhead": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        27
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "cheering"
+    },
+    "wave_left": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        36,
+        21
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "cheering"
+    },
+    "wave_right": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        28,
+        21
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "cheering"
+    },
+    "podium_stand": {
+      "view": "front",
+      "source_pivot": [
+        32,
+        43
+      ],
+      "destination_pivot": [
+        32,
+        21
+      ],
+      "scale": 0.43,
+      "rotation_degrees": -0.0,
+      "suggested_expression": "normal"
+    }
+  },
+  "tintable_layers": [
+    "hair_back",
+    "hair_front",
+    "brows",
+    "facial_hair"
+  ],
+  "intro": {
+    "title_card": "intro/Title Card.png",
+    "editor_background": "intro/Editor Background.png",
+    "track_art_status": "concepts_only; complete roster not supplied"
+  },
+  "coordinate_notes": "All sprite sheets are exact 64x64 cells with no padding or separators. Image origin is top-left. The assembled head neck pivot is in face_neck_anchor. For flying and podium poses, use the per-pose head transform around that pivot and nearest-neighbor sampling."
+}

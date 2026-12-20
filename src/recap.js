@@ -14,11 +14,13 @@ function recapCamsFor(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]
     hood: recapCam('rigid', 'Auto · hood ' + k, k, c => { c.pos = [1.45, 1.78, 0]; c.yaw = 0; c.pitch = -.1; c.lens.fov = 62; }),
     heli: recapCam('orbit', 'Auto · helicopter ' + k, k, c => { c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: k }; c.lens.fov = 24; c.stab.amt = .9; }) }; }
 /* read the race and cut it */
-function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams = []; for (let k = 0; k < N; k++) cams.push(recapCamsFor(k));
+function recapEdit(rec) { if (!store.get('recapTests2', 0)) { store.set('recapTests2', 1); setS('raceRecapDrone', false); setS('raceRecapStraight', false); }   /* the drone and straightaway test switches go back off once, so the full recap (now with the panning tripods) plays */ const D = recDur(rec), N = rec.n, F = rec.frames, cams = []; for (let k = 0; k < N; k++) cams.push(recapCamsFor(k));
   const ejCam = STUDIO.cams.find(c => c.type === 'eject'), track = STUDIO.cams.filter(c => c.group === 'trackside'), pos = (k, t) => recCar(rec, k, t).p;
   const nearestTo = (k, t, max) => { let b = -1, bd = max; for (let j = 0; j < N; j++) if (j !== k) { const d = V.len(V.sub(pos(j, t), pos(k, t))); if (d < bd) { bd = d; b = j; } } return b; };
   const trackNear = p => track.length ? track.reduce((a, c) => V.len(V.sub(c.pos, p)) < V.len(V.sub(a.pos, p)) ? c : a) : null;
   const leader = t => { const s = recStandings(rec, t); return s.length ? s[0] : 0; };
+  const pans = STUDIO.cams.filter(c => c.group === 'panner'), panNear = (k, t) => { const p = pos(k, t + 1), q = pos(k, t + 3); let best = null, bd = 1e9;
+      for (const c of pans) { const d = Math.min(V.len(V.sub(c.pos, p)), V.len(V.sub(c.pos, q))); if (d < bd && d > 6 && d < 70) { bd = d; best = c; } } return best; };
   /* the moments */
   const ev = []; for (const e of rec.ej || []) ev.push({ t: e.t0, k: e.k, kind: 'eject', pr: 10, tl: e.tl || 2 });
   const lastHit = {}, lastAir = {}; let lastSt = null, lastPack = -99;
@@ -54,14 +56,15 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
     else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); if (w >= 0) put(e.t + 1.4, e.t + 2.8, cams[w].cab.id); } }
     else if (e.kind === 'pack') { const tc = trackNear(pos(e.k, e.t)); if (tc) { const c = recapCam('tracking', 'Auto · tele ' + e.k + ' ' + e.t.toFixed(1), e.k, c => { c.pos = tc.pos.slice(); c.track.mode = 'car'; c.track.car = e.k; c.lens.fov = 9; c.lens.dof = true; c.lens.dofAmt = 1.2; });
         put(e.t - .8, e.t + 2.6, c.id, .45); } }   /* a long lens locked on the middle truck of the drifting pack, in slow motion */
+    else if (e.kind === 'air' && hash1(e.t * 2.1) < .6 && panNear(e.k, e.t - 1)) put(e.t - .8, e.t + 2.2, panNear(e.k, e.t - 1).id);
     else if (e.kind === 'air') { const tc = trackNear(pos(e.k, e.t)); put(e.t - .8, e.t + 2.2, tc && V.len(V.sub(tc.pos, pos(e.k, e.t))) < 90 ? tc.id : C.heli.id); }
-    else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) put(e.t - 2.2, e.t + .8, cams[e.b].rear.id); }
+    else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) { const pc = hash1(e.t * 4.7) < .5 ? panNear(e.k, e.t - 2) : null; put(e.t - 2.2, e.t + .8, pc ? pc.id : cams[e.b].rear.id); } }
   /* the start and the finish */
   const st = STUDIO.cams.find(c => c.name && c.name.startsWith('Start straight')); put(0, 4, st ? st.id : cams[0].heli.id); { const tc = trackNear(pos(0, D - 2)); put(D - 4, D, tc ? tc.id : cams[0].hood.id); }
   shots.sort((a, b) => a.a - b.a); const all = []; let t = 0, n = 0;
   const heads = STUDIO.cams.filter(c => c.group === 'headon' && c.span), onRun = (c, t) => { for (let k = 0; k < N; k++) { const p = pos(k, t), A = RALLY.path[c.span[0]], B = RALLY.path[c.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2; if (u > -.15 && u < .55) return true; } return false; };
   const crowd = STUDIO.cams.filter(c => c.group === 'crowd'), passing = t => crowd.find(c => { for (let k = 0; k < N; k++) { const p = RALLY.path[c.at], q = pos(k, t + .8); if (Math.hypot(q[0] - p.x, q[2] - p.z) < 10) return true; } return false; });
-  const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++; if (r > .75) { const cr = passing(t); if (cr) return cr.id; }   /* over the spectators' shoulders as a truck blasts past */ if (r < .45) { const h = heads.find(c => onRun(c, t)); if (h) return h.id; }   /* trucks coming up a straight: the head-on long lens */
+  const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++; if (hash1(n * 5.9 + 2) < .6) { const pc = panNear(L, t); if (pc) return pc.id; }   /* a panning tripod near the leader, nearly half the time */ if (r > .75) { const cr = passing(t); if (cr) return cr.id; }   /* over the spectators' shoulders as a truck blasts past */ if (r < .45) { const h = heads.find(c => onRun(c, t)); if (h) return h.id; }   /* trucks coming up a straight: the head-on long lens */
     if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
     if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
   for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1, fixed: true }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
@@ -108,6 +111,18 @@ function recapEdit(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams
   if (S.raceRecapDrone) { const dr = (m, k) => recapCam('drone', 'Auto · drone ' + m + ' ' + k, k, c => { c.drone = { mode: m }; c.lens.fov = m === 'acro' ? 92 : m === 'rise' ? 40 : 46; c.fx.shake = false; c.fx.blur = false; c.ground.clear = .6; c.group = 'drone'; });
     const sc = []; let t = 0, i = 0; while (t < D - 1) { const m = ['acro', 'rise', 'rotate'][i % 3], len = m === 'acro' ? 15 : m === 'rise' ? 9 : 7, k = leader(t); sc.push({ t, cam: dr(m, k).id, sub: -1, fixed: true }); t += len; i++; }
     out.splice(0, out.length, ...sc); }
+  /* immersion: a camera standing on the ground (tripod, trackside, crowd, head-on, straightaway, panning) never shows a truck driving through
+     a spectator or a board, or through the camera itself. Look ahead through each such shot; just before it would happen, cut away to the
+     side camera of the truck that's on screen (pinned, so the beat doesn't nudge it later) */
+  { const props = RALLY.props || [], onGround = c => c && (c.type === 'tripod' || c.type === 'tracking') && !camIsCar(c);
+    const fix = []; out.sort((a, b) => a.t - b.t);
+    for (let i = 0; i < out.length; i++) { const c = out[i], cam = STUDIO.cams.find(x => x.id === c.cam); if (!onGround(cam)) continue; const end = i + 1 < out.length ? out[i + 1].t : D;
+      for (let tt = c.t + .1; tt < end; tt += .1) { let bad = -1;
+        for (let k = 0; k < N && bad < 0; k++) { const p = pos(k, tt), d = V.len(V.sub(p, cam.pos)); if (d < 3.5) { bad = k; break; } if (d > 90) continue;
+          const v = camEval(cam, tt, { fast: true, noGround: true }), r = V.sub(p, v.pos); if (V.dot(r, v.f) < d * Math.cos(v.fov * Math.PI / 180 * .75)) continue;   /* not in the picture */
+          for (const [px, pz] of props) if (Math.abs(px - p[0]) < 1.7 && Math.abs(pz - p[2]) < 1.7) { bad = k; break; } }
+        if (bad >= 0) { const ct = Math.max(c.t + .3, tt - .5); if (ct < end - .2) fix.push({ t: ct, cam: cams[bad].side.id, sub: -1, fixed: true }); break; } } }
+    if (fix.length) { out.push(...fix); out.sort((a, b) => a.t - b.t); } }
   /* on the beat: the radio starts the song with the recap, so the cuts that aren't pinned to a moment move to the nearest half bar of the music
      (worked out in real time, so the slow-motion stretches are allowed for) */
   const song = typeof RADIO !== 'undefined' && S.raceRadio !== false ? RADIO.songs[RADIO.i] : null;

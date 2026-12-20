@@ -96,7 +96,7 @@ function camEval(cam, t, o) { o = o || {}; const base = o.base || null, st = cam
   /* following a truck: only the aim turns, never the place; a change of target is a quick pan, not a jump */
   /* trackside long lenses don't lock on to a truck: they aim at the road, at a spot that glides along it after the nearest truck, and when
      that truck has gone it eases back up the road against the traffic to where the next ones are coming from, and they drive into it */
-  const tr = cam.track; if (!o.noTrack && tr && tr.mode === 'nearest' && cam.group === 'trackside' && RALLY.path && S.studioRoadAim !== false) { const P = RALLY.path, M = P.length, W = 60;
+  const tr = cam.track; if (!o.noTrack && tr && tr.mode === 'nearest' && (cam.group === 'trackside' || cam.group === 'panner') && RALLY.path && S.studioRoadAim !== false) { const P = RALLY.path, M = P.length, W = 60;
     if (cam._ic === undefined) { let b = 0, bd = 1e9; for (let i = 0; i < M; i++) { const d = Math.hypot(P[i].x - pos[0], P[i].z - pos[2]); if (d < bd) { bd = d; b = i; } } cam._ic = b; }
     const ic = cam._ic, dir = rallyDir(), off = tt => { const rec = REPLAY.rec; let best = null;
       for (let k = 0; k < rec.n; k++) { if (rec.cars[k].me && rec.race && rec.race.spectate) continue; const c = carPose(k, tt).c; let bj = 0, bd = 1e9; for (let j = -W - 20; j <= W + 20; j += 2) { const q = P[(ic + j + M) % M], d = Math.hypot(q.x - c[0], q.z - c[2]); if (d < bd) { bd = d; bj = j; } }
@@ -223,6 +223,21 @@ function bcRecord(on) { if (on === STUDIO.recBc) return; if (on) { STUDIO.recBc 
 function cutInsert() { const t = REPLAY.t, i = STUDIO.cuts.findIndex(c => Math.abs(c.t - t) < .02), c = { t, cam: STUDIO.active, sub: STUDIO.sub }; if (i >= 0) STUDIO.cuts[i] = c; else STUDIO.cuts.push(c); STUDIO.cuts.sort((a, b) => a.t - b.t); STUDIO.selCut = STUDIO.cuts.indexOf(c); studioDirty(); studioDraw(); }
 function cutDelete() { if (STUDIO.selCut < 0) return; STUDIO.cuts.splice(STUDIO.selCut, 1); STUDIO.selCut = -1; studioDirty(); studioDraw(); }
 
+/* ---------- panning cameras: 37 more tripods round every course, the kind a TV crew scatters about: over the spectators' shoulders, low by
+   the verge, up on a bank, and away down the road past a bend. They don't zoom; they pan smoothly with the trucks as they go by (they glide
+   along the road like the trackside lenses, never snap from truck to truck). Key Y, press again for the next one ---------- */
+function studioPanners() { if (!RALLY.path || STUDIO.cams.some(c => c.group === 'panner')) return; const P = RALLY.path, M = P.length, hw = RALLY.hw, props = RALLY.props || [], seed = (RALLY.course ? RALLY.course.name.length * 7.7 : 1) + M * .013;
+  const clear = (x, z, m) => { for (let i = 0; i < M; i += 2) if (Math.hypot(P[i].x - x, P[i].z - z) < hw + m) return false; return Math.abs(x) < 495 && Math.abs(z) < 495; };
+  const used = STUDIO.cams.find(c => c.slot === 15); if (used) used.slot = -1; let n = 0, tries = 0;
+  while (n < 37 && tries < 600) { tries++; const r = hash1(seed + tries * 3.71), r2 = hash1(seed + tries * 9.13), r3 = hash1(seed + tries * 1.37), kind = tries % 4; let x, z, y, label;
+    if (kind === 0 && props.length) { const [px, pz] = props[Math.floor(r * props.length) % props.length], q = P[rallyNearest(px, pz)[0]], dx = px - q.x, dz = pz - q.z, dl = Math.hypot(dx, dz) || 1;
+      x = px + dx / dl * (1.6 + r2); z = pz + dz / dl * (1.6 + r2); y = 1.65; label = 'Over the crowd'; }                       /* behind a spectator, looking past them */
+    else { const i = Math.floor(r * M), q = P[i], sd = r2 < .5 ? 1 : -1, off = kind === 1 ? hw + 4 + r3 * 5 : kind === 2 ? hw + 10 + r3 * 14 : hw + 22 + r3 * 20;
+      x = q.x + q.n[0] * sd * off; z = q.z + q.n[1] * sd * off; y = kind === 1 ? .7 + r3 * .5 : kind === 2 ? 1.6 + r3 * 2.5 : 2 + r3 * 4; label = kind === 1 ? 'Low by the verge' : kind === 2 ? 'Up on the bank' : 'Down the road'; }
+    if (!clear(x, z, kind === 0 ? 3 : 3.5) || STUDIO.cams.some(c => c.group === 'panner' && Math.hypot(c.pos[0] - x, c.pos[2] - z) < 18)) continue;
+    const c = camDefaults('tripod'); c.pos = [x, groundH(x, z) + y, z]; const q = P[rallyNearest(x, z)[0]]; c.yaw = Math.atan2(q.z - z, q.x - x); c.pitch = 0; c.track.mode = 'nearest';
+    c.lens.fov = 36 + r3 * 20; c.lens.dof = r2 > .6; c.lens.dofAmt = .8; c.lens.focusMode = 'nearest'; c.group = 'panner'; camAdd(c, 'Pan ' + (n + 1) + ' · ' + label); c.slot = n ? -1 : 15; n++; }
+  if (used) used.slot = camFree(); }
 /* ---------- drones ----------
    rise:    the classic pan up. It hovers low by the road ahead of the truck, then climbs straight up, tilting down to keep the truck, as the
             trucks go by underneath and the course opens out below
@@ -286,7 +301,7 @@ function camBug(v, air) { let el = document.getElementById('cambug'); const on =
   if (!on) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'cambug'; el.style.cssText = 'position:fixed;right:16px;bottom:14px;z-index:35;pointer-events:none;text-align:right;color:rgba(255,255,255,.62);font:300 11px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 3px rgba(0,0,0,.45)'; document.body.append(el); }
   const c = air.cam, nm = (c.name || '').replace(/^Auto · /, ''), key = c.slot >= 0 && c.slot < 36 ? KEYS36[c.slot].replace(/^(Digit|Key)/, '') : '', fov = v.fov, mm = 12 / Math.tan(fov * Math.PI / 360);
-  const kind = c.group === 'straight' ? 'Tripod · locked off' : c.group === 'headon' ? 'Tripod · locked off · head-on' : c.group === 'crowd' ? 'Tripod · crowd eye level' : c.group === 'trackside' ? 'Tracking · pans along the road' :
+  const kind = c.group === 'straight' ? 'Tripod · locked off' : c.group === 'headon' ? 'Tripod · locked off · head-on' : c.group === 'crowd' ? 'Tripod · crowd eye level' : c.group === 'trackside' ? 'Tracking · pans along the road' : c.group === 'panner' ? 'Tripod · pans with the trucks' :
     c.type === 'rigid' || c.type === 'gimbal' ? 'Bolted to truck ' + ((c.car | 0) + 1) : c.type === 'drone' ? 'Drone · ' + ({ rise: 'rise', rotate: 'rotate', acro: 'sweep' }[(c.drone || {}).mode] || 'rise') + ' · truck ' + ((c.car | 0) + 1) : c.type === 'orbit' ? 'Helicopter · orbiting truck ' + ((c.car | 0) + 1) : c.type === 'tracking' ? 'Tracking · ' + (c.track.mode === 'car' ? 'locked on truck ' + ((c.track.car | 0) + 1) : 'nearest truck') : (CAM_TYPES.find(x => x[0] === c.type) || [0, c.type])[1];
   const yaw = ((Math.atan2(v.f[2], v.f[0]) * 180 / Math.PI) + 360) % 360, pit = Math.asin(clamp(v.f[1], -1, 1)) * 180 / Math.PI, gh = v.pos[1] - groundH(v.pos[0], v.pos[2]);
   const subj = v.subject >= 0 ? V.len(V.sub(carPose(v.subject, REPLAY.t).c, v.pos)) : -1, spd = REPLAY.speed !== 1 ? ' · ' + (Math.round(REPLAY.speed * 100) / 100) + '× speed' : '';
@@ -328,7 +343,7 @@ function studioStarterCams(rec) { STUDIO.cams = []; STUDIO.cuts = []; STUDIO.nex
   { const c = camDefaults('eject'); c.car = -1; c.lens.fov = 64; camAdd(c, 'Ejection cam'); }
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [.6, 1.82, .1]; const d = [-.75, -.16, -.22]; c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); c.lens.fov = 82; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; camAdd(c, 'Cab cam · facing the drivers'); }
   { const c = camDefaults('rigid'); c.car = 0; c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; camAdd(c, 'Wheel cam'); }
-  studioTrackside(); studioBroadcast(); studioHeadOn(); studioCrowd(); studioStraights(); studioDrones();
+  studioTrackside(); studioBroadcast(); studioHeadOn(); studioCrowd(); studioStraights(); studioDrones(); studioPanners();
   STUDIO.active = STUDIO.cams[0].id; STUDIO.sub = -1; }
 /* 30 long-lens cameras standing back from the track all the way round, both sides, at different distances and heights. Key 8 cuts to the one
    nearest your truck; press 8 again and it jumps to another one close by */
@@ -397,7 +412,7 @@ function studioProject() { return { v: 1, rec: STUDIO.recId, cams: STUDIO.cams, 
 function studioLoadProject(p) { STUDIO.cams = p.cams || []; for (const c of STUDIO.cams) if (c.type === 'gimbal') { c.type = 'rigid'; c.stab = { mode: 'rigid', amt: .7, resp: .35 }; }   /* no gimbals: cameras on a truck are bolted on */ STUDIO.cuts = (p.cuts || []).sort((a, b) => a.t - b.t); STUDIO.presets = p.presets || []; STUDIO.nextId = p.nextId || (Math.max(0, ...STUDIO.cams.map(c => c.id)) + 1); STUDIO.active = p.active || (STUDIO.cams[0] && STUDIO.cams[0].id); STUDIO.auto.clear();
   /* older projects: key 8 becomes the trackside cameras (the old halfway camera keeps its shots, on a spare key), and the broadcast cameras are added */
   if (RALLY.path && !STUDIO.cams.some(c => c.group === 'trackside')) { const old = STUDIO.cams.find(c => c.slot === 7); if (old) old.slot = -1; studioTrackside(); if (old) old.slot = camFree(); }
-  if (RALLY.path) { studioBroadcast(); studioHeadOn(); studioCrowd(); studioStraights(); studioDrones(); } }
+  if (RALLY.path) { studioBroadcast(); studioHeadOn(); studioCrowd(); studioStraights(); studioDrones(); studioPanners(); } }
 function studioDirty() { STUDIO.dirty = performance.now(); }
 setInterval(() => { if (STUDIO.dirty && performance.now() - STUDIO.dirty > 800 && STUDIO.recId) { STUDIO.dirty = 0; store.set('studioProject:' + STUDIO.recId, studioProject()); } }, 500);
 /* saving a race keeps it in this browser (listed in the menu under Saved races, edits and all); a file can be downloaded too */
@@ -421,7 +436,7 @@ addEventListener('keydown', e => { if (!REPLAY.on || document.getElementById('as
   if (STUDIO.waitKey) { const i = KEYS36.indexOf(c); if (i >= 0) { const cam = camById(STUDIO.waitKey), slot = STUDIO.bank * 36 + i, other = STUDIO.cams.find(x => x.slot === slot); if (other && other !== cam) other.slot = cam.slot; cam.slot = slot; studioDirty(); } STUDIO.waitKey = null; studioDraw(); return; }
   const ki = KEYS36.indexOf(c);
   if (ki >= 0 && sh && ki <= 9) { const cam = camById(STUDIO.active); if (cam && cam.type === 'cluster') { if (ki === 9) camCut(cam.id, -1); else if (ki < cam.subs.length) camCut(cam.id, ki); } return; }
-  if (ki >= 0) { const cam = STUDIO.cams.find(x => x.slot === STUDIO.bank * 36 + ki); if (cam && cam.group === 'trackside') studioCutTrackside(); else if (cam && (cam.group === 'headon' || cam.group === 'crowd' || cam.group === 'straight' || cam.group === 'drone')) { const G = STUDIO.cams.filter(c => c.group === cam.group), i = G.findIndex(c => c.id === STUDIO.active); camCut(G[(i + 1) % G.length].id); } else if (cam) camCut(cam.id); return; }
+  if (ki >= 0) { const cam = STUDIO.cams.find(x => x.slot === STUDIO.bank * 36 + ki); if (cam && cam.group === 'trackside') studioCutTrackside(); else if (cam && (cam.group === 'headon' || cam.group === 'crowd' || cam.group === 'straight' || cam.group === 'drone' || cam.group === 'panner')) { const G = STUDIO.cams.filter(c => c.group === cam.group), i = G.findIndex(c => c.id === STUDIO.active); camCut(G[(i + 1) % G.length].id); } else if (cam) camCut(cam.id); return; }
   if (c === 'Space') R.playing = !R.playing; else if (c === 'Comma' || c === 'Period') { R.playing = false; R.t = clamp(R.t + (c === 'Period' ? 1 : -1) / 60, 0, recDur(R.rec)); }
   else if (c === 'Minus' || c === 'Equal') { let i = SPEEDS.findIndex(s => s >= R.speed - 1e-6); if (i < 0) i = SPEEDS.length - 1; R.speed = SPEEDS[clamp(i + (c === 'Equal' ? (SPEEDS[i] > R.speed + 1e-6 ? 0 : 1) : -1), 0, SPEEDS.length - 1)]; R.playing = true; }
   else if (c === 'Home') R.t = 0; else if (c === 'End') R.t = recDur(R.rec); else if (c === 'Tab') { STUDIO.bank = (STUDIO.bank + 1) % Math.max(1, Math.ceil((Math.max(0, ...STUDIO.cams.map(x => x.slot)) + 1) / 36) + 1); }

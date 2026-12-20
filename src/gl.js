@@ -721,8 +721,21 @@ const POST_FS = `
     if (m > 1. - .0006*uMoonSize && uMoon.y > -.02) c = mix(c, vec3(.92,.92,.86) * (h2(floor(v.xy*900.))*.08 + .92), .35 + .65*nm);
     vec2 sp = floor(v.xz / max(v.y,.05) * 120.); float st = h2(sp); if (v.y > .05 && st > 1. - .004*uStars) c += vec3(.5) * (st - 1. + .004*uStars) / (.004*uStars+1e-5) * smoothstep(.05,.3,v.y) * max(1. - uDay, uSkyNight);
     /* clouds: soft bands, and overcast greys it all */
-    float cl = vn2(v.xz / max(v.y, .06) * 1.3 + vec2(uTime*.004, 0.)); float cv = smoothstep(.45, .75, cl) * smoothstep(.0,.25,v.y) * min(1., uCloud*1.4);
-    c = mix(c, mix(vec3(.05,.055,.07), vec3(.62,.64,.68), uDay) * (1. + uSunGlowC.r * .3), cv * .7);
+    /* clouds: puffy banks with real shape and light. Two layers: soft fair-weather heaps (warped, so no two look alike) lit from the sun's
+       side with a bright rim and grey bellies, and thin high wisps above them. A few on a clear day, more as it clouds over */
+    if (v.y > -.02) { vec2 q = v.xz / (max(v.y, .045) + .12) * .34 + vec2(uTime * .006, uTime * .002);
+      vec2 wq = vec2(vn2(q * .35 + 1.7), vn2(q * .35 + 8.3)) - .5;
+      float n = vn2(q + wq * 1.6) * .5 + vn2(q * 2.1 + wq + 3.1) * .27 + vn2(q * 4.3 + 7.7) * .15 + vn2(q * 8.7 + 1.3) * .08;
+      float amt = clamp(.44 + uCloud * .8, 0., 1.), th = mix(.62, .36, amt), den = smoothstep(th, th + .12, n) * smoothstep(-.01, .12, v.y);
+      /* light: a second look a little toward the sun tells how much cloud is between this bit and the sun */
+      vec2 sd = normalize(uSun.xz + vec2(1e-4)) * .22; float occ = smoothstep(th, th + .28, vn2(q + sd + wq * 1.6) * .5 + vn2(q * 2.1 + sd * 2.1 + wq + 3.1) * .27 + .2);
+      float sunF = max(0., dot(v, uSun)), lit = mix(1., .62, occ) * mix(.85, 1.05, smoothstep(th, th + .35, n));
+      vec3 top = mix(vec3(.08, .09, .12), vec3(.98, .97, .95), uDay) + uSunGlowC * .35, belly = mix(vec3(.04, .045, .06), mix(uSkyHor, vec3(.62, .66, .74), .55) * .82, uDay);
+      vec3 cc = mix(belly, top, lit) + uSunGlowC * pow(sunF, 6.) * (1. - den) * 1.2 * uDay;   /* the silver lining at the edges toward the sun */
+      cc = mix(cc, uSkyHor, smoothstep(.22, .0, v.y) * .5);   /* distant banks melt into the haze */
+      c = mix(c, cc, den * .92);
+      float ci = smoothstep(.62, .8, vn2(vec2(q.x * .18 + q.y * .05, q.y * 1.3) * 1.4 + 5.)) * smoothstep(.1, .4, v.y) * (.25 + uCloud * .25);
+      c = mix(c, mix(vec3(.1), vec3(1., .99, .97), uDay), ci * (1. - den) * .5); }
     c = mix(c, vec3(dot(c, vec3(.3,.4,.3))) * mix(.9, 1.05, uDay), clamp(uCloud - .5, 0., 1.) * .8);
     /* storm clouds: heavy rolling banks, pale on top and near-black underneath, lit from inside when the lightning goes */
     if (uStorm > .01) { c = mix(c, vec3(dot(c, vec3(.3, .45, .25))) * vec3(.62, .72, .7), uStorm * .75);                /* under a storm the whole sky goes a bruised slate-green */
