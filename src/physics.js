@@ -198,6 +198,15 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
      Nothing changes while you're actually moving */
   const loaded = T.wheels.filter(w => w.contact && w.load > 500).length, hsp = Math.hypot(B.v[0], B.v[2]);
   if ((S.raceUnstick ?? true) && !T.park && T.throttle > .3 && up[1] > .6 && hsp < 1.2 && loaded < 3) T.stuckT = (T.stuckT || 0) + dt; else T.stuckT = 0;
+  /* lean: only while high-centred (upright, nearly stopped, wheels hanging with no bite for a moment), the left stick rocks the truck's weight
+     forward, back or to either side so a wheel can dig in and grab. Pushing the stick at any other time does nothing new */
+  { const hc = T === TRUCK && S.raceLean !== false && !T.park && !T.frozen && up[1] > .55 && hsp < 1.8 && loaded < 3 && T.wheels.some(w => !w.contact || w.load < 300);
+    T.hcT = hc ? (T.hcT || 0) + dt : 0;
+    if (T.hcT > .35) { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p), dz = v => Math.abs(v) < .2 ? 0 : (v - Math.sign(v) * .2) / .8;
+      const lx = gp ? dz(gp.axes[0] || 0) : 0, ly = gp ? dz(gp.axes[1] || 0) : 0, k = (S.raceLeanAmt ?? 1) * 3.2 * dt;
+      const pr = V.dot(B.w, right), rl = V.dot(B.w, fwd);
+      if (ly && Math.abs(pr) < .9) B.w = V.add(B.w, V.mul(right, ly * k));    /* stick forward: nose down; back: nose up */
+      if (lx && Math.abs(rl) < .9) B.w = V.add(B.w, V.mul(fwd, lx * k)); } }   /* stick left or right: that side down */
   /* water drags at the tyres (slider), and a truck rolling over into a puddle is caught: a blast of water and it stops */
   { let wetN = 0; for (const w of T.wheels) if (w.contact && w.gt === 3) wetN++;   /* only real puddles drag: mud painted as water on the beach looks splashes but doesn't slow you */ const dr = (S.raceWaterDrag ?? .5) * .08 * wetN; if (dr > 0) { const k = Math.max(0, 1 - dr * dt); B.v[0] *= k; B.v[2] *= k; }
     /* in the water anywhere under the body (its middle or any corner), low, tipped well over and still moving */
