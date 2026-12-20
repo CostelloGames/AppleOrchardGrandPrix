@@ -40,7 +40,7 @@ function garDraw() { const el = GAR.el, C = car(), T = C.truck; el.innerHTML = '
     colourPick('Main colour', 'a');
     if (T.cond === 'fresh') { sect('Paint job'); list('paintjob', T.job, v => T.job = v); colourPick('Second colour', 'b'); colourPick('Third colour', 'c'); } }
   if (GAR.tab === 'Body') { sect('Body shape'); list('body', T.body, v => { T.body = v; setS('raceBody', v === 'rally' ? 'rally' : 'block'); }); sect('Bumpers and grille surround'); list('bump', T.bump, v => T.bump = v, it => it[3] === 'body' ? carCol(T.a) : it[3] || [205, 208, 212]); }
-  if (GAR.tab === 'Wheels') { sect('Rims'); list('rim', T.rim, v => T.rim = v, it => it[3] || [176, 170, 160]); sect('Tyres'); list('tyre', T.tyre, v => T.tyre = v); }
+  if (GAR.tab === 'Wheels') { if (typeof wearSection === 'function') wearSection(el, add, sect); sect('Rims'); list('rim', T.rim, v => T.rim = v, it => it[3] || [176, 170, 160]); sect('Tyres'); list('tyre', T.tyre, v => T.tyre = v); }
   if (GAR.tab === 'Interior') { add(el, 'div', 'Seen from the driver\u2019s seat, and through the glass on High quality.', 'note'); sect('Dash and trim'); list('int', T.int, v => T.int = v, it => it[3] || [40, 40, 44]); sect('Seats'); list('seat', T.seat, v => T.seat = v, it => it[3] || [58, 42, 36]); sect('Steering wheel'); list('steer', T.steer, v => T.steer = v, it => it[3] || [22, 22, 24]); }
   if (GAR.tab === 'Extras') { sect('Accessories (click an owned one to fit or remove it)'); CAT.acc.forEach(it => garItem(el, 'acc', it, T.acc.includes(it[0]), () => { T.acc = T.acc.includes(it[0]) ? T.acc.filter(x => x !== it[0]) : T.acc.concat(it[0]); })); }
   if (GAR.tab === 'Decals') garDecals(el, add);

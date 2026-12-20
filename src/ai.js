@@ -15,6 +15,8 @@ function makeAI(x, z, yaw, k, yHint) { const B = new Body(TRUCK_BASE.mass * sv('
   aiTune(A); return A; }
 /* every AI truck is exactly your truck: no extra grip, power or top speed. Skill only changes how it drives. */
 function aiTune(A) { A.gripMul = A.powerMul = A.topMul = 1; }
+/* smarter by default: the old default (100) drove like a beginner; one time, a skill still at or below it moves to 550 */
+if (!store.get('aiSmart1', false)) { try { if (typeof S !== 'undefined' && !(+S.aiSkill > 100)) setS('aiSkill', 550); } catch (e) { } store.set('aiSmart1', true); }
 function aiClear() { AIS.length = 0; }
 /* put it back on the course where it got to (after a roll or getting lost) */
 function aiClearIdx(i, me) { const P = RALLY.path, M = P.length, d = rallyDir(); for (let n = 1; n < 40; n++) { const j = ((i - n * 4 * d) % M + M) % M, q = P[j];
@@ -45,6 +47,14 @@ function aiPlan(f) { const C = RALLY.course, d = rallyDir(), g = GRAV, key = [d,
     for (let q = M; q >= 1; q--) { const i = ((q * d) % M + M) % M, nx = (((q + 1) * d) % M + M) % M; v[i] = Math.min(v[i], Math.sqrt(v[nx] * v[nx] + 2 * dec * 2)); } }
   return (C.aiPlan[key] = { e, X, Z, v }); }
 
+/* learning the corners: the plan's speeds are a first guess. Every AI truck is your truck, so whatever happens to one is what the truck can
+   really do: a slide, a run wide off the road or a roll at some point lowers the speed into that stretch a little; a clean pass raises it
+   slowly. Over a few laps (and races; it is kept per track and direction) they settle on the speeds the truck can actually carry, so a corner
+   you watch them take is one your truck can take. Skill sets how far towards that limit they dare go. */
+function aiLearnArr() { const C = RALLY.course, d = rallyDir(), M = RALLY.path.length, k = 'aiLearn_' + C.id + '_' + d; C.aiLearn = C.aiLearn || {};
+  let L = C.aiLearn[d]; if (!L || L.length !== M) { L = C.aiLearn[d] = new Float32Array(M).fill(1); const st = store.get(k, null); if (st && st.length === M) for (let i = 0; i < M; i++) L[i] = clamp(st[i] / 1000, .7, 1.2); } return L; }
+function aiLearnSave() { try { const C = RALLY.course, d = rallyDir(), L = C && C.aiLearn && C.aiLearn[d]; if (L) store.set('aiLearn_' + C.id + '_' + d, Array.from(L, v => Math.round(v * 1000))); } catch (e) { } }
+function aiLearnHit(A, i, how) { if ((A.learnCool || 0) > 0) return; A.learnCool = 1.5; const L = aiLearnArr(), M = L.length, d = rallyDir(); for (let n = 0; n < 40; n++) { const j = ((i - n * d) % M + M) % M, w = n < 8 ? 1 : (40 - n) / 32; L[j] = Math.max(.7, L[j] * (1 - how * w)); } }
 /* called every physics step, for each AI truck */
 function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = rallyDir(), sk = Math.min(1, aiSkillRaw()), pro = Math.max(0, aiSkillRaw() - 1) / 9, C = AI_CFG; A.tick = (A.tick || 0) + 1;
   A.mode = S.driveMode || '4H'; A.low = A.mode === '4L'; A.lockF = !!S.lockF; A.lockR = !!S.lockR; A.lockC = S.lockC !== false; A.manual = false;   /* drives your truck exactly as you've set it up */
@@ -54,15 +64,19 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
   const x = B.x[0], z = B.x[2], [i, dist] = rallyNearest(x, z, A.idx, 12); let ds = P[i].s - P[A.idx].s; if (ds < -RALLY.L / 2) ds += RALLY.L; if (ds > RALLY.L / 2) ds -= RALLY.L;
   A.prog += ds * d; A.idx = i;
   if (A.prog >= A.lap * RALLY.L) { const lt = R.clock - (A.lapStart || 0); A.lapStart = R.clock; const bk = 'aiBest_' + RALLY.course.id + '_' + d, b = store.get(bk, 0); if (!b || lt < b) store.set(bk, lt); A.bestLap = Math.min(A.bestLap || 1e9, lt);
-    if (A.lap >= R.laps) { A.done = true; A.finish = R.clock; return; } A.lap++; }
+    aiLearnSave(); if (A.lap >= R.laps) { A.done = true; A.finish = R.clock; return; } A.lap++; }
   /* trouble: rolled, lost, or stuck */
   const v = V.dot(B.v, B.dirW([1, 0, 0])); A.flipT = B.dirW([0, 1, 0])[1] < .35 ? A.flipT + dt3 : 0; A.stuckT = Math.abs(v) < 1 ? A.stuckT + dt3 : 0;
   /* going nowhere: crawling, high-centred, pushing a wall, wheels spinning on a ramp. Under 4 m of progress in 6 s and it is put back on the road */
   A.pcT = (A.pcT || 0) + dt3; if (A.pcP === undefined) A.pcP = A.prog; if (A.prog - A.pcP > 4) { A.pcT = 0; A.pcP = A.prog; }
   A.warn = A.launched && (A.pcT > 4 || A.stuckT > 2 || A.flipT > .5);
-  if (A.flipT > 1.5 || A.stuckT > 4 || dist > RALLY.hw + 22 || (A.pcT > 6 && A.launched)) { A.warn = false; A.pcT = 0; A.pcP = undefined; aiReset(A); return; }
+  if (A.flipT > 1.5 || A.stuckT > 4 || dist > RALLY.hw + 22 || (A.pcT > 6 && A.launched)) { A.warn = false; A.pcT = 0; A.pcP = undefined; if (S.aiLearn !== false && A.flipT > 1.5) { A.learnCool = 0; aiLearnHit(A, A.idx, .08); } aiReset(A); return; }
   /* follow the plan: its line and its speed */
   const f = clamp(aiSkillRaw() / 10, 0, 1), plan = aiPlan(f), at = k => (i + d * k + M * 8) % M; let vt = plan.v[at(2)];
+  if (S.aiLearn !== false) { const L = aiLearnArr(), lv = L[at(2)]; vt *= 1 + (lv - 1) * (lv > 1 ? .4 + .6 * f : 1); A.learnCool = (A.learnCool || 0) - dt3;
+    const yr0 = V.dot(B.w, B.dirW([0, 1, 0])), side = V.dot(B.v, B.dirW([0, 0, 1])), up = B.dirW([0, 1, 0]);
+    if (A.launched && v > 6) { if (dist > RALLY.hw + .5) aiLearnHit(A, i, .04); else if (up[1] < .6 || Math.abs(B.dirW([0, 0, 1])[1]) > .42) aiLearnHit(A, i, .05); else if (Math.abs(side) > Math.max(3, v * .35)) aiLearnHit(A, i, .025);
+      else if (dist < RALLY.hw * .8 && Math.abs(side) < v * .15 && A.lastLi !== i) L[i] = Math.min(1.2, L[i] + .008); } A.lastLi = i; }
   if (A.lift > 0) { A.lift -= dt3; vt *= .85; } else if (Math.random() < (1 - f) * .0025) A.lift = .5 + Math.random();   /* a moment's hesitation, more often the less skilled it is */
   let la = clamp(v * C.look, C.lookMin, C.lookMax); { let km = 0; for (let k = 1; k * 2 < la; k++) km = Math.max(km, Math.abs(P[at(k)].k)); la = Math.max(C.lookMin, Math.min(la, .8 / Math.max(km, 1e-4))); }   /* look less far round a tight one */
   const qi = at(Math.round(la / 2)); let off = 0;

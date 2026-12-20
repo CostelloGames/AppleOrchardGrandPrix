@@ -147,7 +147,7 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     w.hub = hub; w.contact = found;
     w.w += w.drive * dt / I;
     /* brakes */
-    const bal = (S.brakeBias ?? 60) / 100, bt = (T.hold ? 1 : T.brake) * 2600 * sv('brake') * (w.front ? bal : 1 - bal) * 2 + (!w.front ? T.hand * 6000 * sv('handbrake') : 0);
+    const bal = (S.brakeBias ?? 60) / 100, bt = (T.hold ? 1 : T.brake) * 2600 * sv('brake') * (T.brakeMul || 1) * (w.front ? bal : 1 - bal) * 2 + (!w.front ? T.hand * 6000 * sv('handbrake') : 0);
     const dw = bt * dt / I; w.w = Math.abs(w.w) <= dw ? 0 : w.w - Math.sign(w.w) * dw;
     w.w *= 1 - .002 * dt;
     if (!w.contact) { w.tp = 0; w.comp = nat - reach; w.bump = false; w.load = 0; w.slip = 0; w.slide = 0; continue; }
@@ -294,7 +294,7 @@ function physicsStep(dt) {
   const lite = S.lite === true, planeOn = PLANE.body && !(lite && !DRIVE.plane), hoeOn = HOE.body && !(lite && !DRIVE.hoe);
   /* lighter physics for the AI trucks (the racing game, Settings): they are stepped on every other physics step, each of their steps twice as long, so they cost half.
      Your own truck still runs every step, exactly as before */
-  const aiHalf = typeof RACE !== 'undefined' && RACE.aiHalf && S.raceAiLight !== false && typeof AIS !== 'undefined' && AIS.length > 0; PHYS.tick = (PHYS.tick || 0) + 1;
+  const aiHalf = typeof RACE !== 'undefined' && RACE.aiHalf && S.raceAiLight2 === true && typeof AIS !== 'undefined' && AIS.length > 0; PHYS.tick = (PHYS.tick || 0) + 1;
   const aiOn = !aiHalf || (PHYS.tick & 1) === 0, adt = aiHalf ? 2 * dt : dt; PHYS.aiLag = aiHalf && !aiOn ? dt : 0;
   const bodies = [TRUCK.body]; if (typeof AIS !== 'undefined' && aiOn) for (const A of AIS) bodies.push(A.body); if (TRAILER.body) bodies.push(TRAILER.body); if (planeOn) bodies.push(PLANE.body); if (hoeOn) bodies.push(HOE.body);
   const tp = TRUCK.body.x; const awake = CARGO.filter(c => { const d = Math.min(Math.hypot(c.body.x[0] - tp[0], c.body.x[2] - tp[2]), HOE.body ? Math.hypot(c.body.x[0] - HOE.body.x[0], c.body.x[2] - HOE.body.x[2]) : 1e9); c.body.active = lite ? c.state !== 'ground' : d < 160 || c.state !== 'ground'; return c.body.active; });
