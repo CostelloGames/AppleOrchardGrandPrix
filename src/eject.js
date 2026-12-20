@@ -129,7 +129,7 @@ function ejAim(T, p0, v0) { if (Math.random() >= +(S.raceEjectAim ?? .1)) return
     const fw = V.norm([Bo.v[0], 0, Bo.v[2]]), at = V.add(Bo.x, V.mul(fw, sp * Tl + 5 + sp * .35)), need = [(at[0] - p0[0]) / Tl, 0, (at[2] - p0[2]) / Tl];
     const dv = Math.hypot(need[0] - v0[0], need[2] - v0[2]); if (dv > 4 + nat * .45) continue; if (!best || dv < best.dv) best = { dv, need }; }
   if (best) { v0[0] = best.need[0]; v0[2] = best.need[2]; } }
-function ejStart(k, T, pas) { const rec = REC.cur, L = ejLaunch(T, pas), seat = L.p0, v0 = L.v0, skin = k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1);
+function ejStart(k, T, pas) { const rec = REC.cur, L = ejLaunch(T, pas), seat = L.p0, v0 = L.v0, skin = k === 0 ? drvMyRow() : rtSkinOf(false, k - 1);
   const ws = +V.len(T.body.w).toFixed(2), ev = { k, t0: TIME, p0: seat, v0, skin, ws }; if (pas) ev.pas = 1; EJ.live.push(ev); if (k === 0 && !pas) EJ.cur = ev;
   if (rec) { rec.ej = rec.ej || []; const r = { k, t0: TIME - rec.T0, p0: seat, v0, skin, ws }; if (pas) r.pas = 1; rec.ej.push(r); }
   if (pas) { try { if (V.len(V.sub(seat, CAM.pos)) < 45) auNoiseHit(260, 1, 1.2, .45 * sv('vol'), 'bandpass'); } catch (e) { } return; }
@@ -142,7 +142,7 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
     if (ev.k === 0) { EJ.cur = null; resetTruck(); } else { const A = AIS[ev.k - 1]; if (A) { A.ejected = false; aiReset(A); } } return false; });
   if (RALLY.race && RALLY.race.st === 'count') return; const need = Math.max(.25, +(S.raceEjectRolls ?? 1.5)) * 2 * Math.PI;
   /* the old pickup's passenger holds on for one more full turn after the driver has gone; if the truck is still going over, out she goes */
-  ejCars().forEach((T, k) => { const B = T.body, d = B && ejLive(k); if (!d || d.ev.pDone || (k === 0 ? rtSkinOf(true, 0) : rtSkinOf(false, k - 1)) !== 18) return; const up = B.dirW([0, 1, 0]);
+  ejCars().forEach((T, k) => { const B = T.body, d = B && ejLive(k); if (!d || d.ev.pDone || (k === 0 ? drvMyRow() : rtSkinOf(false, k - 1)) !== 18) return; const up = B.dirW([0, 1, 0]);
     if (up[1] > .8 && (T.wheels || []).filter(w => w.contact).length >= 3) { d.ev.pCalm = (d.ev.pCalm || 0) + dt; if (d.ev.pCalm > .5) d.ev.pDone = 1; return; } d.ev.pCalm = 0;   /* back on its wheels: she stays in */
     d.ev.pRoll = (d.ev.pRoll || 0) + V.len(V.cross(B.w, up)) * dt; if (d.ev.pRoll >= 2 * Math.PI) { d.ev.pDone = 1; ejStart(k, T, true); } });
   ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, calm: 0 });
@@ -183,7 +183,7 @@ function ejSpin(a) { const ev = a.ev, h1 = hash1(ev.t0 * 7.31 + ev.k * 3.7 + (ev
 /* on the ground, with the Deluxe art: the owner's whole-body sprites. While he is still sliding he goes through the 8-frame roll (one frame per
    ~15 cm he travels, so a fast landing rolls him over and over); once he stops he lies in one of the 7 landed poses, picked per ejection */
 function ejBodyMesh() { if (EJ.bmesh) return EJ.bmesh; const b = MB(), v = [[-20, -2], [20, -2], [20, 38], [-20, 38]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.bmesh = mbFinish(b); }
-function ejDrawBody(gl, U, draw, a, k) { const ev = a.ev, row = ev.pas ? 20 : clamp(ev.skin ?? 0, 0, 19), sp = V.len(a.v);
+function ejDrawBody(gl, U, draw, a, k) { const ev = a.ev, row = ev.pas ? 20 : drvRowC(ev.skin), sp = V.len(a.v);
   const col = a.mode === 0 ? 30 + Math.floor(a.roll / .15) % 8 : 23 + a.pose;
   if (!drvDeluxeSet(gl, U, row, col)) return false; const g = [a.p[0], a.p[1] - .3, a.p[2]], cam = CAM.pos, N0 = V.sub(cam, g); N0[1] = Math.max(N0[1], 0); let N = V.len(N0) < .01 ? [0, 0, 1] : V.norm(N0);
   let Up = V.norm(V.sub([0, 1, 0], V.mul(N, N[1]))); if (!(V.len(Up) > .1)) Up = [0, 1, 0]; const R = V.norm(V.cross(Up, N)), s = .04;
@@ -200,7 +200,7 @@ function ejFlyPose(ev, dt, hf, an) { const ff = ejFlyFace(ev, dt, hf);
   const seg = Math.floor(dt / .7), h = hash1(ev.t0 * 3.1 + ev.k + seg * 1.7); if (h < .18) return 10; if (h < .26) return 1; if (h < .32) return 3;
   return 12 + Math.floor(dt * 11) % 4; }
 function ejFlyMesh() { if (EJ.fmesh) return EJ.fmesh; const b = MB(), v = [[-20, -20], [20, -20], [20, 20], [-20, 20]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.fmesh = mbFinish(b); }
-function ejDrawFly(gl, U, draw, a, k) { if (a.st !== 'fly' || S.raceFlyBodies === false) return false; const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), hf = ejHeart(a.ev, a.dt), an = ejSpin(a);
+function ejDrawFly(gl, U, draw, a, k) { if (a.st !== 'fly' || S.raceFlyBodies === false) return false; const row = a.ev.pas ? 20 : drvRowC(a.ev.skin), hf = ejHeart(a.ev, a.dt), an = ejSpin(a);
   if (!drvDeluxe2Set(gl, U, row, ejFlyPose(a.ev, a.dt, hf, an))) return false; const cam = CAM.pos, hip = a.p, N = V.norm(V.sub(cam, hip));
   let U0 = V.sub([0, 1, 0], V.mul(N, N[1])); if (V.len(U0) < .05) U0 = V.sub(CAM.up || [0, 0, 1], V.mul(N, V.dot(CAM.up || [0, 0, 1], N))); U0 = V.norm(U0); const R0 = V.norm(V.cross(U0, N));
   const Up = V.norm(V.add(V.mul(U0, Math.cos(an)), V.mul(R0, Math.sin(an)))), R = V.norm(V.cross(Up, N)), s = .04, M = [R[0] * s, R[1] * s, R[2] * s, 0, Up[0] * s, Up[1] * s, Up[2] * s, 0, N[0], N[1], N[2], 0, hip[0], hip[1], hip[2], 1];
@@ -214,7 +214,7 @@ function ejDraw(gl, U, draw, a, k) { if (!U.uDrvA) return; if (a.st === 'land' &
   /* limp (dead or out cold): arms and legs drift slowly in the wind, not frozen; otherwise flailing */
   const bx = limp ? .55 + .3 * Math.sin(a.dt * 2.3) : Math.sin(ph), by = limp ? -.55 + .3 * Math.sin(a.dt * 1.9 + 1) : Math.sin(ph * 1.37 + 1);
   gl.uniform4f(U.uDrvA, 0, 1, 1, a.st === 'fly' ? 2 : 3); gl.uniform4f(U.uDrvB, bx, by, 0, 0); gl.uniform4f(U.uDrvC, 0, 1, hf === 2 ? 1 : 0, 0);
-  const row = a.ev.pas ? 20 : clamp(a.ev.skin ?? 0, 0, 19), ff = a.st !== 'fly' ? 0 : ejFlyFace(a.ev, a.dt, hf); drvDeluxeSet(gl, U, row, ff); ejBodyCols(gl, U, row, false);
+  const row = a.ev.pas ? 20 : drvRowC(a.ev.skin), ff = a.st !== 'fly' ? 0 : ejFlyFace(a.ev, a.dt, hf); drvDeluxeSet(gl, U, row, ff); ejBodyCols(gl, U, row, false);
   if (U.uDrvG && [41, 51, 53, 71, 72, 73].includes(ff)) { const c = DELUXE_BODY[row]; gl.uniform4f(U.uDrvG, c[2][0] / 255, c[2][1] / 255, c[2][2] / 255, 1); }   /* praying, clutching his chest, hands up: the drawing has its hands, so no stick arms */
   if (U.uDrvD) { const c = ejCoat(a.ev), amt = a.st === 'land' ? clamp(.25 + a.lt * .25, 0, .5) : 0; gl.uniform4f(U.uDrvD, c[0] / 255, c[1] / 255, c[2] / 255, amt); }
   draw(ejMesh(), U, M); if (U.uDrvT) gl.uniform4f(U.uDrvT, 0, 0, 0, 0); if (U.uDrvD) gl.uniform4f(U.uDrvD, 0, 0, 0, 0); if (U.uDrvE) gl.uniform4f(U.uDrvE, 0, 0, 0, 0); lkPaintOff(gl, U); }
@@ -268,7 +268,7 @@ function flatDraw(gl, U, h, P, C, I) { if (!I.length) return; if (!h.vao) { h.va
   gl.bindBuffer(gl.ARRAY_BUFFER, h.bu); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P.length / 3 * 2).fill(.999), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.DYNAMIC_DRAW);
   if (U.uPaint) gl.uniform4f(U.uPaint, 0, 0, 0, 0); if (U.uIsWheel) gl.uniform1f(U.uIsWheel, 0); if (U.uMud) gl.uniform1f(U.uMud, 0); if (U.uMudBox) gl.uniform4f(U.uMudBox, 0, 1, 0, 0); if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uLamp) gl.uniform1f(U.uLamp, 0);
   gl.uniformMatrix4fv(U.uM, false, EJ.ID || (EJ.ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); gl.drawElements(gl.TRIANGLES, I.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); }
-function ejDrawRag(gl, U, draw, a, k) { const P = a.rag, N = P.N, b = a.fi * N * 3, pt = i => [P.pts[b + i * 3], P.pts[b + i * 3 + 1], P.pts[b + i * 3 + 2]], ev = a.ev, row = ev.pas ? 20 : clamp(ev.skin ?? 0, 0, 19);
+function ejDrawRag(gl, U, draw, a, k) { const P = a.rag, N = P.N, b = a.fi * N * 3, pt = i => [P.pts[b + i * 3], P.pts[b + i * 3 + 1], P.pts[b + i * 3 + 2]], ev = a.ev, row = ev.pas ? 20 : drvRowC(ev.skin);
   const cols = (typeof DELUXE_BODY !== 'undefined' && DELUXE_BODY[row]) || [[200, 40, 40], [40, 40, 60], [230, 190, 150]], coat = ejCoat(ev), ca = clamp(.25 + a.lt * .25, 0, .5) * .6;
   const tint = c => c.map((v, j) => Math.round(v + (coat[j] - v) * ca)), shirt = tint(cols[0]), pants = tint(cols[1]), hand = tint(cols[2]), shoe = pants.map(v => v * .45);
   const cam = CAM.pos, Pv = [], Cv = [], Iv = [];
