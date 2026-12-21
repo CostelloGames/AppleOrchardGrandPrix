@@ -97,9 +97,11 @@ function carSticker(g, kind, s, col, num) { g.save(); g.scale(s / 100, s / 100);
   else if (kind === 'apple') { g.beginPath(); g.arc(-14, 6, 32, 0, Math.PI * 2); g.arc(14, 6, 32, 0, Math.PI * 2); g.fillStyle = col || '#e0b030'; g.fill(); g.fillStyle = '#5a3a1a'; g.fillRect(-3, -40, 6, 18); g.fillStyle = '#4aa040'; g.beginPath(); g.ellipse(14, -34, 14, 7, -.5, 0, Math.PI * 2); g.fill(); }
   else if (kind === 'bowtie') { const I = CAR.logo || (CAR.logo = Object.assign(new Image(), { src: lkLogoURL() })); if (I.complete && I.naturalWidth) { const w = 100, h = w * I.naturalHeight / I.naturalWidth; g.imageSmoothingEnabled = false; g.drawImage(I, -w / 2, -h / 2, w, h); } }
   g.restore(); }
+/* where each place lives on the decal sheet: [left, top, width, height] (the shader reads the same areas off the truck) */
+const DECAL_AREA = { side: [0, 0, 1040, 300], hood: [0, 320, 368, 326], roof: [380, 320, 368, 284], tail: [760, 320, 368, 168], bed: [0, 660, 368, 414] };
 function myDecalCanvas() { const D = car().truck.decals, key = JSON.stringify(D) + (CAR.logo && CAR.logo.complete ? 1 : 0); if (CAR.decalKey === key && CAR.dcv) return CAR.dcv;
-  const cv = CAR.dcv || (CAR.dcv = document.createElement('canvas')); cv.width = 1040; cv.height = 700; const g = cv.getContext('2d'); g.clearRect(0, 0, 1040, 700);
-  for (const d of D) { g.save(); const oy = d.place === 'hood' ? 320 : 0; g.translate(d.x, oy + d.y); g.rotate((d.r || 0) * Math.PI / 180);
+  const cv = CAR.dcv || (CAR.dcv = document.createElement('canvas')); cv.width = 1140; cv.height = 1080; const g = cv.getContext('2d'); g.clearRect(0, 0, 1140, 1080);
+  for (const d of D) { g.save(); const A = DECAL_AREA[d.place] || DECAL_AREA.side; g.beginPath(); g.rect(A[0], A[1], A[2], A[3]); g.clip(); g.translate(A[0] + d.x, A[1] + d.y); g.rotate((d.r || 0) * Math.PI / 180);
     if (d.kind === 'text') { const f = CAR_FONTS[d.font] || CAR_FONTS.block; g.font = f.replace('{s}', Math.round(d.s)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = Math.max(3, d.s / 9); g.strokeStyle = d.out || '#111'; g.strokeText(d.text, 0, 0); g.fillStyle = d.col || '#fff'; g.fillText(d.text, 0, 0); }
     else carSticker(g, d.kind, d.s, d.col, d.num); g.restore(); }
   CAR.decalKey = key; CAR.decalDirty = true; return cv; }

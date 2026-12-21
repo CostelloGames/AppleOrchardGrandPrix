@@ -292,6 +292,8 @@ function lkBannerMesh(cfg) { if (cfg.decals === 'None' || !SPONSORS[cfg.sponsor]
 function lkDrawKit(gl, U, draw, cfg, M, inCab) { lkPaint(gl, U, cfg); draw(lkKitMesh(cfg), U, M); const bn = !inCab && lkBannerMesh(cfg); if (bn) draw(bn, U, M); lkPaintOff(gl, U); }
 /* the maker's RADU on the tailgate stays on factory and unsponsored trucks */
 const lkSponsored = cfg => cfg.decals !== 'None' && cfg.sponsor && cfg.sponsor !== 'RADU';
+/* your own truck in the racing game: the wheel and tyre you picked in Settings (Wheels and tyres, Tyre tread) are built for it too; the stock pick keeps the racing wheel */
+function lkWheelMine(cfg, side) { if (typeof RACE !== 'undefined' && RACE.newTruck && !((cfg.wheel || 0) > 0 || (cfg.tread || 0) > 0)) return MESH.truck.wheel; try { return lkWheelMesh(cfg.wheel || 0, cfg.tread || 0, side < 0); } catch (e) { return MESH.truck.wheel; } }
 function lkWheel(cfg, side) { if (typeof RACE !== 'undefined' && RACE.newTruck) return MESH.truck.wheel; return lkWheelMesh(cfg.wheel, cfg.tread, side < 0); }
 
 /* the logo as a picture, for the screens */

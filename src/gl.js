@@ -611,7 +611,11 @@ const OBJ_FS = `
       /* your own truck: the decals and lettering you placed, on both sides (reading the right way on each) and on the hood */
       if (uMyDecal.x > .5) { vec2 tc = vec2(-1.); if (side && P.y > .45 && P.y < 1.95) tc = vec2((P.z > 0. ? (P.x + 2.65) : (2.55 - P.x)) * 200., (1.95 - P.y) * 200.);
         else if (!side && P.x > .95 && P.y > 1.3 && P.y < 1.5 && az < .92) tc = vec2((.92 - P.z) * 200., 320. + (P.x - .92) * 200.);
-        if (tc.x >= 0. && tc.x < 1040. && tc.y >= 0. && tc.y < 700.) { vec4 d = texelFetch(uMyDecalTex, ivec2(tc), 0); c = mix(c, d.rgb * sh, d.a); } } }
+        else { vec3 Nd = cross(dFdx(P), dFdy(P)); Nd /= max(length(Nd), 1e-9);
+          if (abs(Nd.y) > .7 && P.y > 1.8 && P.x > -.55 && P.x < .95 && az < .92) tc = vec2(380. + (.92 - P.z) * 200., 320. + (P.x + .5) * 200.);   /* the roof */
+          else if (abs(Nd.y) > .7 && P.y < 1.45 && P.y > .5 && P.x < -.5 && P.x > -2.62 && az < .92) tc = vec2((.92 - P.z) * 200., 660. + (P.x + 2.62) * 200.);   /* the bed floor */
+          else if (abs(Nd.x) > .7 && P.x < -2.45 && P.y > .45 && P.y < 1.4 && az < .92) tc = vec2(760. + (P.z + .92) * 200., 320. + (1.36 - P.y) * 200.); }   /* the tailgate */
+        if (tc.x >= 0. && tc.x < 1140. && tc.y >= 0. && tc.y < 1080.) { vec4 d = texelFetch(uMyDecalTex, ivec2(tc), 0); c = mix(c, d.rgb * sh, d.a); } } }
     /* your own truck's parts: bumper finish, rims, tyre walls, the cab's inside colours */
     if (uMyBump.w > .5 && m == 2. && uIsWheel < .5) c = uMyBump.rgb * (.85 + .3 * dot(vCol.rgb, vec3(.333)));
     if (uMyRim.w > .5 && uIsWheel > .5 && (m == 9. || m == 2.)) c = uMyRim.rgb * (m == 2. ? 1.15 : .9);

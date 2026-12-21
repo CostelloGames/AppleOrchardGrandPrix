@@ -55,14 +55,14 @@ function garDraw() { const el = GAR.el, C = car(), T = C.truck; el.innerHTML = '
 /* ---------- the decal editor: a flat picture of the truck's side (and hood); drag a decal to move it ---------- */
 function garDecals(el, add) { const C = car(), T = C.truck, D = T.decals, hasKit = carOwns('letters', 'kit');
   add(el, 'div', 'Drag to move · mouse wheel to size (Shift + wheel to rotate) · the same design goes on both sides, reading the right way on each', 'note');
-  const place = GAR.place || 'side', pr = add(el, 'div', '', 'row'); for (const p of ['side', 'hood']) { const b = add(pr, 'button', p === 'side' ? 'Sides' : 'Hood', place === p ? 'on' : ''); b.onclick = () => { GAR.place = p; GAR.sel = -1; garDraw(); }; }
-  const cv = add(el, 'canvas'); cv.width = place === 'side' ? 1040 : 368; cv.height = place === 'side' ? 300 : 326; const g = cv.getContext('2d');
+  const place = GAR.place || 'side', pr = add(el, 'div', '', 'row'); for (const p of ['side', 'hood', 'roof', 'bed', 'tail']) { const b = add(pr, 'button', { side: 'Sides', hood: 'Hood', roof: 'Roof', bed: 'Truck bed', tail: 'Tailgate' }[p], place === p ? 'on' : ''); b.onclick = () => { GAR.place = p; GAR.sel = -1; garDraw(); }; }
+  const cv = add(el, 'canvas'); const AR = DECAL_AREA[place]; cv.width = AR[2]; cv.height = AR[3]; const g = cv.getContext('2d');
   /* the panel outline (doors, wheel arches, the cab, windows) so you can see where things will land */
   const draw = () => { g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = 'rgb(' + carCol(T.a).join(',') + ')';
     if (place === 'side') { const X = x => (x + 2.65) * 200, Y = y => (1.95 - y) * 200; g.fillRect(X(-2.65), Y(1.36), 5.2 * 200, (1.36 - .52) * 200); g.fillRect(X(-.5), Y(1.95), (0.92 + .5) * 200, (1.95 - 1.36) * 200);
       g.fillStyle = 'rgba(30,40,60,.85)'; g.fillRect(X(-.4), Y(1.86), 1.15 * 200, .42 * 200); g.fillStyle = '#2a3040'; for (const wx of TRUCK_BASE.wheelX) { g.beginPath(); g.arc(X(wx), Y(.46), .58 * 200, Math.PI, 0); g.fill(); } }
-    else { g.fillRect(0, 0, 368, 326); g.fillStyle = 'rgba(30,40,60,.85)'; g.fillRect(0, 0, 368, 10); }
-    const dc = myDecalCanvas(); g.drawImage(dc, 0, place === 'side' ? 0 : 320, cv.width, cv.height, 0, 0, cv.width, cv.height);
+    else { g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = 'rgba(30,40,60,.85)'; if (place === 'hood') g.fillRect(0, 0, 368, 10); if (place === 'roof') g.fillRect(0, cv.height - 10, 368, 10); if (place === 'bed') { g.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 20; x < 368; x += 46) g.fillRect(x, 0, 6, cv.height); } if (place === 'tail') { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(20, 14, 328, 6); } }
+    const dc = myDecalCanvas(); g.drawImage(dc, AR[0], AR[1], cv.width, cv.height, 0, 0, cv.width, cv.height);
     if (GAR.sel >= 0 && D[GAR.sel] && D[GAR.sel].place === place) { const d = D[GAR.sel], r = d.kind === 'text' ? d.s * Math.max(1, d.text.length) * .32 : d.s * .55; g.strokeStyle = '#ffd23a'; g.setLineDash([8, 6]); g.lineWidth = 3; g.strokeRect(d.x - r, d.y - d.s * .55, r * 2, d.s * 1.1); g.setLineDash([]); } };
   draw();
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
@@ -79,8 +79,8 @@ function garDecals(el, add) { const C = car(), T = C.truck, D = T.decals, hasKit
     if (d.kind === 'roundel') { const r3 = add(el, 'div', '', 'row'); add(r3, 'span', 'Number '); const inp = add(r3, 'input'); inp.type = 'number'; inp.value = d.num ?? 7; inp.onchange = () => { d.num = clamp(Math.round(+inp.value || 0), 0, 999); carSave(); garDraw(); }; }
     add(el, 'h2', 'Colour (your colours)'); const r4 = add(el, 'div', '', 'row'); CAR_COLS.forEach(([n, c], i) => { if (!carOwns('colour', 'c' + i)) return; const b = add(r4, 'button', ''); b.title = n; b.style.cssText += `;width:26px;height:22px;background:rgb(${c.join(',')})`; b.onclick = () => { d.col = `rgb(${c.join(',')})`; carSave(); garDraw(); }; }); }
   /* add: lettering (with the kit) and stickers (each one bought once, used as often as you like) */
-  add(el, 'h2', 'Add lettering'); if (hasKit) { const r = add(el, 'div', '', 'row'), inp = add(r, 'input'); inp.placeholder = 'name, number, slogan'; inp.maxLength = 18; const b = add(r, 'button', 'Add'); b.onclick = () => { const t = (inp.value || 'APPLE 7').slice(0, 18); D.push({ kind: 'text', text: t, font: 'block', col: '#ffffff', place, x: place === 'side' ? 520 : 184, y: place === 'side' ? 140 : 160, s: 70, r: 0 }); GAR.sel = D.length - 1; carSave(); garDraw(); }; }
+  add(el, 'h2', 'Add lettering'); if (hasKit) { const r = add(el, 'div', '', 'row'), inp = add(r, 'input'); inp.placeholder = 'name, number, slogan'; inp.maxLength = 18; const b = add(r, 'button', 'Add'); b.onclick = () => { const t = (inp.value || 'APPLE 7').slice(0, 18); D.push({ kind: 'text', text: t, font: 'block', col: '#ffffff', place, x: DECAL_AREA[place][2] / 2, y: DECAL_AREA[place][3] / 2, s: 70, r: 0 }); GAR.sel = D.length - 1; carSave(); garDraw(); }; }
   else garItem(el, 'letters', CAT.letters[0], false, () => { });
   add(el, 'h2', 'Fonts'); CAT.font.forEach(f => garItem(el, 'font', f, false, () => { }));
-  add(el, 'h2', 'Stickers'); CAT.sticker.forEach(it => { const own = carOwns('sticker', it[0]), b = garItem(el, 'sticker', it, false, () => { D.push({ kind: it[0], place, x: place === 'side' ? 520 : 184, y: place === 'side' ? 140 : 160, s: 80, r: 0, num: 7 }); GAR.sel = D.length - 1; });
+  add(el, 'h2', 'Stickers'); CAT.sticker.forEach(it => { const own = carOwns('sticker', it[0]), b = garItem(el, 'sticker', it, false, () => { D.push({ kind: it[0], place, x: DECAL_AREA[place][2] / 2, y: DECAL_AREA[place][3] / 2, s: 80, r: 0, num: 7 }); GAR.sel = D.length - 1; });
     if (own) b.lastChild.textContent = 'ADD'; }); }

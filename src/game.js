@@ -385,7 +385,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
       draw(MESH.cab.needle, U, at([.984, 1.345, -.495], Q.axis([1, 0, 0], (-.75 + sp * 1.5) * Math.PI))); draw(MESH.cab.needle, U, at([.984, 1.345, -.305], Q.axis([1, 0, 0], (-.75 + rp * 1.5) * Math.PI))); if (lightsOn()) draw(MESH.cab.glow, U, at([0, 0, 0])); if (typeof codriverDraw === 'function') codriverDraw(draw, U, at); } gl.uniform4f(U.uMudBox, 0, 1, 0, 0);
     gl.uniform1f(U.uIsWheel, 1); const ws = sv('wheelSize'), wwid = sv('wheelWidth');
     for (const w of TRUCK.wheels) { if (!w.hub) continue; gl.uniform1f(U.uMud, w.mud); const q = Q.mul(Q.mul(B.q, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang));
-      draw(lkWheel(LK, w.side), U, M4.trs(w.hub, q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
+      draw(lkWheelMine(LK, w.side), U, M4.trs(w.hub, q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uMud, 0); gl.uniform1f(U.uFade, 0); }
   drawPlane(gl, U, draw); drawHoe(gl, U, draw);
   /* trees: near ones in full, far ones simpler; skip those behind */
