@@ -38,7 +38,8 @@ function carNew() { const owned = {}; for (const k in CAT) owned[k] = CAT[k].fil
     results: [], races: 0, wins: 0, podiums: 0, earned: 0, rookie: true, made: Date.now() }; }
 function car() { if (!CAR.st) { CAR.st = store.get('career', null) || carNew(); const d = carNew(); for (const k in d) if (CAR.st[k] === undefined) CAR.st[k] = d[k]; for (const k in d.owned) if (!CAR.st.owned[k]) CAR.st.owned[k] = d.owned[k]; for (const k in d.truck) if (CAR.st.truck[k] === undefined) CAR.st.truck[k] = d.truck[k]; } return CAR.st; }
 function carSave() { store.set('career', car()); }
-const carOwns = (cat, id) => car().owned[cat] && car().owned[cat].includes(id);
+/* switch 'freeLooks' (on for now): the rally body and every wrap count as owned, so all the paint jobs can be seen without saving up */
+const carOwns = (cat, id) => (S.freeLooks !== false && (cat === 'wrap' || (cat === 'body' && id === 'rally'))) || (car().owned[cat] && car().owned[cat].includes(id));
 const carItem = (cat, id) => (CAT[cat] || []).find(x => x[0] === id);
 function carBuy(cat, id) { const C = car(), it = carItem(cat, id); if (!it || carOwns(cat, id)) return true; if (C.money < it[2]) return false; C.money -= it[2]; C.owned[cat].push(id); carSave(); try { auTone(880, 1320, .12, .15 * sv('vol'), 'square'); } catch (e) { } return true; }
 const carCol = i => (CAR_COLS[i] || CAR_COLS[0])[1];
