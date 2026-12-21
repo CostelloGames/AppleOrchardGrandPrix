@@ -29,7 +29,7 @@ function gmItems() { const C = typeof careerOn === 'function' && careerOn();
     { t: 'OPPONENTS: ' + MENU.ai, sm: 1, f: () => { MENU.ai = String((+MENU.ai + 1) % 8); gmDraw(); } },
     { t: 'AI SKILL: ' + Math.round(+(S.aiSkill ?? 550)), sm: 1, f: () => { const v = [250, 400, 550, 700, 850, 1000], c = +(S.aiSkill ?? 550), i = v.findIndex(x => x >= c); setS('aiSkill', v[(i + 1) % v.length]); gmDraw(); } },
     { t: 'WORLD: ' + (typeof ISLAND !== 'undefined' && ISLAND ? 'THE ISLAND' : 'THE FARM'), sm: 1, f: () => { const isl = typeof ISLAND !== 'undefined' && ISLAND; try { localStorage.setItem('aogpWorld', isl ? 'farm' : 'island'); } catch (e) { }
-      if (!isl) { const i = RT_MAPS.findIndex(K => K.name === 'Lagoon'); if (i >= 0) setS('raceMap', i); } location.reload(); } },
+      if (!isl) { const i = RT_MAPS.findIndex(K => K.name === 'Paradise island'); if (i >= 0) setS('raceMap', i); } location.reload(); } },
     { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
   return [{ t: 'RACE', f: () => gmPage('tracks') }, ...(C ? [{ t: 'GARAGE', f: () => { if (typeof garageOpen === 'function') garageOpen(); } }] : []),
     { t: 'MY DRIVER', f: () => { if (typeof creatorOpen === 'function') creatorOpen(() => { }); } }, { t: 'OPTIONS', f: () => gmPage('options') }, { t: 'DEV', sm: 1, f: () => { GM.dev = true; gmSync(); } }]; }

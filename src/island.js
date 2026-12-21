@@ -7,6 +7,12 @@
 const ISLAND = (() => { try { return localStorage.getItem('aogpWorld') === 'island'; } catch (e) { return false; } })();
 /* the coastline: how far from the middle the shore is at each angle */
 function isleCoastR(a) { return 400 + 30 * Math.sin(3 * a + 1) + 18 * Math.sin(5 * a + 2.3) + 14 * Math.sin(7 * a + .4) + 9 * Math.sin(11 * a + 1.7); }
+/* the volcano: a real cone, 80 m high, steep near the top, with a crater (lava in it on the lava looks) */
+const ISLE_V = { x: 90, z: -80, H: 80, R: 170, cr: 26 };
+function isleVolcano(x, z) { const r = Math.hypot(x - ISLE_V.x, z - ISLE_V.z); if (r >= ISLE_V.R) return 0; const cone = ISLE_V.H * Math.pow(1 - r / ISLE_V.R, 1.5) + (fbm(x * .05, z * .05, 2) - .5) * 3 * (r / ISLE_V.R);
+  if (r < ISLE_V.cr) { const rim = ISLE_V.H * Math.pow(1 - ISLE_V.cr / ISLE_V.R, 1.5); return rim - 12 * (1 - (r / ISLE_V.cr) ** 2); } return cone; }
+/* how far in from the shore a point is (negative out at sea) */
+function isleInland(x, z) { const a = Math.atan2(z, x); return isleCoastR(a) + (fbm(a * 3 + 5, 1.3, 2) - .5) * 30 - Math.hypot(x, z); }
 /* 0 on the beach side (south-west), 1 on the rocky side (north-east) */
 function isleRocky(x, z) { return smooth(clamp(((x - z) * .7071 + 40) / 160 + .5, 0, 1)); }
 if (ISLAND) {
@@ -16,7 +22,7 @@ if (ISLAND) {
     if (d < 0) { /* the sea: a shelf off the beach, deep straight off the rocks */ return Math.max(-7, -1.2 + d * (.06 + .3 * k)) + bumps * .3; }
     /* the shore: a long gentle beach on one side, a cliff on the other */
     const beach = -1.2 + Math.min(d, 34) * .11, cliff = -1.2 + 9.5 * smooth(clamp(d / 9, 0, 1)) + Math.min(d, 60) * .05, shore = beach + (cliff - beach) * k;
-    const inland = smooth(clamp((d - 25) / 110, 0, 1)), vol = 30 * Math.exp(-((x - 90) ** 2 + (z + 80) ** 2) / (115 * 115)) - 7 * Math.exp(-((x - 90) ** 2 + (z + 80) ** 2) / (22 * 22)),
+    const inland = smooth(clamp((d - 25) / 110, 0, 1)), vol = isleVolcano(x, z),
       hills = 9 * Math.exp(-((x + 160) ** 2 + (z + 170) ** 2) / (150 * 150)) + 7 * (fbm(x * .008 + 3, z * .008, 3) - .3) + k * 6 * (fbm(x * .02, z * .02 + 7, 2) - .3);
     return shore + inland * (vol + hills) + bumps; }; }
 /* the island's courses */
@@ -30,3 +36,10 @@ if (ISLAND) { COURSES.length = 0;
   COURSES.push({ id: 'lagoon', name: 'Lagoon sprint', bridge: false, jumpsN: 0, mudS: [], hw: 8, start: { frac: 0 }, build: () => rallyPathCorners([[-240, 40, 38], [-70, 50, 32], [-60, 170, 32], [-150, 235, 34], [-245, 175, 34]]), smooth: 30, flat: true, pad: 40 });
   /* twisting through the trees on the western hills */
   COURSES.push({ id: 'jungle', name: 'Jungle twist', bridge: false, jumpsN: 0, mudS: [], hw: 6, start: { frac: 0 }, build: () => rallyPathCP([[-110, -120], [-40, -140], [-20, -195], [-60, -240], [-115, -215], [-165, -250], [-225, -205], [-200, -150], [-160, -165]], 4), smooth: 14 }); }
+
+/* the ground's fields on the island: woods (jungle on the tropical looks, pine woods in the highlands) in patches inland, never on the beach;
+   bare rock on the volcano's upper slopes and the cliffs (the steepness already does that) */
+if (ISLAND) { const bg = buildGround; buildGround = function () { bg.apply(this, arguments); const N = MAP.n;
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = -MAP.half + i * MAP.cell, z = -MAP.half + j * MAP.cell, k = j * (N + 1) + i, o = k * 4, d = isleInland(x, z), vr = Math.hypot(x - ISLE_V.x, z - ISLE_V.z);
+    const inl = smooth(clamp((d - 30) / 25, 0, 1)) * (1 - smooth(clamp((130 - vr) / 40, 0, 1))), patch = smooth(clamp((fbm(x * .012 + 4, z * .012 - 2, 3) - .24) * 5, 0, 1)), f = inl * patch;
+    GF[o + 3] = f * 255; if (vr < 155) GSL[k] = Math.max(GSL[k], 255 * smooth(clamp((155 - vr) / 30, 0, 1)));   /* the volcano is bare rock and ash */ if (d < 30) { GF[o + 1] = 0; GF[o + 2] = 0; } if (GT[k] === 4 && f < .5) GT[k] = 0; if (f > .5 && GT[k] === 0) GT[k] = 4; if (GT[k] === 2 || GT[k] === 3) { if (d < 30) GT[k] = 0; } } }; }
