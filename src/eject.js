@@ -157,8 +157,9 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
     if (st.roll >= need && (st.vmax || 0) >= +(S.raceEjectSpeed ?? 20)) { if (k > 0 && AIS[k - 1]) AIS[k - 1].ejected = true; ejStart(k, T); } }); }
 /* an AI truck whose driver is out is not put back by its own "I'm upside down" rule until he has landed */
 { const o = aiReset; aiReset = function (A) { if (A && A.ejected) return; return o(A); }; }
-{ const o = updateCamera; updateCamera = function (dt) { if (REPLAY.on) return o(dt); try { ejTick(dt); } catch (e) { console.warn('eject', e); } o(dt);
-    if (EJ.cur && S.raceEjectCam !== false) { const a = ejAt(EJ.cur, TIME); if (a && a.st !== 'done') { const c = ejCamPose(a); CAM.pos = c.pos; CAM.at = c.at; CAM.up = c.up; CAM.fov = clamp((+S.ejCamFov || 64) + (+S.ejCamZoomLens || 0) * a.dt, 5, 120); } } }; }
+frameStep('pre', 'eject', dt => { if (!REPLAY.on) ejTick(dt); });
+frameStep('post', 'eject camera', () => { if (REPLAY.on) return;
+    if (EJ.cur && S.raceEjectCam !== false) { const a = ejAt(EJ.cur, TIME); if (a && a.st !== 'done') { const c = ejCamPose(a); CAM.pos = c.pos; CAM.at = c.at; CAM.up = c.up; CAM.fov = clamp((+S.ejCamFov || 64) + (+S.ejCamZoomLens || 0) * a.dt, 5, 120); } } });
 
 /* ---- drawing the flier: the same pixel driver on a taller card (room for legs), head-first along his flight, facing the camera ---- */
 function ejMesh() { if (EJ.mesh) return EJ.mesh; const b = MB(), v = [[-12, -8], [12, -8], [12, 13], [-12, 13]].map(p => mbVert(b, [p[0], p[1], 0], [255, 255, 255], 95)); b.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return EJ.mesh = mbFinish(b); }
@@ -311,7 +312,7 @@ function ejDrawRag(gl, U, draw, a, k) { const P = a.rag, N = P.N, b = a.fi * N *
 
 /* ---- skip: press Look behind while you are flying or lying there and you are back in your truck straight away ---- */
 function ejSkip() { const ev = EJ.cur; if (!ev || REPLAY.on) return; const dt = TIME - ev.t0; ev.end = dt; const rec = REC.cur; if (rec && rec.ej) for (const r of rec.ej) if (r.k === ev.k && !r.pas && Math.abs(r.t0 - (ev.t0 - rec.T0)) < 1e-3) r.end = dt; }
-{ let prev = false; const o = updateCamera; updateCamera = function (dt) { const lb = !!CAM.lookBack; if (lb && !prev && EJ.cur && !REPLAY.on) ejSkip(); prev = lb; o(dt); }; }
+{ let prev = false; frameStep('pre', 'eject skip on look-back', () => { const lb = !!CAM.lookBack; if (lb && !prev && EJ.cur && !REPLAY.on) ejSkip(); prev = lb; }); }
 /* ---- hit by a truck: a flier (or a body on the ground) that a truck runs into is knocked on: thrown up and forward off the bonnet,
    dead from then on. The old flight ends there and a new one starts, both written into the recording, so the replay shows the same. ---- */
 function ejHits() { if (REPLAY.on || !ejOn()) return; const cars = [TRUCK, ...AIS], rec = REC.cur;
@@ -323,7 +324,7 @@ function ejHits() { if (REPLAY.on || !ejOn()) return; const cars = [TRUCK, ...AI
       if (rec && rec.ej) { for (const r of rec.ej) if (r.k === ev.k && !r.pas === !ev.pas && Math.abs(r.t0 - (ev.t0 - rec.T0)) < 1e-3) r.end = dt; const r2 = { k: ev.k, t0: TIME - rec.T0, p0, v0, skin: ev.skin, dead: 1 }; if (ev.pas) r2.pas = 1; rec.ej.push(r2); }
       EJ.live.push(nev); if (EJ.cur === ev) EJ.cur = nev; try { if (typeof voxOof === 'function') voxOof(a.p, 14, !!ev.pas); auNoiseHit(140, 1, .5, .5 * sv('vol'), 'lowpass'); } catch (e) { }
       if (typeof splat === 'function') splat(a.p, B.v, 30, true); break; } } }
-{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejHits(); } catch (e) { console.warn('eject hits', e); } }; }
+frameStep('post', 'eject hits', () => ejHits());
 
 /* ---- nobody at the wheel: while a driver is out of his truck it does not drive (no throttle, no steering, brakes on) ---- */
 { const o = controls; controls = function (dt) { o(dt); if (typeof REPLAY !== 'undefined' && REPLAY.on) return; if (ejOn() && ejLive(0)) { TRUCK.throttle = 0; TRUCK.brake = .6; TRUCK.steerIn = 0; } }; }
@@ -352,4 +353,4 @@ function ejCutCam() { const C = EJ.cut; if (!C || REPLAY.on) return false; if (T
   /* steadied: the camera eases after its spot on the bonnet instead of being bolted to it (the "steadiness" slider) */
   if (!C.p || TIME - C.t0 < .05) { C.p = tp; C.a = ta; } else { C.p = V.add(V.mul(C.p, k), V.mul(tp, 1 - k)); C.a = V.add(V.mul(C.a, k), V.mul(ta, 1 - k)); }
   CAM.pos = C.p; CAM.at = C.a; CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
-{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { ejCutCam(); } catch (e) { EJ.cut = null; } }; }
+frameStep('post', 'eject cutaway', () => { try { ejCutCam(); } catch (e) { EJ.cut = null; } });

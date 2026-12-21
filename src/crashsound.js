@@ -23,4 +23,4 @@ function crsTick() { if (S.raceCrash === false || !AU.ctx || AU.ctx.state !== 'r
   for (const im of PHYS.impacts) { const ta = im.A && trucks.has(im.A), tb = im.B && trucks.has(im.B); if (!ta && !tb) continue; const metal = ta && tb, key = metal ? 'm' : (tb ? im.B : im.A), b = best.get(key);
     if (!b || im.v > b.v) best.set(key, { v: im.v, p: im.p, metal }); }
   for (const [key, b] of best) if (b.v > (b.metal ? 1.5 : 3)) crsPlay(key, b.p, b.v, b.metal, now); }
-{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { crsTick(); } catch (e) { console.warn('crash sound', e); } }; }
+frameStep('post', 'crash sound', () => crsTick());

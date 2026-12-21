@@ -10,5 +10,5 @@ function wheelGeomApply() { const tw = clamp(+(S.raceTrackW ?? 1), .8, 1.6), bl 
   return true; }
 { let pend = 0; UI.onChange.push(k => { if (k !== 'raceTrackW' && k !== 'raceBaseL' && k !== '*') return; clearTimeout(pend); pend = setTimeout(wheelGeomApply, 120); }); }
 /* new trucks (AI trucks for the next race) are made with the stock spacing: bring them in line each frame it changes */
-{ const o = updateCamera; updateCamera = function (dt) { const n = AIS.length; if (n !== wheelGeomApply.n) { wheelGeomApply.n = n; TRUCK_BASE.wheelX = TB0.wheelX.slice(); TRUCK_BASE.track = TB0.track; wheelGeomApply(); } return o(dt); }; }
+frameStep('pre', 'wheel geometry', () => { const n = AIS.length; if (n !== wheelGeomApply.n) { wheelGeomApply.n = n; TRUCK_BASE.wheelX = TB0.wheelX.slice(); TRUCK_BASE.track = TB0.track; wheelGeomApply(); } });
 setTimeout(wheelGeomApply, 0);

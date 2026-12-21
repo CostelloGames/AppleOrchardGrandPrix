@@ -11,4 +11,4 @@ function tfFade(B, outT) { if (outT !== undefined && outT !== null) return clamp
 { const o = aiReset; aiReset = function (A) { if (TF.now || !tfOn() || !A) return o.apply(this, arguments); if (A.ejected) return o.apply(this, arguments); if (A.tfOut !== undefined) return; A.tfOut = TIME; }; }
 function tfTick() { if (TF.p && TIME - TF.p.t >= TF.LEN) { const a = TF.p.args; TF.p = null; TF.now = true; try { resetTruck.apply(null, a); } finally { TF.now = false; } }
   if (typeof AIS !== 'undefined') for (const A of AIS) if (A.tfOut !== undefined && TIME - A.tfOut >= TF.LEN) { A.tfOut = undefined; TF.now = true; try { aiReset(A); } finally { TF.now = false; } } }
-{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { tfTick(); } catch (e) { console.warn('truck fade', e); TF.p = null; } }; }
+frameStep('post', 'truck fade', () => { try { tfTick(); } catch (e) { console.warn('truck fade', e); TF.p = null; } });

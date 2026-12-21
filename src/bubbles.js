@@ -36,4 +36,4 @@ function bubDraw(dt) { const cv = document.getElementById('cv'); if (!cv || !CAM
       if (q[3] <= .05 && d >= 3) show = false; b.el.style.fontSize = Math.round(clamp(26 - d * .25, 12, 22)) + 'px'; }
     const k = b.t / b.dur, pop = Math.min(1, b.t / .12), fade = k > .8 ? 1 - (k - .8) / .2 : 1;
     b.el.style.display = show ? '' : 'none'; b.el.style.left = x + 'px'; b.el.style.top = y + 'px'; b.el.style.opacity = fade; b.el.style.transform = `translate(-50%,-100%) scale(${.6 + .4 * pop})`; } }
-{ const o = updateCamera; updateCamera = function (dt) { o(dt); try { bubTick(dt); } catch (e) { console.warn('bubbles', e); } }; }
+frameStep('post', 'bubbles', dt => bubTick(dt));

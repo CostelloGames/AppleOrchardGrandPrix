@@ -172,6 +172,11 @@ function pick(cx, cy) { const rc = R.canvas.getBoundingClientRect(), nx = (cx - 
   openBox(best); }
 
 /* ---------- the camera ---------- */
+/* per-frame steps around the camera, in a fixed order: FRAME_PRE run before it (last registered first), FRAME_POST after it (first registered first).
+   Each is registered by name with frameStep, instead of every file wrapping updateCamera on top of the last one */
+const FRAME_PRE = [], FRAME_POST = [];
+function frameStep(when, name, fn) { const f = dt => { try { fn(dt); } catch (e) { console.warn(name, e); } }; f.stepName = name; if (when === 'pre') FRAME_PRE.unshift(f); else FRAME_POST.push(f); }
+function frameCam(dt) { for (const f of FRAME_PRE) f(dt); updateCamera(dt); for (const f of FRAME_POST) f(dt); }
 function updateCamera(dt) { const FC = camFocus(), B = FC.B, mp = FC.mp, f = FC.f, mode = S.camMode;
   const hy = Math.atan2(-f[0], -f[2]); let target = hy;
   if (FC.speed < -1) target = hy;   // keep looking forward when reversing
@@ -319,7 +324,7 @@ function frame(now) { requestAnimationFrame(frame); SV_CACHE = Object.create(nul
   const ts = S.pause ? 0 : sv('timeScale'); PHYS.acc += dt * ts; PHYS.impacts = []; let steps = 0;
   while (PHYS.acc >= PHYS.dt && steps < 8) { physicsStep(PHYS.dt); PHYS.acc -= PHYS.dt; steps++; } if (steps >= 8) PHYS.acc = 0;
   TIME += dt * (S.pause ? 0 : 1); RTIME += dt;   /* RTIME runs on through a pause: lights and fades that ease in and out use it, so pausing freezes the action, not the lighting */
-  cargoStates(); damageFromImpacts(); checkRiders(); updateParticles(dt * ts); updateSmokers(dt * ts); updateZombies(dt * ts); updateTelemetry(dt); updateCamera(dt); audioUpdate(dt);
+  cargoStates(); damageFromImpacts(); checkRiders(); updateParticles(dt * ts); updateSmokers(dt * ts); updateZombies(dt * ts); updateTelemetry(dt); frameCam(dt); audioUpdate(dt);
   if (!(typeof STORM !== 'undefined' && STORM.on) && (WX.lightning || (WX.storm || 0) > .6 && S.stormLightning !== false)) { NEXT_FLASH -= dt; if (NEXT_FLASH < 0) { FLASH = .3; NEXT_FLASH = 6 + Math.random() * 18; setTimeout(() => auNoiseHit(80, 1, 3.5, .5 * sv('volRain') * sv('vol'), 'lowpass'), 600 + Math.random() * 2000); } }
   FLASH = Math.max(0, FLASH - dt * (FLASH > .5 ? 6 : 2.5)) * (Math.random() < .1 ? .3 : 1);
   for (const p of PEOPLE) { if (p.smoker || p.aiming) { p.wave = 0; continue; } const d = Math.hypot(p.x - TRUCK.body.x[0], p.z - TRUCK.body.x[2]); p.wave = Math.max(0, Math.min(1, p.wave + (d < 25 && d > 6 ? dt : -dt) * 2)); }
