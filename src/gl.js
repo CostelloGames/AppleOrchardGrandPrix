@@ -740,7 +740,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform float uPaintGl; uniform float uMaxL; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
+  uniform float uPaintGl; uniform float uMaxL; uniform float uAOon; uniform sampler2D uAOtex; uniform mat4 uAOvp; uniform vec2 uAOrange; uniform float uAOtx; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -860,7 +860,16 @@ const POST_FS = `
       float vis = lightVis(P);
       float wk = whK(P), ind = max(indoor(P), 1. - wk); float nsh = 1.;   /* the racing game: trucks, signs and people are brighter on the faces turned to the sun and darker on the ones turned away (the ground keeps its flat light) */
       if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); if (uMaxL > .5) nsh = .38 + 1.05 * clamp(dot(Ng, uSun) * .9 + .25, 0., 1.); if (uCel > .5 && uMaxL < .5) nsh = nsh > .93 ? 1.14 : nsh > .74 ? .9 : .62; } }   /* cartoon shading: three flat steps of light */
+      /* sky cover: how much is overhead here (a bridge deck, a canopy). Five readings round the spot for soft edges; the closer the cover, the darker */
+      float cov = 0.; if (uAOon > 0.) { vec3 Na = cross(dFdx(P), dFdy(P)); float nla = length(Na); Na = nla > 1e-9 ? Na / nla : vec3(0., 1., 0.); if (dot(Na, P - uCam) > 0.) Na = -Na;
+        vec3 Pa = P + vec3(Na.x, 0., Na.z) * 1.8;   /* a steep face looks for cover from a step out in front of it, not from its own top */
+        for (int k = 0; k < 5; k++) { vec2 o2 = k == 0 ? vec2(0.) : vec2(k == 1 ? 1. : k == 2 ? -1. : 0., k == 3 ? 1. : k == 4 ? -1. : 0.) * 2.2;
+          vec3 q = Pa + vec3(o2.x, 0., o2.y); vec4 c4 = uAOvp * vec4(q, 1.); vec2 tu = c4.xy * .5 + .5; if (tu.x < 0. || tu.y < 0. || tu.x > 1. || tu.y > 1.) continue;
+          float hd = texture(uAOtex, tu).r; if (hd >= 1.) continue; float top = uAOrange.x - hd * uAOrange.y, gap = top - P.y;
+          if (gap > (k == 0 ? .45 : 2.2)) cov += (1. - smoothstep(5., 24., gap)) * .2; }   /* the readings to the sides only count real overhead cover (a deck, a canopy), not a person or a wall beside the spot */
+        cov *= uAOon; }
       vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * nsh * mix(1. - uShadowDark, 1., uCel > .5 ? step(.5, vis) : vis) * (1. - .6 * indoor(P))) * wk;
+      base *= 1. - .82 * cov;
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
