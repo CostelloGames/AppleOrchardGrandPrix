@@ -6,12 +6,14 @@
 const GM = { show: false, dev: false, page: 'main', sel: 0, el: null, pad: {} };
 { const st = document.createElement('style'); st.textContent = `
 #gamemenu{position:fixed;inset:0;z-index:30;display:none;pointer-events:none;font-family:ui-monospace,Menlo,monospace}
-#gamemenu .gp{pointer-events:auto;position:absolute;left:0;top:0;bottom:0;width:min(420px,92vw);background:linear-gradient(90deg,rgba(8,10,24,.92),rgba(8,10,24,.78) 80%,rgba(8,10,24,0));padding:18px 26px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;overflow:auto}
-#gamemenu img.ti{width:100%;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.6);image-rendering:auto}
+#gamemenu .gp{pointer-events:auto;position:absolute;left:0;top:0;bottom:0;width:min(420px,92vw);background:linear-gradient(90deg,rgba(8,10,24,.92),rgba(8,10,24,.78) 80%,rgba(8,10,24,0));padding:min(18px,2vh) 22px;box-sizing:border-box;display:flex;flex-direction:column;gap:min(10px,1.2vh);overflow:auto}
+#gamemenu img.ti{width:100%;max-height:24vh;object-fit:contain;object-position:left;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.6);image-rendering:auto}
 #gamemenu .bk{color:#7ef07a;font-weight:bold;font-size:15px;margin:2px 0 4px}
-#gamemenu button{display:block;width:100%;text-align:left;font:bold 22px ui-monospace,monospace;letter-spacing:.06em;padding:11px 16px;border:2px solid rgba(255,210,58,.35);border-radius:10px;background:rgba(20,22,40,.85);color:#ffe9a8;cursor:pointer}
+#gamemenu button{display:block;width:100%;flex:none;text-align:left;font:bold clamp(13px,2.7vh,22px) ui-monospace,monospace;letter-spacing:.06em;padding:clamp(5px,1.3vh,11px) 16px;border:2px solid rgba(255,210,58,.35);border-radius:10px;background:rgba(20,22,40,.85);color:#ffe9a8;cursor:pointer}
 #gamemenu button.on{background:#ffd23a;color:#16130a;border-color:#ffd23a;transform:translateX(6px)}
-#gamemenu button.sm{font-size:15px;padding:8px 14px}
+#gamemenu button.sm{font-size:clamp(12px,2vh,15px);padding:clamp(4px,1vh,8px) 14px}
+#gamemenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:min(8px,1vh)}
+#gamemenu .grid button{font-size:clamp(11px,2.1vh,17px);padding:clamp(4px,1vh,9px) 10px}
 #gamemenu .h{color:#9fb0ff;font-size:13px;letter-spacing:.2em;margin-top:6px}
 #gamemenu .hint{color:rgba(255,255,255,.5);font-size:11px;margin-top:auto}
 body.gmon #quickbtns,body.gmon #racefps,body.gmon #hud{visibility:hidden!important}
@@ -22,7 +24,7 @@ function gmSync() { if (!MENU || !MENU.el) return; let el = GM.el; if (!el) { el
   if (vis) MENU.el.style.display = GM.dev ? 'flex' : 'none'; GM.back.style.display = vis && GM.dev ? 'block' : 'none'; if (show) gmPad(); }
 setInterval(gmSync, 120);
 function gmItems() { const C = typeof careerOn === 'function' && careerOn();
-  if (GM.page === 'tracks') return [...COURSES.map((c, i) => ({ t: c.name.toUpperCase(), on: MENU.i === i, f: () => { raceMenuPick(i); gmDraw(); }, go: () => { raceMenuPick(i); raceMenuGo(); } })), { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
+  if (GM.page === 'tracks') return [{ t: 'LOOK: ◀ ' + ((rtMap() || {}).name || '').toUpperCase() + ' ▶', sm: 1, look: 1, f: () => gmLook(1) }, ...COURSES.map((c, i) => ({ t: c.name.toUpperCase(), on: MENU.i === i, f: () => { raceMenuPick(i); gmDraw(); }, go: () => { raceMenuPick(i); raceMenuGo(); } })), { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
   if (GM.page === 'options') return [
     { t: 'QUALITY: ' + (S.raceHigh ? 'HIGH' : 'BASELINE'), sm: 1, f: () => { setS('raceHigh', !S.raceHigh); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); } },
     { t: 'LAPS: ' + MENU.laps, sm: 1, f: () => { const L = ['1', '3', '5']; MENU.laps = L[(L.indexOf(String(MENU.laps)) + 1) % L.length]; gmDraw(); } },
@@ -31,21 +33,26 @@ function gmItems() { const C = typeof careerOn === 'function' && careerOn();
     { t: 'WORLD: ' + (typeof ISLAND !== 'undefined' && ISLAND ? 'THE ISLAND' : 'THE FARM'), sm: 1, f: () => { const isl = typeof ISLAND !== 'undefined' && ISLAND; try { localStorage.setItem('aogpWorld', isl ? 'farm' : 'island'); } catch (e) { }
       if (!isl) { const i = RT_MAPS.findIndex(K => K.name === 'Paradise island'); if (i >= 0) setS('raceMap', i); } location.reload(); } },
     { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
-  return [{ t: 'RACE', f: () => gmPage('tracks') }, ...(C ? [{ t: 'GARAGE', f: () => { if (typeof garageOpen === 'function') garageOpen(); } }] : []),
+  const look = { t: 'LOOK: ◀ ' + ((rtMap() || {}).name || '').toUpperCase() + ' ▶', sm: 1, look: 1, f: () => gmLook(1) };
+  return [{ t: 'RACE', f: () => gmPage('tracks') }, look, ...(C ? [{ t: 'GARAGE', f: () => { if (typeof garageOpen === 'function') garageOpen(); } }] : []),
     { t: 'MY DRIVER', f: () => { if (typeof creatorOpen === 'function') creatorOpen(() => { }); } }, { t: 'OPTIONS', f: () => gmPage('options') }, { t: 'DEV', sm: 1, f: () => { GM.dev = true; gmSync(); } }]; }
-function gmPage(p) { GM.page = p; GM.sel = p === 'tracks' ? MENU.i : 0; gmDraw(); }
+function gmPage(p) { GM.page = p; GM.sel = p === 'tracks' ? MENU.i + 1 : 0; gmDraw(); }
 function gmDraw() { const el = GM.el; if (!el) return; const it = gmItems(); GM.sel = clamp(GM.sel, 0, it.length - 1); const C = typeof careerOn === 'function' && careerOn();
   el.innerHTML = ''; const p = document.createElement('div'); p.className = 'gp'; el.append(p);
-  const im = document.createElement('img'); im.className = 'ti'; im.src = 'art/title.png'; p.append(im);
+  if (GM.page === 'main') { const im = document.createElement('img'); im.className = 'ti'; im.src = 'art/title.png'; p.append(im); }
   if (C) { const b = document.createElement('div'); b.className = 'bk'; b.textContent = 'BANK $' + car().money.toLocaleString() + ' · ' + car().wins + ' WINS'; p.append(b); }
   if (GM.page !== 'main') { const h = document.createElement('div'); h.className = 'h'; h.textContent = GM.page === 'tracks' ? 'PICK A TRACK · ENTER TO RACE' : 'OPTIONS'; p.append(h); }
-  it.forEach((x, i) => { const b = document.createElement('button'); b.textContent = x.t; if (x.sm) b.classList.add('sm'); if (i === GM.sel || x.on && GM.page === 'tracks' && i === GM.sel) b.classList.add('on'); b.onmouseenter = () => { if (GM.sel !== i) { GM.sel = i; if (GM.page === 'tracks' && x.f && i < COURSES.length) x.f(); else gmDraw(); } };
-    b.onclick = () => { GM.sel = i; (x.go || x.f)(); }; p.append(b); });
+  let grid = null; it.forEach((x, i) => { const b = document.createElement('button'); const tr = GM.page === 'tracks' && !x.sm && !x.look; b.textContent = x.t; if (x.sm) b.classList.add('sm'); if (i === GM.sel || x.on && GM.page === 'tracks' && i === GM.sel) b.classList.add('on'); b.onmouseenter = () => { if (GM.sel !== i) { GM.sel = i; if (GM.page === 'tracks' && x.f && !x.look && !x.sm) x.f(); else gmDraw(); } };
+    b.onclick = () => { GM.sel = i; (x.go || x.f)(); }; if (tr) { if (!grid) { grid = document.createElement('div'); grid.className = 'grid'; p.append(grid); } grid.append(b); } else p.append(b); });
   const h = document.createElement('div'); h.className = 'hint'; h.textContent = '↑↓ choose · Enter pick · Esc back'; p.append(h); }
-function gmMove(d) { const it = gmItems(); GM.sel = (GM.sel + d + it.length) % it.length; const x = it[GM.sel]; if (GM.page === 'tracks' && GM.sel < COURSES.length) x.f(); else gmDraw(); }
+function gmMove(d) { const it = gmItems(); GM.sel = (GM.sel + d + it.length) % it.length; const x = it[GM.sel]; if (GM.page === 'tracks' && !x.look && !x.sm) x.f(); else gmDraw(); }
 function gmPick() { const x = gmItems()[GM.sel]; if (x) (x.go || x.f)(); }
 function gmBack() { if (GM.page !== 'main') gmPage('main'); }
 addEventListener('keydown', e => { if (!GM.show) return; const k = e.code; if (k === 'ArrowDown') gmMove(1); else if (k === 'ArrowUp') gmMove(-1); else if (k === 'Enter' || k === 'Space') gmPick(); else if (k === 'Escape' || k === 'Backspace') gmBack(); else return; e.preventDefault(); e.stopPropagation(); }, true);
 function gmPad() { const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return; const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ay = gp.axes[1] || 0,
     now = { up: b(12) || ay < -.6, down: b(13) || ay > .6, go: b(0), back: b(1) }, was = GM.pad; GM.pad = now;
   if (now.down && !was.down) gmMove(1); if (now.up && !was.up) gmMove(-1); if (now.go && !was.go) gmPick(); if (now.back && !was.back) gmBack(); }
+
+/* the map look, right on the game menu: ◀ ▶ (or left/right on it) steps through every look */
+function gmLook(d) { const n = RT_MAPS.length; setS('raceMap', ((+(S.raceMap ?? 0) + d) % n + n) % n); gmDraw(); }
+addEventListener('keydown', e => { if (!GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') gmLook(-1); else if (e.code === 'ArrowRight') gmLook(1); else return; e.preventDefault(); e.stopPropagation(); }, true);
