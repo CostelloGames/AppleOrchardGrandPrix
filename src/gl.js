@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex;
+  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform sampler2D uMyGlowTex;
   uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform sampler2D uDrvTex2; uniform vec2 uDrvTorso; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
@@ -615,7 +615,9 @@ const OBJ_FS = `
         else if (an.y >= an.x) st = vec2(40. + (P.x + 2.85) * 140., 580. + (P.z + 1.1) * 140.);
         else if (P.x < 0.) st = vec2(880. + (P.z + 1.1) * 140., 580. + (2.15 - P.y) * 140.);
         else st = vec2(1210. + (1.1 - P.z) * 140., 580. + (2.15 - P.y) * 140.);
-        c = texture(uMySkinTex, st / vec2(1536., 1024.)).rgb * clamp(sh, .75, 1.1); }
+        vec2 su = st / vec2(1536., 1024.); vec4 sk = texture(uMySkinTex, su); c = sk.rgb * clamp(sh, .75, 1.1);
+        float h1 = texture(uMySkinTex, su + vec2(1.5 / 1536., -1.5 / 1024.)).a; c *= clamp(1. + (sk.a - h1) * 3.5, .78, 1.22);   /* the height map: seams, rust pits and dents catch the light */
+        if (uMySkin.y > .5) { vec3 gw = texture(uMyGlowTex, su).rgb; if (max(gw.r, max(gw.g, gw.b)) > .28) { c = gw * 1.15; m = 39.; } } }   /* glowing cracks */
       /* your own truck: the decals and lettering you placed, on both sides (reading the right way on each) and on the hood */
       if (uMyDecal.x > .5) { vec2 tc = vec2(-1.); if (side && P.y > .45 && P.y < 1.95) tc = vec2((P.z > 0. ? (P.x + 2.65) : (2.55 - P.x)) * 200., (1.95 - P.y) * 200.);
         else if (!side && P.x > .95 && P.y > 1.3 && P.y < 1.5 && az < .92) tc = vec2((.92 - P.z) * 200., 320. + (P.x - .92) * 200.);
@@ -653,6 +655,7 @@ const OBJ_FS = `
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
+  uniform sampler2D uGT0; uniform sampler2D uGT1; uniform sampler2D uGT2; uniform vec4 uGTon;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
   vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
@@ -714,6 +717,13 @@ const GROUND_FS = `
         if (wt > .02) { float lu = dot(sc, vec3(.333)); sc = clamp(mix(vec3(lu), sc, 1. + .5 * wt), 0., 1.) * (1. - .42 * wt);
           if (m == 21. && uSkin < 1.5 && abs(d - .86) < .2 && wt > .6 && vn(vW.xz * .6) > .7) { sc = uSk[5] * .92; m = 23.; } } }
       else if (uWetL > .01 && (m == 22. || m == 40.) && uWetL < 1.5) sc *= 1. - .12 * uWetL;   /* mud a shade darker when it's wet */
+      /* the ground textures (grass, dirt road, sand): their detail and their height's light and shade laid over the look's own colours, fading out in the distance */
+      if (uGTon.x > .5 && m != 23.) { float fa = uGTon.z * (1. - smoothstep(50., 190., dist)); if (fa > .01) { vec4 tx; vec2 p;
+          if (m == 21.) { p = vW.xz / 5.; tx = texture(uGT1, p); tx.rgb /= vec3(.570, .428, .273); }
+          else if (uGTon.y > .5 && m != 24.) { p = vW.xz / 6.; tx = texture(uGT2, p); tx.rgb /= vec3(.857, .708, .464); }
+          else { p = vW.xz / 4.; tx = texture(uGT0, p); tx.rgb /= vec3(.358, .492, .212); }
+          float hb = (m == 21. ? texture(uGT1, p + vec2(.004, -.004)).a : uGTon.y > .5 && m != 24. ? texture(uGT2, p + vec2(.004, -.004)).a : texture(uGT0, p + vec2(.004, -.004)).a);
+          vec3 det = clamp(tx.rgb, .45, 1.7) * clamp(1. + (tx.a - hb) * 4., .7, 1.3); sc *= mix(vec3(1.), det, fa); } }
       c = sc; }
     { float fp = smoothstep(220., 520., dist); c = mix(c, uSkin > .5 ? uSk[7] : vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain colour, left for the haze to tint */
     o = vec4(c, m / 255.); }`;
