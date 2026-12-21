@@ -9,7 +9,7 @@ const BASE_SET = {
   raceExtras: false, raceGroundTex: false,                                                         /* the extra scenery and the new ground textures are additions */
   sound3d: false, citySound: false, cityWords: false,
 };
-function baseApply(on) { if (on) { const keep = {}; for (const k in BASE_SET) keep[k] = S[k]; store.set('baseKeep', keep); for (const k in BASE_SET) setS(k, BASE_SET[k]); }
+function baseApply(on) { if (on) { const keep = {}; for (const k in BASE_SET) keep[k] = S[k]; if (!(typeof gfxPreset === 'function' && ['basic', 'max', 'allon', 'alloff'].includes(gfxPreset.last))) store.set('baseKeep', keep);   /* only your own settings are kept, never a preset's */ for (const k in BASE_SET) setS(k, BASE_SET[k]); }
   else { const keep = store.get('baseKeep', null); if (keep) for (const k in keep) if (keep[k] !== undefined) setS(k, keep[k]); } }
 UI.onChange.push((k, v) => { if (k === 'baseMode') baseApply(v); });
 /* everyone starts in Base mode once (their own settings are kept for when they switch it off) */
@@ -25,7 +25,7 @@ const GFX_NAMES = { mine: 'MINE', basic: 'BASIC', max: 'MAX', allon: 'ALL ON', a
 const GFX_DECENT = { rim: 100, raceScenery: true, raceShade: true, raceBridgeStyle: true, raceDrivers: true, raceDeluxe: true, raceTorso: true, beamGlow: 100 };   /* what Basic keeps so it still looks good */
 /* MINE: your own settings, as they were before Base mode or any preset changed them. Every time you step from your own settings to a preset, they are saved first */
 function gfxMineSave() { const M = {}; for (const k of new Set([...Object.keys(BASE_SET), ...Object.keys(GFX_MAX), ...Object.keys(GFX_OFF_MORE), ...Object.keys(GFX_DECENT), 'rimWidth', 'raceRuts', 'baseMode'])) M[k] = S[k]; store.set('gfxMine', M); }
-function gfxMineGet() { const M = store.get('gfxMine', null); if (M) return M; const K = store.get('baseKeep', null); return K ? { ...K, baseMode: false } : null; }   /* before this existed: what Base mode saved when it first switched on */
+function gfxMineGet() { const M = store.get('gfxMine', null); if (M) return M; const K = store.get('baseKeep0', null) || store.get('baseKeep', null); return K ? { ...K, baseMode: false } : null; }   /* before this existed: what Base mode saved when it first switched on */
 function gfxPreset(p) {
   if (p === 'mine') { const M = gfxMineGet(); S.baseMode = false; if (M) for (const k in M) if (M[k] !== undefined && k !== 'baseMode') setS(k, M[k]); S.gfxMax = !!(M && M.gfxMax); S.gfxPreset = gfxPreset.last = 'mine'; store.set('orchardSettings', S); return; }
   if (gfxPreset.last === 'mine' || gfxPreset.last === 'custom') gfxMineSave();
@@ -36,3 +36,4 @@ function gfxPreset(p) {
   S.gfxPreset = gfxPreset.last = p; store.set('orchardSettings', S); }
 UI.onChange.push((k, v) => { if (k === 'gfxPreset' && v !== 'custom' && !gfxPreset.busy) { gfxPreset.busy = 1; try { gfxPreset(v); } finally { gfxPreset.busy = 0; } } });
 if (!S.gfxPreset) S.gfxPreset = S.baseMode ? 'basic' : 'custom'; gfxPreset.last = S.gfxPreset;
+if (!store.get('baseKeep0', null) && store.get('baseKeep', null)) store.set('baseKeep0', store.get('baseKeep', null));   /* the oldest copy of your own settings, kept for good */
