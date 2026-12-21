@@ -12,7 +12,7 @@ function raceMenuInit() {
   const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false;
     if (S.raceTracks === false && (TRACKS.seg.length || MESH.tracks)) { TRACKS.seg.length = 0; TRACKS.head = 0; TRACKS.dirty = false; if (MESH.tracks) { R.gl.deleteVertexArray(MESH.tracks.vao); MESH.tracks = null; } } }; gfx(); UI.onChange.push(k => { if (k.startsWith('race')) gfx(); });
   /* the sun is yours to move: Settings, Sun (time of day and direction). It stays where you leave it */
-  const sunSet = () => { const t = clamp(+(S.raceTime ?? 15.5), 6.5, 17.5); S.timeOfDay = t; CLOCK.t = t; S.sunAz = +(S.raceSunAz ?? 200); }; sunSet(); UI.onChange.push(k => { if (k === 'raceTime' || k === 'raceSunAz') sunSet(); }); WX.rain = 0; TRUCK.wet = 0;
+  const sunSet = () => { const t = clamp(+(S.raceTime ?? 15.5), 6.5, 18); S.timeOfDay = t; CLOCK.t = t; S.sunAz = +(S.raceSunAz ?? 200); }; sunSet(); UI.onChange.push(k => { if (k === 'raceTime' || k === 'raceSunAz') sunSet(); }); WX.rain = 0; TRUCK.wet = 0;
   for (const sec of document.querySelectorAll('.sec')) { const h = sec.querySelector('h4'); if (h && RACE_HIDE.includes(h.textContent.trim())) sec.style.display = 'none'; }
   const st = document.createElement('style');
   st.textContent = '#job,#rallystart,#qbWeather{display:none!important}'

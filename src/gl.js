@@ -740,7 +740,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
+  uniform float uPaintGl; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -864,6 +864,16 @@ const POST_FS = `
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
+      /* MAX graphics: truck paint is glossy, and soaked when it's wet: darker, the sun a hard highlight on it (only where the sun reaches), the sky mirrored in it */
+      if (uPaintGl > 0. && mat == 1.) { vec3 Nn = normalize(cross(dFdx(P), dFdy(P))); if (dot(Nn, V) > 0.) Nn = -Nn; vec3 Rf = reflect(V, Nn); float w = clamp(uPaintGl - .15, 0., 1.);
+        float spk = pow(max(0., dot(Rf, uSun)), mix(26., 90., w));
+        /* reflections: follow the bounced line out from the paint; the first thing on screen it passes behind (another truck, a person, a tree) shows in the paint, else the sky */
+        vec3 refl = sky(Rf) * clamp(Nn.y + .5, .25, 1.); float jr = .5;
+        for (int k = 1; k <= 18; k++) { float t = (float(k) + jr) * (float(k) + jr) * .05; vec4 c4 = uVP * vec4(P + Nn * .04 + Rf * t, 1.); if (c4.w <= .1) break; vec2 su = c4.xy / c4.w * .5 + .5;
+          if (su.x < 0. || su.y < 0. || su.x > 1. || su.y > 1.) break; float dq = texture(uD, su).r; if (dq >= 1.) continue; float Lq = lin(dq);
+          if (c4.w > Lq + .03 && c4.w < Lq + .6 + t * .15) { vec4 a2 = texture(uA, su); refl = a2.rgb * (uAmbC + uKeyC * .9); break; } }
+        float fres = .07 + .6 * pow(1. - abs(dot(V, Nn)), 4.);
+        col = col * (1. - .2 * w) + uKeyC * spk * vis * (.5 + 2.2 * w) + refl * fres * (.55 + .9 * w); }
       /* moon rim: if the pixel toward the moon is farther away or sky, this pixel is an edge the moon catches */
       float rim = 0.; float myL = lin(d);
       float dBack = texture(uD, lbc(vUV - uMoonDir2 * px)).r; float slope = dBack >= 1. ? 0. : max(0., myL - lin(dBack));
@@ -1002,4 +1012,8 @@ const POST_FS = `
     if (uCab > .5) for (int i = 0; i < 3; i++) { vec3 N = cross(uWU[i], uWV[i]); float den = dot(V, N); if (abs(den) < 1e-4) continue; float t = dot(uWO[i] - uCam, N) / den;
       if (t <= 0. || t > dist + .03) continue; vec3 hp = uCam + V * t - uWO[i]; float u = dot(hp, uWU[i]), v = dot(hp, uWV[i]);
       if (u < 0. || v < 0. || u > uWS[i].x || v > uWS[i].y || u > uWS[i].x - v * uWS[i].z) continue; col = glassDrops(col, vec2(u, v), i); break; }
+    /* MAX graphics: shafts of sunlight. Looking from each pixel toward the sun, how much of the way is open sky: where trees, people and trucks break it up, the light comes through in beams */
+    if (uRays > 0. && uSunUV.z > 0.) { vec2 dv = uSunUV.xy - vUV; float gr = 0., jj = h2(gl_FragCoord.xy + fract(uTime) * 7.);
+      for (int s = 0; s < 28; s++) { vec2 q = vUV + dv * ((float(s) + jj) / 28.); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue; gr += texture(uD, q).r >= 1. ? 1. : 0.; }
+      float fall = exp(-length((vUV - uSunUV.xy) * vec2(uRes.x / uRes.y, 1.)) * 1.25); col += uSunGlowC * 1.4 * (gr / 28.) * fall * uRays * uSunUV.z * (1. - .7 * uCloud); }
     o = vec4(col * uDark, 1.); }`;

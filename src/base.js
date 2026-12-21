@@ -15,14 +15,14 @@ UI.onChange.push((k, v) => { if (k === 'baseMode') baseApply(v); });
 /* everyone starts in Base mode once (their own settings are kept for when they switch it off) */
 if (!store.get('baseMig1', 0)) { store.set('baseMig1', 1); S.baseMode = true; baseApply(true); store.set('orchardSettings', S); }
 /* ===== graphics presets, on the game menu and in Settings: BASIC (Base mode), MAX, ALL ON, ALL OFF ===== */
-const GFX_OFF_MORE = { raceScenery: false, raceShade: false, raceBridgeStyle: false, raceDrivers: false, raceDeluxe: false, raceHabits: false, raceTorso: false, raceFlyBodies: false, raceRagdoll: false, raceMap: 0, raceSky: 0, beamGlow: 0 };
-const GFX_ON = { lite: false, raceHigh: true, raceShadows: true, shadows: true, raceSoft: true, raceShade: true, raceWater: true, raceSplash: true, raceRipples: true, raceWaterCatch: true,
+const GFX_OFF_MORE = { raceScenery: false, raceShade: false, raceBridgeStyle: false, raceDrivers: false, raceDeluxe: false, raceHabits: false, raceTorso: false, raceFlyBodies: false, raceRagdoll: false, raceMap: 0, raceSky: 0, beamGlow: 0, rim: 0 };
+const GFX_ON = { rim: 100, lite: false, raceHigh: true, raceShadows: true, shadows: true, raceSoft: true, raceShade: true, raceWater: true, raceSplash: true, raceRipples: true, raceWaterCatch: true,
   raceSpray: true, tyreSpray: true, mudTyres: true, windshieldMud: true, raceTracks: true, dustMotesOn: true, rainOn: true, rain: 100, clouds: 35, weatherAuto: true, stormLightning: true, lightning: true,
   raceScenery: true, raceExtras: true, raceBridgeStyle: true, raceGroundTex: true, raceDrivers: true, raceDeluxe: true, raceHabits: true, raceTorso: true, raceFlyBodies: true, raceRagdoll: true,
   sound3d: true, citySound: true, cityWords: true, beamGlow: 100, raceGroundTexAmt: 80 };
 const GFX_MAX = { ...GFX_ON, raceGroundTexAmt: 100, lampSlots: 40, mudSpray: 100, beads: 100, gfxMax: true };
 const GFX_NAMES = { basic: 'BASIC', max: 'MAX', allon: 'ALL ON', alloff: 'ALL OFF' };
-const GFX_DECENT = { raceScenery: true, raceShade: true, raceBridgeStyle: true, raceDrivers: true, raceDeluxe: true, raceTorso: true, beamGlow: 100 };   /* what Basic keeps so it still looks good */
+const GFX_DECENT = { rim: 100, raceScenery: true, raceShade: true, raceBridgeStyle: true, raceDrivers: true, raceDeluxe: true, raceTorso: true, beamGlow: 100 };   /* what Basic keeps so it still looks good */
 function gfxPreset(p) {
   if (p === 'alloff') store.set('lookKeep', [S.raceMap, S.raceSky]); else if (gfxPreset.last === 'alloff') { const L = store.get('lookKeep', null); if (L) { setS('raceMap', L[0] ?? 0); setS('raceSky', L[1] ?? 0); } }
   if (p === 'basic') { S.gfxMax = false; if (S.baseMode) baseApply(true); else setS('baseMode', true); for (const k in GFX_DECENT) setS(k, GFX_DECENT[k]); }
