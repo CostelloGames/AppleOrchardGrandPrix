@@ -1,0 +1,35 @@
+=== PART 1: TRUCK SKINS (attach truck_skin_template.png) ===
+
+I'm making paint jobs for a pickup truck in a racing game. The attached template is a flat "unwrap" of the truck: one SIDE view (used on both sides, front of the truck on the right), and four top/back panels: HOOD, ROOF, TRUCK BED FLOOR, TAILGATE.
+
+Paint a complete livery onto this template.
+- Keep the image exactly 1536 x 1024 and keep every box exactly where it is, same size, same position.
+- Paint only inside the grey areas. Leave the blue window areas plain dark glass and the black wheel arches plain black.
+- Remove all the text, labels and outlines from the finished image; the white background can stay white.
+- Style: bold, readable from a distance, like a real off-road rally truck: panel colours, stripes, numbers, made-up sponsor stickers (invented brands only, no real logos), dirt and wear near the bottom and wheel arches.
+- The design on the hood, roof and tailgate should match the side (same colours and stripes carried over).
+
+Then make two more images of the same truck, same size, same layout, lined up pixel for pixel with the paint job:
+1. HEIGHT MAP: greyscale only. Mid grey = flat paint. Lighter = raised (stickers' edges, rivets, trim, mud caked on). Darker = sunken (panel seams, door gaps, dents, scratches, rust pits). Keep it subtle.
+2. GLOW MAP: pure black everywhere except anything that should light up (light bars, neon stripes, glowing numbers). If nothing glows, skip this one.
+
+Please make these 4 liveries, each as its 2 or 3 images:
+A. "Rusty Farm Hauler": faded red, rust patches, hay and mud, a hand-painted number 7.
+B. "Apple Racing": bright green and red with apple logos and a big number 1.
+C. "Hellfire": black with flames, glowing orange cracks (needs a glow map).
+D. "Island Surf": white and turquoise with hibiscus flowers and a surf shop sponsor.
+
+=== PART 2: GROUND TEXTURES ===
+
+I need seamless, tileable ground textures for a racing game, seen straight down from above. Each one 512 x 512 pixels, tiling perfectly on all four edges, no visible repeating features, even lighting (no shadows from one direction, no highlights), slightly stylised so it fits a chunky, colourful game.
+
+For each texture make two images, lined up pixel for pixel:
+1. COLOUR map.
+2. HEIGHT map: greyscale, mid grey = flat, lighter = raised (pebbles, clumps, ridges), darker = dips (cracks, ruts, gaps).
+
+Textures:
+1. Grass (short field grass with a few clover patches)
+2. Dirt road (packed brown dirt, small stones, faint tyre ruts running top to bottom)
+3. Sand (golden beach sand with tiny ripples)
+Then, if those look good:
+4. Gravel  5. Mud (wet, dark)  6. Rock (grey stone)  7. Black lava rock  8. Snow  9. Heather moor  10. Wet sand (darker, shiny-looking)
