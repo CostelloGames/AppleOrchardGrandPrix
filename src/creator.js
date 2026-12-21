@@ -40,12 +40,14 @@ function kitBody(P, pose = 'stand', expr = 'normal') { const key = 'b|' + JSON.s
 const CC_ROWS = [['Face shape', 'head', () => KIT_ROWS.heads], ['Skin tone', 'tone', () => KIT_TONES], ['Eyes', 'eyes', () => KIT_ROWS.eyes], ['Eyebrows', 'brows', () => KIT_ROWS.brows], ['Mouth', 'mouth', () => KIT_ROWS.mouths],
   ['Hair', 'hair', () => KIT_ROWS.hair_front], ['Hair colour', 'hairC', () => KIT_TINTS.map(t => t[0])], ['Facial hair', 'fh', () => KIT_ROWS.facial_hair], ['Facial hair colour', 'fhC', () => KIT_TINTS.map(t => t[0])],
   ['Hat', 'hat', () => KIT_ROWS.headwear], ['Glasses', 'glasses', () => KIT_ROWS.eyewear], ['Shirt', 'shirt', () => KIT_ROWS.cab_torso], ['Trousers', 'pants', () => ['denim', 'black', 'olive', 'khaki', 'red', 'white', 'yellow', 'purple']],
-  ['Shoes', 'shoes', () => ['black boots', 'brown boots', 'red sneakers', 'white sneakers', 'yellow boots']], ['Truck colour', '__truck', () => CAR_COLS.slice(0, CAR_STARTCOLS).map(c => c[0])], ['DONE', null, null]];
+  ['Shoes', 'shoes', () => ['black boots', 'brown boots', 'red sneakers', 'white sneakers', 'yellow boots']], ['Truck colour', '__truck', () => CAR_COLS.slice(0, CAR_STARTCOLS).map(c => c[0])], ['Door number', '__num', () => ['none', ...Array.from({ length: 99 }, (_, i) => String(i + 1))]], ['DONE', null, null]];
 /* in a career, hats, glasses and clothes you haven't bought are skipped (the Garage shop sells them); your starter truck's colour is picked here */
 const CC_CAT = { hat: 'hat', glasses: 'glasses', shirt: 'shirt', pants: 'pants', shoes: 'shoes' };
 const ccAllowed = (key, i) => !(typeof careerOn === 'function' && careerOn()) || !CC_CAT[key] || carOwns(CC_CAT[key], CAT[CC_CAT[key]][i][0]);
-const ccRows = () => CC_ROWS.filter(R => R[1] !== '__truck' || (typeof careerOn === 'function' && careerOn()));
-const ccGet = key => key === '__truck' ? Math.min(car().truck.a, CAR_STARTCOLS - 1) : CC.P[key];
+const ccRows = () => CC_ROWS.filter(R => (R[1] !== '__truck' && R[1] !== '__num') || (typeof careerOn === 'function' && careerOn()));
+/* the number on your doors: a free number roundel on the side of the truck (more stickers and lettering in the garage) */
+const ccNum = () => (car().truck.decals || []).find(d => d.tag === 'startnum');
+const ccGet = key => key === '__truck' ? Math.min(car().truck.a, CAR_STARTCOLS - 1) : key === '__num' ? (ccNum() ? ccNum().num : 0) : CC.P[key];
 /* open it; onDone(profile) when they finish. info() can return a line to show at the top (the intro's countdown) */
 function creatorOpen(onDone, info) { const P = myDrv(); for (const k in CC_CAT) if (!ccAllowed(k, P[k])) { const n = CAT[CC_CAT[k]].length; for (let v = 0; v < n; v++) if (ccAllowed(k, v)) { P[k] = v; break; } } CC.P = P; CC.sel = 0; CC.on = true; CC.done = onDone; CC.info = info; CC.t = 0; CC.hits = [];
   if (!CC.cv) { const cv = CC.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:48;touch-action:none'; document.body.append(cv);
@@ -53,8 +55,8 @@ function creatorOpen(onDone, info) { const P = myDrv(); for (const k in CC_CAT) 
       for (const h of CC.hits) if (x >= h[0] && x <= h[0] + h[2] && y >= h[1] && y <= h[1] + h[3]) { h[4](); return; } });
     addEventListener('keydown', e => { if (!CC.on) return; e.preventDefault(); e.stopPropagation(); ccKey(e.key); }, true); }
   CC.cv.style.display = ''; CC.last = performance.now(); requestAnimationFrame(ccFrame); }
-function ccChange(i, d) { const R = ccRows()[i]; if (!R[1]) return; const n = R[2]().length; if (R[1] === '__truck') { car().truck.a = (ccGet('__truck') + d + n) % n; carSave(); return; } let v = CC.P[R[1]]; for (let k = 0; k < n; k++) { v = (v + d + n) % n; if (ccAllowed(R[1], v)) break; } CC.P[R[1]] = v; store.set('myDriver', CC.P); try { auTone(520 + d * 60, 560, .05, .1 * sv('vol'), 'square'); } catch (e) { } }
-function ccRandom() { for (const R of CC_ROWS) if (R[1] && R[1] !== '__truck') { const n = R[2]().length; let v = Math.floor(Math.random() * n); for (let k = 0; k < n && !ccAllowed(R[1], v); k++) v = (v + 1) % n; CC.P[R[1]] = v; } if (Math.random() < .6) CC.P.fh = 0; if (Math.random() < .5) CC.P.glasses = 0; store.set('myDriver', CC.P); }
+function ccChange(i, d) { const R = ccRows()[i]; if (!R[1]) return; const n = R[2]().length; if (R[1] === '__truck') { car().truck.a = (ccGet('__truck') + d + n) % n; carSave(); return; } if (R[1] === '__num') { const v = (ccGet('__num') + d + n) % n, T = car().truck; T.decals = (T.decals || []).filter(x => x.tag !== 'startnum'); if (v) T.decals.push({ kind: 'roundel', place: 'side', x: 520, y: 140, s: 90, r: 0, num: v, tag: 'startnum' }); carSave(); return; } let v = CC.P[R[1]]; for (let k = 0; k < n; k++) { v = (v + d + n) % n; if (ccAllowed(R[1], v)) break; } CC.P[R[1]] = v; store.set('myDriver', CC.P); try { auTone(520 + d * 60, 560, .05, .1 * sv('vol'), 'square'); } catch (e) { } }
+function ccRandom() { for (const R of CC_ROWS) if (R[1] && R[1] !== '__truck' && R[1] !== '__num') { const n = R[2]().length; let v = Math.floor(Math.random() * n); for (let k = 0; k < n && !ccAllowed(R[1], v); k++) v = (v + 1) % n; CC.P[R[1]] = v; } if (Math.random() < .6) CC.P.fh = 0; if (Math.random() < .5) CC.P.glasses = 0; store.set('myDriver', CC.P); }
 function ccKey(k) { if (k === 'ArrowUp') CC.sel = (CC.sel - 1 + ccRows().length) % ccRows().length; else if (k === 'ArrowDown') CC.sel = (CC.sel + 1) % ccRows().length;
   else if (k === 'ArrowLeft') ccChange(CC.sel, -1); else if (k === 'ArrowRight') ccChange(CC.sel, 1); else if (k === 'r' || k === 'R') ccRandom();
   else if (k === 'Enter' || k === ' ') { if (ccRows()[CC.sel][1]) ccChange(CC.sel, 1); else creatorClose(); } }

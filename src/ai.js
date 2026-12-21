@@ -5,7 +5,7 @@
    how smooth their hands are and how often they make a mistake. 1000 = the best line and braking points the truck can manage. */
 const AIS = [], AI_COLS = [[.55, .75, 1.05], [1.1, .55, .5], [.6, 1.05, .6], [1.15, 1.0, .45], [.85, .6, 1.1], [.55, .55, .6], [1.1, .8, .5]];
 const AI_CFG = { decel: 4.5, look: .85, lookMin: 6, lookMax: 36, wheelbase: 3.3 };
-const aiSkillRaw = () => clamp(+(S.aiSkill ?? 100), 0, 1000) / 100;   // 0..10
+const aiSkillRaw = () => (typeof RALLY !== 'undefined' && RALLY.race && RALLY.race.teach) ? 2 : clamp(+(S.aiSkill ?? 100), 0, 1000) / 100;   // 0..10 (the warm-up race: easy, so you can catch and pass them)
 function makeAI(x, z, yaw, k, yHint) { const B = new Body(TRUCK_BASE.mass * sv('mass'), TRUCK_BASE.dims), com = truckCom(), sh = truckShape(); B.com = com;
   B.q = Q.axis([0, 1, 0], yaw); B.x = V.add([x, (yHint !== undefined ? groundH(x, z, yHint + 1) : groundH(x, z)) + .3, z], Q.rot(B.q, com)); B.mu = .5; B.e = .05; B.racer = true;
   B.obbs = sh.obbs.map(o => ({ c: V.sub(o.c, com), h: o.h, mu: o.mu })); B.spheres = sh.spheres.map(s => ({ c: V.sub(s.c, com), r: s.r }));

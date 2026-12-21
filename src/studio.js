@@ -432,7 +432,7 @@ async function studioOpenProject() { const f = await pickFile('.json,application
 /* ---------- keys and mouse while the studio is open ---------- */
 const STUDIO_KEYS = new Set(['Space', 'Comma', 'Period', 'Minus', 'Equal', 'Home', 'End', 'Tab', 'Enter', 'Backquote', 'Escape', 'Backslash', 'Delete', 'Insert', 'BracketLeft', 'BracketRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Slash', 'Quote', ...KEYS36]);
 const SPEEDS = [-4, -2, -1, -.5, -.25, .1, .25, .5, 1, 2, 4];
-addEventListener('keydown', e => { if (!REPLAY.on || document.getElementById('askbox')) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
+addEventListener('keydown', e => { if (!REPLAY.on || document.getElementById('askbox') || (typeof RECAP !== 'undefined' && RECAP.chain)) return; const tag = e.target && e.target.tagName; if ((tag === 'INPUT' && e.target.type === 'text') || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
   STUDIO.keys.add(e.code); if (!STUDIO_KEYS.has(e.code) && !e.code.startsWith('Shift') && !e.code.startsWith('Control')) { e.stopImmediatePropagation(); return; }
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && !e.code.startsWith('Arrow') && !e.code.startsWith('Page') && e.code !== 'Comma' && e.code !== 'Period') return;
   const c = e.code, sh = e.shiftKey, R = REPLAY;

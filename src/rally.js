@@ -333,7 +333,7 @@ function rallyGoto() { rallyPick(); if (DRIVE.plane || DRIVE.hoe) { DRIVE.plane 
 function rallyGrid(n) { const out = []; for (let k = 0; k < n; k++) { const row = Math.floor(k / 2), side = n === 1 ? 0 : (k % 2 ? 2.6 : -2.6); out.push({ back: 14 + row * 9, side }); } return out; }
 function startRallyRace() { rallyGoto(); const laps = +(S.rallyLaps || 3), d = rallyDir(), nAI = S.aiOn === false ? 0 : clamp(+(S.aiCount || 1), 0, 7), grid = rallyGrid(nAI + 1);
   /* the teaching first race: you alone on the line, the others strung out up the road ahead for you to hunt down */
-  const teach = !!RALLY.teachNext; RALLY.teachNext = false; if (teach) for (let k = 0; k < nAI; k++) grid[k] = { back: 14 - 38 * (nAI - k), side: k % 2 ? 2.6 : -2.6 }; if (teach) grid[nAI] = { back: 14, side: 0 };
+  const teach = !!RALLY.teachNext; RALLY.teachNext = false; if (teach) for (let k = 0; k < nAI; k++) grid[k] = { back: 14 - 26 * (nAI - k), side: k % 2 ? 2.6 : -2.6 }; if (teach) grid[nAI] = { back: 14, side: 0 };
   aiClear(); const at = (g) => { const sp = rallyStartPose(g.back), p = sp.p; return { x: p.x + p.n[0] * g.side * d, z: p.z + p.n[1] * g.side * d, yaw: sp.yaw, i: sp.i }; };
   for (let k = 0; k < nAI; k++) { const g = grid[k], q = at(g), A = makeAI(q.x, q.z, q.yaw, k); Object.assign(A, { idx: q.i, prog: -g.back }); AIS.push(A); }
   const gp = grid[nAI], q = at(gp); placeTruck(q.x, q.z, q.yaw);
@@ -380,8 +380,10 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
       else say('Bogged: rev it before you drop it', 1.6); } R.wasPark = TRUCK.park; }
   if (R.st === 'done') { R.t -= dt; R.clock += dt; el.innerHTML = ban + R.finalHtml + rallyBoard(R);
     /* three seconds after the finish: the results go over a recap of the race (switch) */
-    if (!R.recapped && R.clock - R.finishClock > 3) { R.recapped = true; const go = () => { if (S.raceRecap !== false && typeof recapStart === 'function' && RALLY.race === R) recapStart(R); else R.t = Math.min(R.t, 2); };
-      /* YOU WON! and the podium first, then the high-score table, then the recap */ const hs = () => typeof hiscoreStart === 'function' ? hiscoreStart(R, go) : go(), pay = () => typeof payoutStart === 'function' && careerOn() ? payoutStart(R, hs) : hs(); if (typeof ceremonyStart === 'function') ceremonyStart(R, pay); else pay(); return; }
+    if (!R.recapped && R.clock - R.finishClock > 3) { R.recapped = true;
+      /* straight into the replay; YOU WON! / the podium, the payout and the high-score table come when you leave it (Race again, Courses...) */
+      const chain = done => { const hs = () => typeof hiscoreStart === 'function' ? hiscoreStart(R, done) : done(), pay = () => typeof payoutStart === 'function' && careerOn() ? payoutStart(R, hs) : hs(); if (typeof ceremonyStart === 'function') ceremonyStart(R, pay); else pay(); };
+      if (S.raceRecap !== false && typeof recapStart === 'function' && RALLY.race === R) { R.after = chain; recapStart(R); } else chain(() => { R.t = Math.min(R.t, 2); }); return; }
     if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on) && !(typeof CER !== 'undefined' && CER.on) && !(typeof HS !== 'undefined' && HS.on) && !(typeof PAY !== 'undefined' && PAY.on)) stopRallyRace(); return; }
   R.clock += dt;
   if (R.spectate) { TRUCK.park = true; const A = AIS.reduce((a, b) => b.prog > a.prog ? b : a); if (AIS.every(a => a.done)) { R.st = 'done'; R.t = 8; R.finishClock = R.clock; announce('Finish!'); R.finalHtml = `<div style="font-size:15px">AI practice done · fastest lap ${fmtT(Math.min(...AIS.map(a => a.bestLap || 1e9)))}</div>`; return; }
