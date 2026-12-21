@@ -43,7 +43,7 @@ function raceMenuInit() {
   { const sr = stopRallyRace; stopRallyRace = function () { sr(); if (!MENU.busy) raceMenuShow(); }; }
   const m = document.createElement('div'); m.id = 'racemenu'; MENU.el = m; document.body.append(m);
   const back = document.createElement('button'); back.id = 'racemenuback'; back.textContent = '☰ Courses'; back.onclick = () => stopRallyRace(); document.body.append(back); MENU.back = back;
-  addEventListener('keydown', e => { if (!MENU.open) return; const n = COURSES.length;
+  addEventListener('keydown', e => { if (!MENU.open || (typeof GM !== 'undefined' && GM.show)) return; const n = COURSES.length;
     if (e.code === 'ArrowDown') { raceMenuPick((MENU.i + 1) % n); e.preventDefault(); } else if (e.code === 'ArrowUp') { raceMenuPick((MENU.i + n - 1) % n); e.preventDefault(); }
     else if (e.code === 'Enter') { raceMenuGo(); e.preventDefault(); } e.stopPropagation(); }, true);
   raceMenuShow(); }
@@ -123,7 +123,7 @@ function raceMenuGo() { if (!MENU.open) return; MENU.open = false; if (MENU.map2
   setS('rallyLaps', MENU.laps); setS('aiOn', MENU.ai !== '0'); if (MENU.ai !== '0') setS('aiCount', MENU.ai);
   try { startRallyRace(); } finally { MENU.busy = false; } }
 /* a controller works the menu: up and down choose, the bottom face button (Cross) starts. Only polled while the menu is open */
-function raceMenuPad() { if (!MENU.open) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return;
+function raceMenuPad() { if (!MENU.open || (typeof GM !== 'undefined' && GM.show)) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return;
   const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ay = gp.axes[1] || 0, now = { up: b(12) || ay < -.6, down: b(13) || ay > .6, go: b(0) }, was = MENU.pad, n = COURSES.length; MENU.pad = now;
   if (now.down && !was.down) raceMenuPick((MENU.i + 1) % n); if (now.up && !was.up) raceMenuPick((MENU.i + n - 1) % n); if (now.go && !was.go) raceMenuGo(); }
 /* scenery this build leaves out is never built */
