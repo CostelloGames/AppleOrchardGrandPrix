@@ -26,6 +26,7 @@ setInterval(gmSync, 120);
 function gmItems() { const C = typeof careerOn === 'function' && careerOn();
   if (GM.page === 'tracks') return [{ t: 'LOOK: ◀ ' + ((rtMap() || {}).name || '').toUpperCase() + ' ▶', sm: 1, look: 1, f: () => gmLook(1) }, ...COURSES.map((c, i) => ({ t: c.name.toUpperCase(), on: MENU.i === i, f: () => { raceMenuPick(i); gmDraw(); }, go: () => { raceMenuPick(i); raceMenuGo(); } })), { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
   if (GM.page === 'options') return [
+    { t: 'BASE MODE: ' + (S.baseMode ? 'ON (FASTEST)' : 'OFF (ALL EFFECTS)'), sm: 1, f: () => { setS('baseMode', !S.baseMode); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); } },
     { t: 'QUALITY: ' + (S.raceHigh ? 'HIGH' : 'BASELINE'), sm: 1, f: () => { setS('raceHigh', !S.raceHigh); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); } },
     { t: 'LAPS: ' + MENU.laps, sm: 1, f: () => { const L = ['1', '3', '5']; MENU.laps = L[(L.indexOf(String(MENU.laps)) + 1) % L.length]; gmDraw(); } },
     { t: 'OPPONENTS: ' + MENU.ai, sm: 1, f: () => { MENU.ai = String((+MENU.ai + 1) % 8); gmDraw(); } },

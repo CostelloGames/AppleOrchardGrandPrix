@@ -655,7 +655,7 @@ const OBJ_FS = `
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
-  uniform sampler2D uGT0; uniform sampler2D uGT1; uniform sampler2D uGT2; uniform vec4 uGTon;
+  uniform float uRuts; uniform sampler2D uGT0; uniform sampler2D uGT1; uniform sampler2D uGT2; uniform vec4 uGTon;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
   vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
@@ -708,14 +708,14 @@ const GROUND_FS = `
     if (uSkin > .5) { float two = step(.5, n5 + (n2 - .5) * .35); vec3 sc = mix(uSk[0], uSk[1], two);
       if (m == 24.) sc = mix(uSk[2], uSk[2] * .86, step(.5, n3));
       if (m == 21.) { if (uSkin > 1.5) { float t = clamp(d / max(edge, .01), 0., .999), k = floor(t * 4.); sc = hue3(k / 4. * .8 + (vW.x + vW.z) * .004) * (k == 3. ? 1.15 : .95) + .08; }
-        else { sc = uSk[3]; if (abs(d - .86) < .26) sc = uSk[4]; if (isWood > .5) sc = mix(uSk[3] * woodF, uSk[4] * (.9 + .2 * n), woodDust); } }
+        else { sc = uSk[3]; if (uRuts > .5 && abs(d - .86) < .26) sc = uSk[4]; if (isWood > .5) sc = mix(uSk[3] * woodF, uSk[4] * (.9 + .2 * n), woodDust); } }
       if (m == 22. || m == 40.) sc = uSk[5]; if (m == 23.) sc = min(uSk[5] * 1.18, vec3(1.)); if (m == 25.) sc = uSk[6] * (two > .5 ? 1. : .9);
       /* wet ground (a wet look, or rain): ragged damp patches and a wet margin round every patch of water/mud, where dirt goes darker and
          richer, sand goes damp, and the wheel ruts hold puddles. The tyres throw water exactly where this paints it wet (splash.js wetAt) */
       if (uWetL > .01 && m != 22. && m != 40. && m != 23. && m != 25. && m != 24.) {
         float pt = smoothstep(.5, .66, vn(vW.xz * .05) * .6 + vn(vW.xz * .17 + vec2(3., 1.)) * .4), halo = smoothstep(.12, .36, mud), wt = uWetL * max(pt, halo);
         if (wt > .02) { float lu = dot(sc, vec3(.333)); sc = clamp(mix(vec3(lu), sc, 1. + .5 * wt), 0., 1.) * (1. - .42 * wt);
-          if (m == 21. && uSkin < 1.5 && abs(d - .86) < .2 && wt > .6 && vn(vW.xz * .6) > .7) { sc = uSk[5] * .92; m = 23.; } } }
+          if (m == 21. && uSkin < 1.5 && uRuts > .5 && abs(d - .86) < .2 && wt > .6 && vn(vW.xz * .6) > .7) { sc = uSk[5] * .92; m = 23.; } } }
       else if (uWetL > .01 && (m == 22. || m == 40.) && uWetL < 1.5) sc *= 1. - .12 * uWetL;   /* mud a shade darker when it's wet */
       /* the ground textures (grass, dirt road, sand): their detail and their height's light and shade laid over the look's own colours, fading out in the distance */
       if (uGTon.x > .5 && m != 23.) { float fa = uGTon.z * (1. - smoothstep(50., 190., dist)); if (fa > .01) { vec4 tx; vec2 p;

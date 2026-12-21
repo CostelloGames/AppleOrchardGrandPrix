@@ -145,12 +145,13 @@ function wrapTex(gl, id) { if (WRAP.tex[id]) return WRAP.tex[id]; const L = SKIN
   if (!imgOK(I[0]) || !imgOK(I[1]) || (I[2] && !imgOK(I[2]))) return null; WRAP.tex[id] = texRGBH(gl, 12, I[0], I[1], 1536, 1024, false);
   if (I[2]) { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, I[2]); for (const [a, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, v); gl.activeTexture(gl.TEXTURE0); WRAP.glow[id] = t; }
   return WRAP.tex[id]; }
-function myWrapBind(gl, U, mine) { if (!U.uMySkin) return; const id = mine && S.raceBody === 'rally' ? myWrapId() : null, t = id ? wrapTex(gl, id) : null;
+function myWrapBind(gl, U, mine) { if (!U.uMySkin) return; gl.uniform1i(U.uMySkinTex, 12); if (U.uMyGlowTex) gl.uniform1i(U.uMyGlowTex, 13); const id = mine && S.raceBody === 'rally' ? myWrapId() : null, t = id ? wrapTex(gl, id) : null;
   if (!t) { gl.uniform4f(U.uMySkin, 0, 0, 0, 0); return; } gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uMySkinTex, 12);
   const gw = WRAP.glow[id]; if (gw) { gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, gw); gl.uniform1i(U.uMyGlowTex, 13); } gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uMySkin, 1, gw ? 1 : 0, 0, 0); }
 /* ===== ground textures: grass (open ground and woods), dirt (the road), sand (open ground on the sandy looks) ===== */
 const GTEX = { t: null, img: null };
-function groundTexBind(gl, U) { if (!U.uGTon) return; if (S.raceGroundTex === false) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
+function groundTexBind(gl, U) { if (!U.uGTon) return; gl.uniform1i(U.uGT0, 14); gl.uniform1i(U.uGT1, 15); gl.uniform1i(U.uGT2, 8);   /* always point these at their own units, even when off: left at unit 0 they would read the screen being drawn */
+  if (S.raceGroundTex === false) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
   if (!GTEX.t) { const I = GTEX.img || (GTEX.img = ['grass', 'dirt', 'sand'].map(k => [imgOf(GROUND_TEX[k][0]), imgOf(GROUND_TEX[k][1])])); if (I.some(p => !imgOK(p[0]) || !imgOK(p[1]))) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
     GTEX.t = I.map((p, i) => texRGBH(gl, [14, 15, 8][i], p[0], p[1], 512, 512, true)); }
   [14, 15, 8].forEach((u, i) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, GTEX.t[i]); }); gl.uniform1i(U.uGT0, 14); gl.uniform1i(U.uGT1, 15); gl.uniform1i(U.uGT2, 8); gl.activeTexture(gl.TEXTURE0);
