@@ -655,7 +655,7 @@ const OBJ_FS = `
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
-  uniform float uRuts; uniform sampler2D uGT0; uniform sampler2D uGT1; uniform sampler2D uGT2; uniform vec4 uGTon;
+  uniform float uRuts; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
   vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
@@ -718,12 +718,17 @@ const GROUND_FS = `
           if (m == 21. && uSkin < 1.5 && uRuts > .5 && abs(d - .86) < .2 && wt > .6 && vn(vW.xz * .6) > .7) { sc = uSk[5] * .92; m = 23.; } } }
       else if (uWetL > .01 && (m == 22. || m == 40.) && uWetL < 1.5) sc *= 1. - .12 * uWetL;   /* mud a shade darker when it's wet */
       /* the ground textures (grass, dirt road, sand): their detail and their height's light and shade laid over the look's own colours, fading out in the distance */
-      if (uGTon.x > .5 && m != 23.) { float fa = uGTon.z * (1. - smoothstep(50., 190., dist)); if (fa > .01) { vec4 tx; vec2 p;
-          if (m == 21.) { p = vW.xz / 5.; tx = texture(uGT1, p); tx.rgb /= vec3(.570, .428, .273); }
-          else if (uGTon.y > .5 && m != 24.) { p = vW.xz / 6.; tx = texture(uGT2, p); tx.rgb /= vec3(.857, .708, .464); }
-          else { p = vW.xz / 4.; tx = texture(uGT0, p); tx.rgb /= vec3(.358, .492, .212); }
-          float hb = (m == 21. ? texture(uGT1, p + vec2(.004, -.004)).a : uGTon.y > .5 && m != 24. ? texture(uGT2, p + vec2(.004, -.004)).a : texture(uGT0, p + vec2(.004, -.004)).a);
-          vec3 det = clamp(tx.rgb, .45, 1.7) * clamp(1. + (tx.a - hb) * 4., .7, 1.3); sc *= mix(vec3(1.), det, fa); } }
+      /* the ground textures: detail and their height's light and shade laid over the look's own colours, fading out in the distance.
+         Layers: 0 grass, 1 dirt road, 2 sand, 3 gravel, 4 mud, 5 rock, 6 black lava rock, 7 snow, 8 heather, 9 wet sand.
+         uGTk: x = the look's open ground, y = its rock, z = 1 where sand goes wet by the water */
+      if (uGTon.x > .5 && m != 23.) { float fa = uGTon.z * (1. - smoothstep(50., 190., dist)); if (fa > .01) {
+          float L = uGTk.x, sz = 4.;
+          if (m == 21.) L = gravel > .5 ? 3. : 1.; else if (m == 22. || m == 40.) L = 4.; else if (m == 25.) L = uGTk.y; else if (m == 24.) L = uGTk.x == 8. ? 8. : 0.;
+          if (L == 2. && uGTk.z > .5 && (smoothstep(.12, .36, mud) + uWetL * .6 > .5)) L = 9.;   /* damp sand at the water's edge, or in the wet */
+          if (uSnow > .5 && m != 21. && m != 25.) L = 7.;
+          sz = L == 1. ? 5. : L == 2. || L == 9. ? 6. : L == 3. ? 3. : L == 5. ? 7. : L == 6. ? 6. : L == 7. ? 8. : L == 4. ? 5. : 4.;
+          int li = int(L + .5); vec2 p = vW.xz / sz; vec4 tx = texture(uGTA, vec3(p, L)); float hb = texture(uGTA, vec3(p + vec2(.004, -.004), L)).a;
+          vec3 det = clamp(tx.rgb / max(uGTm[li], vec3(.05)), .45, 1.7) * clamp(1. + (tx.a - hb) * 4., .7, 1.3); sc *= mix(vec3(1.), det, fa); } }
       c = sc; }
     { float fp = smoothstep(220., 520., dist); c = mix(c, uSkin > .5 ? uSk[7] : vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain colour, left for the haze to tint */
     o = vec4(c, m / 255.); }`;

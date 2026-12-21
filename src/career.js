@@ -148,12 +148,23 @@ function wrapTex(gl, id) { if (WRAP.tex[id]) return WRAP.tex[id]; const L = SKIN
 function myWrapBind(gl, U, mine) { if (!U.uMySkin) return; gl.uniform1i(U.uMySkinTex, 12); if (U.uMyGlowTex) gl.uniform1i(U.uMyGlowTex, 13); const id = mine && S.raceBody === 'rally' ? myWrapId() : null, t = id ? wrapTex(gl, id) : null;
   if (!t) { gl.uniform4f(U.uMySkin, 0, 0, 0, 0); return; } gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uMySkinTex, 12);
   const gw = WRAP.glow[id]; if (gw) { gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, gw); gl.uniform1i(U.uMyGlowTex, 13); } gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uMySkin, 1, gw ? 1 : 0, 0, 0); }
-/* ===== ground textures: grass (open ground and woods), dirt (the road), sand (open ground on the sandy looks) ===== */
+/* ===== ground textures: ten layers in one texture array (grass, dirt road, sand, gravel, mud, rock, black lava rock, snow, heather, wet sand);
+   each look picks its open ground and its rock ===== */
 const GTEX = { t: null, img: null };
-function groundTexBind(gl, U) { if (!U.uGTon) return; gl.uniform1i(U.uGT0, 14); gl.uniform1i(U.uGT1, 15); gl.uniform1i(U.uGT2, 8);   /* always point these at their own units, even when off: left at unit 0 they would read the screen being drawn */
+function gtLookKinds() { const K = rtMap(), k = K.scen ? K.scen.k : '', n = K.name || '';
+  const open = /Snow|Glacier/.test(n) ? 7 : /Highland|Romania/.test(n) ? 8 : /Toxic/.test(n) ? 4 : /Moon|Red rover/.test(n) ? 3 : /^(Volcano|Hell)$/.test(n) ? 6
+    : (['palm', 'tropic', 'cactus', 'arizona'].includes(k) && n !== 'Jungle') || /Beach|Desert|Lava island/.test(n) ? 2 : 0;
+  const rock = /Volcano|Hell|Lava island/.test(n) ? 6 : 5; return [open, rock, open === 2 ? 1 : 0]; }
+function groundTexBind(gl, U) { if (!U.uGTon) return; gl.uniform1i(U.uGTA, 14);   /* always point it at its own unit, even when off: left at unit 0 it would read the screen being drawn */
   if (S.raceGroundTex === false) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
-  if (!GTEX.t) { const I = GTEX.img || (GTEX.img = ['grass', 'dirt', 'sand'].map(k => [imgOf(GROUND_TEX[k][0]), imgOf(GROUND_TEX[k][1])])); if (I.some(p => !imgOK(p[0]) || !imgOK(p[1]))) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
-    GTEX.t = I.map((p, i) => texRGBH(gl, [14, 15, 8][i], p[0], p[1], 512, 512, true)); }
-  [14, 15, 8].forEach((u, i) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, GTEX.t[i]); }); gl.uniform1i(U.uGT0, 14); gl.uniform1i(U.uGT1, 15); gl.uniform1i(U.uGT2, 8); gl.activeTexture(gl.TEXTURE0);
-  const K = rtMap(), k = K.scen ? K.scen.k : '', sandy = ['palm', 'tropic', 'cactus', 'arizona'].includes(k) || /Beach|Desert|Lagoon|Coral|Sunset|cove|Pineapple|Turquoise|Jamaica|Paradise|Lava island/i.test(K.name || '');
-  gl.uniform4f(U.uGTon, 1, sandy ? 1 : 0, (S.raceGroundTexAmt ?? 80) / 100, 0); }
+  if (!GTEX.t) { const I = GTEX.img || (GTEX.img = GROUND_TEX.map(r => [imgOf(r[1]), imgOf(r[2])])); if (I.some(p => !imgOK(p[0]) || !imgOK(p[1]))) { gl.uniform4f(U.uGTon, 0, 0, 0, 0); return; }
+    const N = 512, cv = document.createElement('canvas'); cv.width = N; cv.height = N; const g = cv.getContext('2d', { willReadFrequently: true }), all = new Uint8Array(N * N * 4 * I.length);
+    I.forEach((p, l) => { g.clearRect(0, 0, N, N); g.drawImage(p[0], 0, 0, N, N); const A = g.getImageData(0, 0, N, N).data; g.clearRect(0, 0, N, N); g.drawImage(p[1], 0, 0, N, N); const B = g.getImageData(0, 0, N, N).data;
+      for (let i = 0; i < A.length; i += 4) A[i + 3] = B[i]; all.set(A, l * N * N * 4); });
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, N, N, I.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, all); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.activeTexture(gl.TEXTURE0); GTEX.t = t;
+    GTEX.m = new Float32Array(GROUND_TEX.flatMap(r => r[3])); }
+  gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D_ARRAY, GTEX.t); gl.activeTexture(gl.TEXTURE0); if (U.uGTm) gl.uniform3fv(U.uGTm, GTEX.m);
+  const k = gtLookKinds(); if (U.uGTk) gl.uniform4f(U.uGTk, k[0], k[1], k[2], 0); gl.uniform4f(U.uGTon, 1, 0, (S.raceGroundTexAmt ?? 80) / 100, 0); }
