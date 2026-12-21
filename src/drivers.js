@@ -84,7 +84,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
   /* in the cab, live: when you look round, so does he (behind you = the mirror: eyes to the right as you see him) */
   if (typeof EJ !== 'undefined' && EJ.cut && EJ.cut.k === k && !REPLAY.on) st = Object.assign({}, st, { face: TIME - EJ.cut.t0 < 1.1 ? 2 : 3 });   /* the reaction shot: a gasp, then a laugh */
   if (typeof CINE !== 'undefined' && CINE.on && CINE.face[k] !== undefined) st = Object.assign({}, st, { face: CINE.face[k] }); { const af = typeof actFace === 'function' ? actFace(k) : 0; if (af) st = Object.assign({}, st, { face: af }); }   /* a soda or a cigarette on the go */   /* the race-day film picks their faces */
-  if (k === 0 && S.camMode === 'cab' && !REPLAY.on && rec) { const y = Math.atan2(Math.sin(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)), Math.cos(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)));
+  if (k === 0 && S.camMode === 'cab' && !REPLAY.on && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 3.5 && rec) { const y = Math.atan2(Math.sin(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)), Math.cos(CAM.oyaw + (CAM.lookBack ? Math.PI : 0)));
     if (Math.abs(y) > .6 && [0, 4, 7, 8, 9, 14, 42, 44, 45].includes(st.face || 0)) { st = Object.assign({}, st, { face: Math.abs(y) > 2.6 ? (drvDart(TIME, 0) ? 42 : st.face) : Math.abs(y) > 1.7 ? (y > 0 ? 44 : 45) : y > 0 ? 9 : 8 }); } }   /* behind you: the mirror; back over a shoulder: that shoulder */
   if (!rec && T.wheels) { const fr = T.wheels.filter(w => w.front); st.steer = fr.length ? clamp(fr.reduce((s, w) => s + (w.steer || 0), 0) / fr.length / .55, -1, 1) : 0; }
   const skin = k === 0 ? drvMyRow() : rtSkinOf(false, k - 1), seats = [[-.12, 1.43, -.36, 0]]; if (skin === 18) seats.push([-.12, 1.43, .36, 1]);
@@ -104,7 +104,7 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
-    { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on; try { drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, false); } finally { DRV_NO34 = false; }   /* the cab camera sits in the middle of the cab, so the driver is always there beside it */ }
+    { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 3.5; try { drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, false); } finally { DRV_NO34 = false; }   /* the cab camera sits in the middle of the cab, so the driver is always there beside it */ }
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
