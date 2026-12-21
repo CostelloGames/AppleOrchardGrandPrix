@@ -21,9 +21,14 @@ const GFX_ON = { rim: 100, lite: false, raceHigh: true, raceShadows: true, shado
   raceScenery: true, raceExtras: true, raceBridgeStyle: true, raceGroundTex: true, raceDrivers: true, raceDeluxe: true, raceHabits: true, raceTorso: true, raceFlyBodies: true, raceRagdoll: true,
   sound3d: true, citySound: true, cityWords: true, beamGlow: 100, raceGroundTexAmt: 80 };
 const GFX_MAX = { ...GFX_ON, raceGroundTexAmt: 100, lampSlots: 40, mudSpray: 100, beads: 100, gfxMax: true };
-const GFX_NAMES = { basic: 'BASIC', max: 'MAX', allon: 'ALL ON', alloff: 'ALL OFF' };
+const GFX_NAMES = { mine: 'MINE', basic: 'BASIC', max: 'MAX', allon: 'ALL ON', alloff: 'ALL OFF' };
 const GFX_DECENT = { rim: 100, raceScenery: true, raceShade: true, raceBridgeStyle: true, raceDrivers: true, raceDeluxe: true, raceTorso: true, beamGlow: 100 };   /* what Basic keeps so it still looks good */
+/* MINE: your own settings, as they were before Base mode or any preset changed them. Every time you step from your own settings to a preset, they are saved first */
+function gfxMineSave() { const M = {}; for (const k of new Set([...Object.keys(BASE_SET), ...Object.keys(GFX_MAX), ...Object.keys(GFX_OFF_MORE), ...Object.keys(GFX_DECENT), 'rimWidth', 'raceRuts', 'baseMode'])) M[k] = S[k]; store.set('gfxMine', M); }
+function gfxMineGet() { const M = store.get('gfxMine', null); if (M) return M; const K = store.get('baseKeep', null); return K ? { ...K, baseMode: false } : null; }   /* before this existed: what Base mode saved when it first switched on */
 function gfxPreset(p) {
+  if (p === 'mine') { const M = gfxMineGet(); S.baseMode = false; if (M) for (const k in M) if (M[k] !== undefined && k !== 'baseMode') setS(k, M[k]); S.gfxMax = !!(M && M.gfxMax); S.gfxPreset = gfxPreset.last = 'mine'; store.set('orchardSettings', S); return; }
+  if (gfxPreset.last === 'mine' || gfxPreset.last === 'custom') gfxMineSave();
   if (p === 'alloff') store.set('lookKeep', [S.raceMap, S.raceSky]); else if (gfxPreset.last === 'alloff') { const L = store.get('lookKeep', null); if (L) { setS('raceMap', L[0] ?? 0); setS('raceSky', L[1] ?? 0); } }
   if (p === 'basic') { S.gfxMax = false; if (S.baseMode) baseApply(true); else setS('baseMode', true); for (const k in GFX_DECENT) setS(k, GFX_DECENT[k]); }
   else { if (S.baseMode) { S.baseMode = false; }   /* leaving Base mode for a preset: the preset's own values win, nothing is put back */

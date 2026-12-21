@@ -740,7 +740,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform float uPaintGl; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
+  uniform float uPaintGl; uniform float uMaxL; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -859,26 +859,27 @@ const POST_FS = `
       /* flat light: the sky's fill, the sun or moon unless something blocks it, the headlights and lamps; no shading by surface angle */
       float vis = lightVis(P);
       float wk = whK(P), ind = max(indoor(P), 1. - wk); float nsh = 1.;   /* the racing game: trucks, signs and people are brighter on the faces turned to the sun and darker on the ones turned away (the ground keeps its flat light) */
-      if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); if (uCel > .5) nsh = nsh > .93 ? 1.14 : nsh > .74 ? .9 : .62; } }   /* cartoon shading: three flat steps of light */
+      if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); if (uMaxL > .5) nsh = .38 + 1.05 * clamp(dot(Ng, uSun) * .9 + .25, 0., 1.); if (uCel > .5 && uMaxL < .5) nsh = nsh > .93 ? 1.14 : nsh > .74 ? .9 : .62; } }   /* cartoon shading: three flat steps of light */
       vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * nsh * mix(1. - uShadowDark, 1., uCel > .5 ? step(.5, vis) : vis) * (1. - .6 * indoor(P))) * wk;
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
       /* MAX graphics: truck paint is glossy, and soaked when it's wet: darker, the sun a hard highlight on it (only where the sun reaches), the sky mirrored in it */
-      if (uPaintGl > 0. && mat == 1.) { vec3 Nn = normalize(cross(dFdx(P), dFdy(P))); if (dot(Nn, V) > 0.) Nn = -Nn; vec3 Rf = reflect(V, Nn); float w = clamp(uPaintGl - .15, 0., 1.);
-        float spk = pow(max(0., dot(Rf, uSun)), mix(26., 90., w));
+      if (uPaintGl > 0. && mat == 1.) { vec3 Nn = normalize(cross(dFdx(P), dFdy(P))); if (dot(Nn, V) > 0.) Nn = -Nn; vec3 Rf = reflect(V, Nn); if (abs(Nn.y) < .6) Rf = normalize(Rf + vec3(0., (fract(P.y / 1.3 + .15) - .5) * .9, 0.));   /* the body's curve: the flat panels bend the reflection, so the horizon runs along the doors */ float w = clamp(uPaintGl - .15, 0., 1.);
+        float spk = pow(max(0., dot(Rf, uSun)), mix(14., 60., w));
         /* reflections: follow the bounced line out from the paint; the first thing on screen it passes behind (another truck, a person, a tree) shows in the paint, else the sky */
-        vec3 refl = sky(Rf) * clamp(Nn.y + .5, .25, 1.); float jr = .5;
+        vec3 refl = Rf.y > -.02 ? sky(Rf) : mix(uAmbC * .9 + uKeyC * .35, uAmbC * .5, clamp(-Rf.y * 3., 0., 1.));   /* nothing on screen in the way: the sky above the horizon, the dark ground below it, so a hard horizon line runs along the doors like on a real car */ float jr = .5;
         for (int k = 1; k <= 18; k++) { float t = (float(k) + jr) * (float(k) + jr) * .05; vec4 c4 = uVP * vec4(P + Nn * .04 + Rf * t, 1.); if (c4.w <= .1) break; vec2 su = c4.xy / c4.w * .5 + .5;
           if (su.x < 0. || su.y < 0. || su.x > 1. || su.y > 1.) break; float dq = texture(uD, su).r; if (dq >= 1.) continue; float Lq = lin(dq);
           if (c4.w > Lq + .03 && c4.w < Lq + .6 + t * .15) { vec4 a2 = texture(uA, su); refl = a2.rgb * (uAmbC + uKeyC * .9); break; } }
-        float fres = .07 + .6 * pow(1. - abs(dot(V, Nn)), 4.);
-        col = col * (1. - .2 * w) + uKeyC * spk * vis * (.5 + 2.2 * w) + refl * fres * (.55 + .9 * w); }
+        float fres = .3 + .6 * pow(1. - abs(dot(V, Nn)), 3.);
+        float star = pow(max(0., dot(Rf, uSun)), 400.);   /* the hard pin-point glint, white hot */
+        col = col * (1. - .2 * w - fres * .35) + uKeyC * spk * vis * (1.4 + 3. * w) + vec3(1.,.97,.9) * star * vis * 6. * length(uKeyC) + refl * fres * (.9 + 1. * w); }
       /* moon rim: if the pixel toward the moon is farther away or sky, this pixel is an edge the moon catches */
       float rim = 0.; float myL = lin(d);
       float dBack = texture(uD, lbc(vUV - uMoonDir2 * px)).r; float slope = dBack >= 1. ? 0. : max(0., myL - lin(dBack));
       for (int k = 1; k <= 3; k++){ if (float(k) > uRimW) break; vec2 q = lbc(vUV + uMoonDir2 * px * float(k)); float dq = texture(uD, q).r;
-        if (dq >= 1. || lin(dq) - myL > slope * float(k) * 2.5 + .3 + myL * .03) { rim = 1. - float(k-1)*.3; break; } }
+        if (dq >= 1. || lin(dq) - myL > (uMaxL > .5 && (mat == 95. || mat == 1. || mat == 50.) ? slope * float(k) * 1.5 + .07 + myL * .012 : slope * float(k) * 2.5 + .3 + myL * .03)) { rim = 1. - float(k-1)*.3; break; } }
       if (mat != 50.) col += uRimC * rim * uRim * shine(mat) * (.5 + .5*alb.g/max(.2,alb.g)) * (vis * .7 + .3) * (1. - ind);
       /* Family Portrait's edge light, on the sprite visitor (material 50): a bright line along the side facing each headlight or lamp,
          strongest when the light is behind it, gone when it's lit straight from the camera's side */

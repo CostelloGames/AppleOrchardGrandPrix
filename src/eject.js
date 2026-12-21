@@ -75,10 +75,13 @@ function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n+
   SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1]; SPR.p[o + 2] = p[2] + Math.sin(a) * .25; SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = up * (.5 + Math.random()); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
   SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
 /* one hit on the ground: a pop of dust the size of the hit; on Blood, little drops of blood as well, only from a hard hit, more the harder it was */
-function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { } if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
+function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { }
+  /* the crowd's joke and the cutaway don't depend on the dust being switched on */
+  if (ejQuick() && m.t === 0 && !REPLAY.on && ev.k === 0 && !ev.pas) { if (typeof quipShow === 'function') quipShow(ev); ejCutStart(m.p); }
+  if (S.raceSpray === false || typeof SPR === 'undefined') return; const p = [m.p[0], m.p[1] + .15, m.p[2]], v = V.mul(m.dir, 2), cols = splatCols(m.p), big = m.vi > 6;
   const giant = ejQuick() && m.t === 0, n = giant ? 110 : Math.round(clamp(8 + m.vi * 4.5, 8, 70));   /* the quick landing: one giant poof */
   for (let k = 0; k < n; k++) puff(p, v, cols[k % 3], giant ? 6.5 : big ? 4.2 : 1.8, giant ? 7.5 : big ? 6 : 2.6, giant ? 1.5 : big ? 1.1 : .7, giant ? .8 : big ? .55 : .3);
-  if (giant && !REPLAY.on && ev.k === 0 && !ev.pas) { if (typeof quipShow === 'function') quipShow(ev); ejCutStart(m.p); }
+
   const sev = ejSev(m.vi); if ((S.raceSplat || 'Dirt') === 'Blood' && sev > 0) { const nb = Math.round(25 + sev * 140); for (let k = 0; k < nb; k++) puff([p[0], p[1] + .1, p[2]], v, BLOOD[k % 3], 2 + sev * 4, 3 + sev * 4, .8, .05); }
   if (!REPLAY.on) EJ.marks.push({ rid: REC.cur && REC.cur.id, p: m.p, dir: m.dir, vi: m.vi, sev: (S.raceSplat || 'Dirt') === 'Blood' ? sev : 0, col: (S.raceSplat === 'Snow' ? [226, 232, 242] : groundCol(m.p)).map(c => c * .62), seed: m.t * 13.7 + ev.t0 }); if (EJ.marks.length > 80) EJ.marks.shift(); }
 EJ.marks = [];

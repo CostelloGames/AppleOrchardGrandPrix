@@ -28,6 +28,7 @@ function gmItems() { const C = typeof careerOn === 'function' && careerOn();
   if (GM.page === 'options') return [
     { t: 'GRAPHICS: ◀ ' + (GFX_NAMES[S.gfxPreset] || 'CUSTOM') + ' ▶', sm: 1, look: 1, gfx: 1, f: () => gmGfx(1) },
     { t: 'SUN: ◀ ' + gmSunName() + ' ▶', sm: 1, look: 1, sun: 1, f: () => gmSun(1) },
+    { t: 'WEATHER: ◀ ' + gmWxName() + ' ▶', sm: 1, look: 1, wx: 1, f: () => gmWx(1) },
     { t: 'QUALITY: ' + (S.raceHigh ? 'HIGH' : 'BASELINE'), sm: 1, f: () => { setS('raceHigh', !S.raceHigh); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); } },
     { t: 'LAPS: ' + MENU.laps, sm: 1, f: () => { const L = ['1', '3', '5']; MENU.laps = L[(L.indexOf(String(MENU.laps)) + 1) % L.length]; gmDraw(); } },
     { t: 'OPPONENTS: ' + MENU.ai, sm: 1, f: () => { MENU.ai = String((+MENU.ai + 1) % 8); gmDraw(); } },
@@ -41,7 +42,10 @@ function gmItems() { const C = typeof careerOn === 'function' && careerOn();
 const GM_SUNS = [['MORNING', 8.5], ['MIDDAY', 12.5], ['AFTERNOON', 15.5], ['GOLDEN HOUR', 17.4], ['SUNDOWN', 17.8]];
 function gmSunName() { const t = +(S.raceTime ?? 15.5); let b = GM_SUNS[0]; for (const s of GM_SUNS) if (Math.abs(s[1] - t) < Math.abs(b[1] - t)) b = s; return b[0]; }
 function gmSun(d) { const i = GM_SUNS.findIndex(s => s[0] === gmSunName()); setS('raceTime', GM_SUNS[(i + d + GM_SUNS.length) % GM_SUNS.length][1]); gmDraw(); }
-function gmGfx(d) { const L = ['basic', 'max', 'allon', 'alloff'], i = L.indexOf(S.gfxPreset); setS('gfxPreset', L[(i + d + L.length) % L.length]); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); }
+const GM_WX = [['DRY', { weatherAuto: false, rainOn: false }], ['LIGHT RAIN', { weatherAuto: false, rainOn: true, rain: 35 }], ['RAIN', { weatherAuto: false, rainOn: true, rain: 70 }], ['DOWNPOUR', { weatherAuto: false, rainOn: true, rain: 100 }], ['CHANGES BY ITSELF', { weatherAuto: true }]];
+function gmWxName() { if (S.weatherAuto) return 'CHANGES BY ITSELF'; if (S.rainOn === false) return 'DRY'; const r = +(S.rain ?? 100); return r < 50 ? 'LIGHT RAIN' : r < 85 ? 'RAIN' : 'DOWNPOUR'; }
+function gmWx(d) { const i = GM_WX.findIndex(w => w[0] === gmWxName()), W = GM_WX[(i + d + GM_WX.length) % GM_WX.length][1]; for (const k in W) setS(k, W[k]); gmDraw(); }
+function gmGfx(d) { const L = ['mine', 'basic', 'max', 'allon', 'alloff'], i = L.indexOf(S.gfxPreset); setS('gfxPreset', L[(i + d + L.length) % L.length]); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); }
 function gmPage(p) { GM.page = p; GM.sel = p === 'tracks' ? MENU.i + 1 : 0; gmDraw(); }
 function gmDraw() { const el = GM.el; if (!el) return; const it = gmItems(); GM.sel = clamp(GM.sel, 0, it.length - 1); const C = typeof careerOn === 'function' && careerOn();
   el.innerHTML = ''; const p = document.createElement('div'); p.className = 'gp'; el.append(p);
@@ -61,4 +65,4 @@ function gmPad() { const gp = [...(navigator.getGamepads ? navigator.getGamepads
 
 /* the map look, right on the game menu: ◀ ▶ (or left/right on it) steps through every look */
 function gmLook(d) { const n = RT_MAPS.length; setS('raceMap', ((+(S.raceMap ?? 0) + d) % n + n) % n); gmDraw(); }
-addEventListener('keydown', e => { if (!GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') (x.gfx ? gmGfx : x.sun ? gmSun : gmLook)(-1); else if (e.code === 'ArrowRight') (x.gfx ? gmGfx : x.sun ? gmSun : gmLook)(1); else return; e.preventDefault(); e.stopPropagation(); }, true);
+addEventListener('keydown', e => { if (!GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(-1); else if (e.code === 'ArrowRight') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(1); else return; e.preventDefault(); e.stopPropagation(); }, true);
