@@ -19,6 +19,16 @@ B. "Apple Racing": bright green and red with apple logos and a big number 1.
 C. "Hellfire": black with flames, glowing orange cracks (needs a glow map).
 D. "Island Surf": white and turquoise with hibiscus flowers and a surf shop sponsor.
 
+=== PART 1B: THE RALLY TRUCK (attach rally_truck_skin_template.png instead) ===
+
+Same request as Part 1, but for the detailed rally truck. This template shows the real truck from four sides: SIDE (used on both sides, front on the right), TOP (from above, front on the right, driver side at the top), REAR and FRONT.
+- Keep the image exactly 1536 x 1024 and every view exactly where it is, same size, same position.
+- Paint only the light grey body panels. Leave the glass, lights, black trim, bumpers, roll bar, chrome and tyres as they are drawn.
+- Remove all text and labels from the finished image.
+- Carry the same design all the way round: the side stripes continue over the hood and roof in the TOP view and across the tailgate in the REAR view.
+- Same extra images as Part 1: a matching greyscale HEIGHT map, and a GLOW map only if something lights up.
+- Same four liveries: Rusty Farm Hauler, Apple Racing, Hellfire, Island Surf.
+
 === PART 2: GROUND TEXTURES ===
 
 I need seamless, tileable ground textures for a racing game, seen straight down from above. Each one 512 x 512 pixels, tiling perfectly on all four edges, no visible repeating features, even lighting (no shadows from one direction, no highlights), slightly stylised so it fits a chunky, colourful game.
