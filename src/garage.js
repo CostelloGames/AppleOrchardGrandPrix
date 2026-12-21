@@ -35,7 +35,7 @@ function garDraw() { const el = GAR.el, C = car(), T = C.truck; el.innerHTML = '
   const tabs = add(el, 'div', '', 'tabs'); for (const t of ['Paint', 'Body', 'Wheels', 'Interior', 'Extras', 'Decals', 'Driver', 'Career']) { const b = add(tabs, 'button', t, GAR.tab === t ? 'on' : ''); b.onclick = () => { garRevert(); GAR.tab = t; garDraw(); }; }
   const sect = t => add(el, 'h2', t), list = (cat, cur, set, sw) => CAT[cat].forEach(it => garItem(el, cat, it, cur === it[0], () => set(it[0]), sw ? sw(it) : null));
   const colourPick = (label, key) => { sect(label); CAR_COLS.forEach(([n, c], i) => garItem(el, 'colour', CAT.colour[i], T[key] === i, () => { T[key] = i; }, c)); };
-  if (GAR.tab === 'Paint') { sect('Condition'); list('cond', T.cond, v => T.cond = v);
+  if (GAR.tab === 'Paint') { sect('Wraps (painted all over; they show on the rally body, Body tab)'); list('wrap', T.wrap || 'none', v => { T.wrap = v; }); sect('Condition'); list('cond', T.cond, v => T.cond = v);
     if (T.cond === 'beat') add(el, 'div', 'Beat-up: your colour with rust and primer patches. A fresh respray unlocks paint jobs and second and third colours.', 'note');
     colourPick('Main colour', 'a');
     if (T.cond === 'fresh') { sect('Paint job'); list('paintjob', T.job, v => T.job = v); colourPick('Second colour', 'b'); colourPick('Third colour', 'c'); } }

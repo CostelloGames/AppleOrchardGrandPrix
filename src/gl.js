@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex;
+  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex;
   uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform sampler2D uDrvTex2; uniform vec2 uDrvTorso; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
@@ -608,6 +608,14 @@ const OBJ_FS = `
       else if (pat == 6.) { if ((side && P.x > -.2 && P.x < 1.05 && P.y < 1.23) || (P.y > 1.26 && P.x > 1.25 && az < .62)) pc = uPaintB.rgb; else if (side && P.y < .74) pc = uPaintC.rgb; }
       else if (pat == 7.) { if (P.y > 1.85 || (P.y > 1.26 && P.x > 1.22)) pc = uPaintB.rgb; else if (side && P.y < .72) pc = uPaintC.rgb; }
       c = pc * sh; m = 1.;
+      /* your own truck's wrap (rally body): the painted template wraps on by direction: side panels take the side view, upward ones the top
+         view, the back and front their own views (the same layout as rally_truck_skin_template.png) */
+      if (uMySkin.x > .5) { vec3 Ns = cross(dFdx(P), dFdy(P)); Ns /= max(length(Ns), 1e-9); vec3 an = abs(Ns); vec2 st;
+        if (an.z >= an.x && an.z >= an.y) st = vec2(40. + (P.x + 2.85) * 255., 52. + (2.15 - P.y) * 255.);
+        else if (an.y >= an.x) st = vec2(40. + (P.x + 2.85) * 140., 580. + (P.z + 1.1) * 140.);
+        else if (P.x < 0.) st = vec2(880. + (P.z + 1.1) * 140., 580. + (2.15 - P.y) * 140.);
+        else st = vec2(1210. + (1.1 - P.z) * 140., 580. + (2.15 - P.y) * 140.);
+        c = texture(uMySkinTex, st / vec2(1536., 1024.)).rgb * clamp(sh, .75, 1.1); }
       /* your own truck: the decals and lettering you placed, on both sides (reading the right way on each) and on the hood */
       if (uMyDecal.x > .5) { vec2 tc = vec2(-1.); if (side && P.y > .45 && P.y < 1.95) tc = vec2((P.z > 0. ? (P.x + 2.65) : (2.55 - P.x)) * 200., (1.95 - P.y) * 200.);
         else if (!side && P.x > .95 && P.y > 1.3 && P.y < 1.5 && az < .92) tc = vec2((.92 - P.z) * 200., 320. + (P.x - .92) * 200.);

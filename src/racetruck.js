@@ -93,7 +93,7 @@ const RT_SKINS = [
   { name: 'Hansom cab', who: 'Gentleman', a: [28, 26, 30], b: [198, 160, 62], c: [112, 20, 36], pat: 39 }];
 /* which paint job a truck wears: yours is the one picked on the menu; the others take the rest in turn. The race number goes with the paint job */
 function rtSkinOf(mine, k) { const me = clamp(Math.round(+(S.raceSkin ?? 0)), 0, 19); return mine ? me : (me + 1 + ((k || 0) % 19)) % 20; }
-function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return;
+function rtPaint(gl, U, cfg, mine, k) { if (!U.uPaint) return; if (typeof myWrapBind === 'function') myWrapBind(gl, U, mine);
   if (typeof myTruckPaint === 'function') { if (mine && myTruckPaint(gl, U)) return; myTruckOff(gl, U); }
   if (RACE.truckStyle === 'square') { const i = rtSkinOf(mine, k), K = RT_SKINS[i]; gl.uniform4f(U.uPaint, K.a[0] / 255, K.a[1] / 255, K.a[2] / 255, S.raceBody === 'rally' ? 2 : 1); gl.uniform4f(U.uPaintB, K.b[0] / 255, K.b[1] / 255, K.b[2] / 255, K.pat + (S.raceHigh ? 100 : 0)); gl.uniform4f(U.uPaintC, K.c[0] / 255, K.c[1] / 255, K.c[2] / 255, 1); if (U.uNum) gl.uniform1f(U.uNum, i + 1); return; }
   let c = LK_COLS[cfg.paint]; if (!c || (mine && cfg.paint === 'Factory cream')) c = RT_BLUE;

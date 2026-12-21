@@ -20,6 +20,7 @@ const CAT = {
   seat: [['stock', 'Stock brown vinyl', 0, null], ['redl', 'Red leather', 300, [150, 26, 24]], ['blackl', 'Black leather', 300, [22, 22, 24]], ['whitel', 'White leather', 300, [226, 222, 214]], ['tan', 'Tan suede', 250, [176, 134, 90]], ['blue', 'Blue cloth', 200, [40, 70, 150]], ['green', 'Racing green', 250, [30, 80, 50]]],
   steer: [['stock', 'Stock black', 0, null], ['red', 'Red', 150, [180, 30, 30]], ['wood', 'Wood', 300, [120, 72, 36]], ['chrome', 'Chrome', 350, [210, 214, 220]], ['white', 'White', 150, [230, 230, 226]], ['gold', 'Gold', 500, [214, 172, 60]]],
   acc: [['lightbar', 'Roof light bar', 700], ['bullbar', 'Bull bar', 500], ['rack', 'Roof rack', 400], ['snorkel', 'Snorkel', 450], ['flaps', 'Mud flaps', 150], ['spare', 'Spare tyre in the bed', 300], ['antenna', 'CB antenna', 120]],
+  wrap: [['none', 'No wrap (your paint)', 0], ['farm', 'Rusty Farm Hauler wrap', 600], ['surf', 'Island Surf wrap', 900], ['hell', 'Hellfire wrap', 1200], ['apple', 'Apple Racing wrap', 1200]],
   sticker: [['apple', 'Golden apple', 100], ['flame', 'Flames', 150], ['star', 'Star', 75], ['bolt', 'Lightning bolt', 100], ['skull', 'Skull', 150], ['flag', 'Chequered flag', 100], ['heart', 'Heart', 75], ['paw', 'Paw print', 100], ['roundel', 'Number roundel', 120], ['bowtie', 'Bowtie sponsor', 200]],
   letters: [['kit', 'Lettering kit (names, numbers, slogans)', 150]],
   font: [['block', 'Block', 0], ['script', 'Script', 200], ['stencil', 'Stencil', 200], ['western', 'Western', 250]],
@@ -128,3 +129,12 @@ function payFrame(now) { if (!PAY.on) return; requestAnimationFrame(payFrame); c
   g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(W * .25, H * .66, W * .5, px); text('BANK', W * .25, H * .74, px * 7, '#9fe89f', 'left'); text('$' + bank.toLocaleString(), W * .75, H * .74, px * 10, '#7ef07a', 'right');
   text(C.races + (C.races === 1 ? ' RACE' : ' RACES') + ' · ' + C.wins + (C.wins === 1 ? ' WIN' : ' WINS') + ' · ' + C.podiums + ' PODIUMS · $' + C.earned.toLocaleString() + ' EARNED', W / 2, H * .86, px * 4.5, '#cfe8cf');
   text('spend it in the Garage · any key to carry on', W - px * 4, H - px * 4, px * 4, 'rgba(255,255,255,.55)', 'right'); }
+
+/* ===== truck wraps (rally body): the owner's painted templates, wrapped onto your truck ===== */
+const WRAP = { tex: {}, img: {} };
+function myWrapId() { if (typeof careerOn === 'function' && careerOn()) { const w = car().truck.wrap; return w && w !== 'none' ? w : null; } const w = S.raceWrap; return w && w !== 'none' ? w : null; }
+function wrapTex(gl, id) { if (WRAP.tex[id]) return WRAP.tex[id]; const L = SKIN_LIST.find(x => x[0] === id); if (!L) return null; let im = WRAP.img[id]; if (!im) { im = WRAP.img[id] = new Image(); im.src = L[2]; } if (!im.complete || !im.naturalWidth) return null;
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+  for (const [a, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, v); gl.activeTexture(gl.TEXTURE0); return WRAP.tex[id] = t; }
+function myWrapBind(gl, U, mine) { if (!U.uMySkin) return; const id = mine && S.raceBody === 'rally' ? myWrapId() : null, t = id ? wrapTex(gl, id) : null;
+  if (!t) { gl.uniform4f(U.uMySkin, 0, 0, 0, 0); return; } gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U.uMySkinTex, 12); gl.activeTexture(gl.TEXTURE0); gl.uniform4f(U.uMySkin, 1, 0, 0, 0); }
