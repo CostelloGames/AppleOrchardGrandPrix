@@ -50,10 +50,10 @@ function gpAfter() { const E = GP.ev; if (!E) return; GP.ev = null; const res = 
     else { const tot = c.pts.reduce((a, b) => a + (b || 0), 0);
       if (tot >= C.need) { c.won = true; c.step = 6; s.open = Math.max(s.open, E.ci + 2); m += ` CUP WON with ${tot} points!` + (E.ci + 1 < GP_CUPS.length ? ` ${GP_CUPS[E.ci + 1].name} is open.` : ' You have won every Grand Prix!'); }
       else { m += ` ${tot} points: you needed ${C.need}. Back to the start of the cup.`; c.step = 0; c.pts = []; c.tries++; } } GP.msg = m; }
-  gpSave(s); GP.cup = E.ci; GM.page = 'gpcup'; GM.sel = 0; GM.dev = false; if (GM.show) gmDraw(); }
+  gpSave(s); GP.cup = E.ci; GM.page = 'gpcup'; GM.sel = 0; GM.dev = false; if (GM.show) gmDraw(); if (GP.goNext) { GP.goNext = false; setTimeout(gpGo, 300); } }
 { const o = stopRallyRace; stopRallyRace = function () { const was = !!GP.ev; o.apply(this, arguments); if (was) gpAfter(); }; }
 /* in a cup, "Race again" at the end of the replay means: go on to the next event (or try this one again) */
-{ const o = recapEnd; recapEnd = function (how) { if (GP.ev && how === 'again') { o('courses'); setTimeout(gpGo, 300); return; } return o.apply(this, arguments); }; }
+{ const o = recapEnd; recapEnd = function (how) { if (GP.ev && how === 'again') { GP.goNext = true; o('courses'); return; } return o.apply(this, arguments); }; }
 /* the menu pages */
 function gpItems() { const s = gpState();
   return [...GP_CUPS.map((C, i) => { const c = s.cups[C.id], lock = i + 1 > s.open; return { t: (lock ? '🔒 ' : c.won ? '🏆 ' : '') + C.name, sm: 1, f: () => { if (lock) { GP.msg = 'Win ' + GP_CUPS[i - 1].name + ' to open this cup.'; gmDraw(); return; } GP.cup = i; GP.msg = ''; gmPage('gpcup'); } }; }),

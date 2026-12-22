@@ -162,6 +162,7 @@ const XLOOK = {
   'Arizona': ['route66', 'diner', 'motelsign', 'gaspump', 'rustcar', 'watertower', 'skullpost', 'tumbleweed', 'windmill'],
   'Starlight run': ['planet', 'starpole', 'planet', 'neonstar', 'astronaut'],
   'Apple orchard': ['crate', 'hay', 'scarecrow', 'fence', 'barn', 'windmill'],
+  'Lavender fields': ['hay', 'fence', 'windmill', 'crate', 'barn', 'scarecrow'],
   'Toy box': ['blocks', 'duck', 'soldier', 'top', 'beachball', 'balloons'],
   'Sunburst': ['sunpole', 'bigflower', 'kite', 'balloons', 'blocks'],
   'Red rover': ['kite', 'flag', 'starpole', 'top', 'balloons'],

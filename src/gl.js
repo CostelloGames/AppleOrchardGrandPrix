@@ -235,7 +235,7 @@ const LIGHT_GLSL = `
 const OBJ_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
-  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform sampler2D uMyGlowTex;
+  uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform float uDmg; uniform sampler2D uMyGlowTex;
   uniform float uFade; uniform float uLamp; uniform vec4 uDrvA; uniform vec4 uDrvB; uniform vec4 uDrvC; uniform vec4 uDrvT; uniform vec4 uDrvD; uniform vec4 uDrvE; uniform vec4 uDrvF; uniform vec4 uDrvG; uniform sampler2D uDrvTex; uniform sampler2D uDrvTex2; uniform vec2 uDrvTorso; uniform vec4 uPaint; uniform vec4 uPaintB; uniform vec4 uPaintC; uniform float uNum;
   const int BAYER[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   layout(location=0) out vec4 o;
@@ -625,7 +625,12 @@ const OBJ_FS = `
           if (abs(Nd.y) > .7 && P.y > 1.8 && P.x > -.55 && P.x < .95 && az < .92) tc = vec2(380. + (.92 - P.z) * 200., 320. + (P.x + .5) * 200.);   /* the roof */
           else if (abs(Nd.y) > .7 && P.y < 1.45 && P.y > .5 && P.x < -.5 && P.x > -2.62 && az < .92) tc = vec2((.92 - P.z) * 200., 660. + (P.x + 2.62) * 200.);   /* the bed floor */
           else if (abs(Nd.x) > .7 && P.x < -2.45 && P.y > .45 && P.y < 1.4 && az < .92) tc = vec2(760. + (P.z + .92) * 200., 320. + (1.36 - P.y) * 200.); }   /* the tailgate */
-        if (tc.x >= 0. && tc.x < 1140. && tc.y >= 0. && tc.y < 1080.) { vec4 d = texelFetch(uMyDecalTex, ivec2(tc), 0); c = mix(c, d.rgb * sh, d.a); } } }
+        if (tc.x >= 0. && tc.x < 1140. && tc.y >= 0. && tc.y < 1080.) { vec4 d = texelFetch(uMyDecalTex, ivec2(tc), 0); c = mix(c, d.rgb * sh, d.a); } }
+      /* damage (your truck): grime thickest low down, scratches, and dents that catch the light, all growing as the truck's health drops */
+      if (uDmg > .01) { float g = h3(floor(P * 3.1)) * .55 + h3(floor(P * 9.)) * .45, low = clamp((1.7 - P.y) * .9, 0., 1.);
+        float grime = smoothstep(.75, .25, g - uDmg * (.55 + .5 * low)) ; c = mix(c, vec3(.27, .22, .16) * sh, clamp(grime * (.25 + .75 * uDmg), 0., .85));
+        float scr = step(1. - uDmg * .05, h3(vec3(floor(P.x * 30.), floor(P.y * 2.5), floor(P.z * 6.)))); c = mix(c, vec3(.78, .76, .72) * sh, scr * .8);
+        float dent = smoothstep(.82, .97, h3(floor(P * 1.6) + 5.)) * uDmg; c *= 1. - dent * .45 * (.6 + .4 * h3(floor(P * 12.))); } }
     /* your own truck's parts: bumper finish, rims, tyre walls, the cab's inside colours */
     if (uMyBump.w > .5 && m == 2. && uIsWheel < .5) c = uMyBump.rgb * (.85 + .3 * dot(vCol.rgb, vec3(.333)));
     if (uMyRim.w > .5 && uIsWheel > .5 && (m == 9. || m == 2.)) c = uMyRim.rgb * (m == 2. ? 1.15 : .9);

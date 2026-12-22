@@ -165,12 +165,13 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of path) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   const pad = Cdef.pad || 40, N = MAP.n, c = MAP.cell, i0 = Math.max(1, Math.floor((x0 - pad + MAP.half) / c)), i1 = Math.min(N - 1, Math.ceil((x1 + pad + MAP.half) / c)), j0 = Math.max(1, Math.floor((z0 - pad + MAP.half) / c)), j1 = Math.min(N - 1, Math.ceil((z1 + pad + MAP.half) / c));
   if (Cdef.flat) rallySmoothLand(Cdef, i0, i1, j0, j1);   /* the speedway's landscape: rolled smooth before the road goes in */
-  RALLY.box = { i0, i1, j0, j1 }; const W = i1 - i0 + 1, dg = RALLY.dgrid = new Float32Array(W * (j1 - j0 + 1)).fill(99);
+  RALLY.gapMask = null; RALLY.box = { i0, i1, j0, j1 }; const W = i1 - i0 + 1, dg = RALLY.dgrid = new Float32Array(W * (j1 - j0 + 1)).fill(99);
   const lowZone = p => Cdef.bridge && rallyDs(p.s, RALLY.sLow) < 40;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = -MAP.half + i * c, z = -MAP.half + j * c, k = j * (N + 1) + i;
     let d1 = 1e9, q1 = null; for (const p of path) { const dx = p.x - x, dz = p.z - z, dd = dx * dx + dz * dz; if (dd < d1) { d1 = dd; q1 = p; } } d1 = Math.sqrt(d1); if (d1 > pad) continue;
     let d2 = 1e9, q2 = null; for (const p of path) { if (rallyDs(p.s, q1.s) < 60) continue; const dx = p.x - x, dz = p.z - z, dd = dx * dx + dz * dz; if (dd < d2) { d2 = dd; q2 = p; } } d2 = Math.sqrt(d2);
     dg[(j - j0) * W + (i - i0)] = Math.min(d1, d2);
+    if (Cdef.gaps && d1 < hw + 6) { const L = Cdef.L || RALLY.L; for (const F of Cdef.gaps) { if (F.s0 === undefined) continue; let u = q1.s - F.s0; if (u < -L / 2) u += L; if (u > L / 2) u -= L; if (u > -8 && u < F.up + F.gap + F.dn + 8) { (RALLY.gapMask || (RALLY.gapMask = new Uint8Array(W * (j1 - j0 + 1))))[(j - j0) * W + (i - i0)] = 1; break; } } }   /* the jumps: kept out of the banking blur below, so their lips stay flat across */
     if (COURSES.some(C2 => C2 !== Cdef && C2.box && rallyDistC(C2, x, z) < hw + 3)) continue;   /* never touch a course that's already built */
     let h = HG[k]; const lim = d => Math.max(0, d - hwS) * kS, so1 = (x - q1.x) * q1.n[0] + (z - q1.z) * q1.n[1], y1 = rallyRoadY(q1, Math.sign(so1) * Math.min(Math.abs(so1), hwS), hw);
     if (d1 < hwS) h = rallyRoadY(q1, so1, hw) + (Cdef.gaps ? rallyGapH(Cdef, q1.s, so1) : 0); else { h = Math.min(h, y1 + lim(d1)); h = Math.max(h, y1 - lim(d1)); }
@@ -189,7 +190,7 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
      a soft blur over the wall only (the middle of the road and the land beyond are left as they were), so a truck rides up and round on a
      smooth curve instead of a stack of flat 2 m facets with creases between them */
   if (Cdef.bank && (typeof S === 'undefined' || S.raceBermSmooth !== false)) { const H = MAP.n + 1, wt = new Float32Array(W * (j1 - j0 + 1)), tmp = new Float32Array(W * (j1 - j0 + 1));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = (j - j0) * W + (i - i0), d = dg[g]; wt[g] = smooth(clamp((d - hw * .1) / (hw * .3), 0, 1)) * (1 - smooth(clamp((d - (hw * 1.35 + 4)) / 8, 0, 1))); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const g = (j - j0) * W + (i - i0), d = dg[g]; wt[g] = smooth(clamp((d - hw * .1) / (hw * .3), 0, 1)) * (1 - smooth(clamp((d - (hw * 1.35 + 4)) / 8, 0, 1))); if (RALLY.gapMask && RALLY.gapMask[g] && S.raceFlatJumps !== false) wt[g] = 0; }
     for (let pass = 0; pass < (Cdef.slick ? 22 : 8); pass++) { for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0), k = j * H + i; if (wt[g] <= 0) { tmp[g] = HG[k]; continue; }
         const b = (HG[k - H - 1] + HG[k - H + 1] + HG[k + H - 1] + HG[k + H + 1] + 2 * (HG[k - 1] + HG[k + 1] + HG[k - H] + HG[k + H]) + 4 * HG[k]) / 16; tmp[g] = HG[k] + (b - HG[k]) * wt[g]; }
       for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const g = (j - j0) * W + (i - i0); if (wt[g] > 0) HG[j * H + i] = tmp[g]; } } }
@@ -384,7 +385,7 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
       /* straight into the replay; YOU WON! / the podium, the payout and the high-score table come when you leave it (Race again, Courses...) */
       const chain = done => { const hs = () => typeof hiscoreStart === 'function' ? hiscoreStart(R, done) : done(), pay = () => typeof payoutStart === 'function' && careerOn() ? payoutStart(R, hs) : hs(); if (typeof ceremonyStart === 'function') ceremonyStart(R, pay); else pay(); };
       if (S.raceRecap !== false && typeof recapStart === 'function' && RALLY.race === R) { R.after = chain; recapStart(R); } else chain(() => { R.t = Math.min(R.t, 2); }); return; }
-    if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on) && !(typeof CER !== 'undefined' && CER.on) && !(typeof HS !== 'undefined' && HS.on) && !(typeof PAY !== 'undefined' && PAY.on)) stopRallyRace(); return; }
+    if (R.t <= 0 && !(typeof RECAP !== 'undefined' && RECAP.on) && !(typeof CER !== 'undefined' && CER.on) && !(typeof HS !== 'undefined' && HS.on) && !(typeof PAY !== 'undefined' && PAY.on) && !(typeof REP !== 'undefined' && REP.on)) stopRallyRace(); return; }
   R.clock += dt;
   if (R.spectate) { TRUCK.park = true; const A = AIS.reduce((a, b) => b.prog > a.prog ? b : a); if (AIS.every(a => a.done)) { R.st = 'done'; R.t = 8; R.finishClock = R.clock; announce('Finish!'); R.finalHtml = `<div style="font-size:15px">AI practice done · fastest lap ${fmtT(Math.min(...AIS.map(a => a.bestLap || 1e9)))}</div>`; return; }
     el.innerHTML = ban + `AI practice · ${A.name} lap ${A.lap}/${R.laps} · ${fmtT(R.clock)}${A.bestLap ? ` · best lap ${fmtT(A.bestLap)}` : ''}` + rallyBoard(R); return; }

@@ -64,5 +64,5 @@ function gmPad() { const gp = [...(navigator.getGamepads ? navigator.getGamepads
   if (now.down && !was.down) gmMove(1); if (now.up && !was.up) gmMove(-1); if (now.go && !was.go) gmPick(); if (now.back && !was.back) gmBack(); }
 
 /* the map look, right on the game menu: ◀ ▶ (or left/right on it) steps through every look */
-function gmLook(d) { const n = RT_MAPS.length; setS('raceMap', ((+(S.raceMap ?? 0) + d) % n + n) % n); gmDraw(); }
+function gmLook(d) { const n = RT_MAPS.length; let i = +(S.raceMap ?? 0); for (let k = 0; k < n; k++) { i = ((i + d) % n + n) % n; if (!RT_MAPS[i].hidden || S.lookToyBox) break; } setS('raceMap', i); gmDraw(); }
 addEventListener('keydown', e => { if (!GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(-1); else if (e.code === 'ArrowRight') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(1); else return; e.preventDefault(); e.stopPropagation(); }, true);
