@@ -7,8 +7,8 @@ const GP_CUPS = [
     races: [['Speedway', 'Orchard (original)', 13], ['Figure eight', 'Autumn', 15.5], ['Ridge sprint', 'Desert', 17.4]], ai: 5, skill: [300, 380, 460], laps: 2, need: 18, speed: 16, wx: ['dry', 'dry', 'dry'] },
   { id: 'gp2', name: 'THE SECOND GRAND PRIX', world: 'farm', twist: 'Storm cup. The rain gets heavier every race, and the final runs at sundown.',
     races: [['Big oval', 'Snow', 12.5], ['Whoopsie Daisy', 'Arizona', 15.5], ['Big Air', 'Sunburst', 17.8]], ai: 6, skill: [500, 580, 660], laps: 3, need: 20, speed: 17.5, wx: ['light', 'rain', 'downpour'] },
-  { id: 'gp3', name: 'THE APPLE ORCHARD GRAND PRIX', world: 'island', twist: 'Island hopping. A new island every race, out on the island courses.',
-    races: [['Lagoon sprint', 'Paradise island', 11], ['Jungle twist', 'Jamaica', 15], ['Coast road', 'Lava island', 17.4, 2]], ai: 6, skill: [700, 780, 860], laps: 3, need: 22, speed: 19, wx: ['dry', 'dry', 'dry'] },
+  { id: 'gp3', name: 'THE APPLE ORCHARD GRAND PRIX', world: 'island', twist: 'Island hopping. A new island every race, ending with the Grand tour: one huge lap of the whole island.',
+    races: [['Lagoon sprint', 'Paradise island', 11], ['Jungle twist', 'Jamaica', 15], ['Coast road', 'Lava island', 17.4, 2], ['Grand tour', 'Paradise island', 17, 1]], ai: 6, skill: [700, 780, 860, 940], laps: 3, need: 30, speed: 19, wx: ['dry', 'dry', 'dry', 'dry'] },
   { id: 'gp4', name: 'THE HELL GRAND PRIX', world: 'farm', twist: 'Sudden death. Finish in the top three in every race, or you are out of the cup.',
     races: [['Super 7', 'Hell', 16], ['Big Air', 'Nightmare', 17.6], ['Figure eight', 'Hell', 17.8]], ai: 7, skill: [900, 950, 1000], laps: 3, need: 24, speed: 20.5, wx: ['dry', 'dry', 'dry'], sudden: 3 }];
 const GP_WX = { dry: { weatherAuto: false, rainOn: false }, light: { weatherAuto: false, rainOn: true, rain: 35 }, rain: { weatherAuto: false, rainOn: true, rain: 70 }, downpour: { weatherAuto: false, rainOn: true, rain: 100 } };
@@ -20,15 +20,17 @@ function gpSave(s) { store.set('gpState', s); }
 /* an event: step 0..5 = time trial 1, race 1, time trial 2, race 2, time trial 3, race 3 */
 function gpEvent(ci, step) { const C = GP_CUPS[ci], k = step >> 1, R = C.races[k], race = step % 2 === 1, laps = race ? (R[3] || C.laps) : 1;
   return { ci, step, k, race, course: R[0], look: R[1], time: R[2], laps, ai: race ? Math.max(1, C.ai - k) : 0, skill: C.skill[k], wx: C.wx[k] }; }
-function gpCourseLen(name) { const i = COURSES.findIndex(c => c.name === name); if (i < 0) return 0; const keep = MENU.i; raceMenuPick(i); const P = RALLY.path; let L = 0;
+function gpCourseLen(name) { if (typeof finSwitch === 'function') finSwitch.quiet = true; try { return gpCourseLen0(name); } finally { if (typeof finSwitch === 'function') finSwitch.quiet = false; } }
+function gpCourseLen0(name) { const i = COURSES.findIndex(c => c.name === name); if (i < 0) return 0; const keep = MENU.i; raceMenuPick(i); const P = RALLY.path; let L = 0;
   for (let k = 0; k < P.length; k++) { const a = P[k], b = P[(k + 1) % P.length]; L += Math.hypot(b.x - a.x, b.z - a.z); } if (keep !== i) raceMenuPick(keep); return L; }
 /* the time to beat: the lap at the cup's target average speed, plus a little for the standing start */
 function gpTarget(ci, k) { const s = gpState(), key = GP_CUPS[ci].id + '_' + k; if (s.cups[GP_CUPS[ci].id].tt['t' + k]) return s.cups[GP_CUPS[ci].id].tt['t' + k];
   const L = gpCourseLen(GP_CUPS[ci].races[k][0]); if (!L) return 0; const t = Math.round((L / GP_CUPS[ci].speed + 4) * 10) / 10; s.cups[GP_CUPS[ci].id].tt['t' + k] = t; gpSave(s); return t; }
 function gpWorldOK(C) { const isl = typeof ISLAND !== 'undefined' && ISLAND; return (C.world === 'island') === isl; }
-function gpGo() { const s = gpState(), C = GP_CUPS[GP.cup], c = s.cups[C.id]; if (c.step > 5) return; gpStart(GP.cup, c.step); }
+function gpGo() { const s = gpState(), C = GP_CUPS[GP.cup], c = s.cups[C.id]; if (c.step >= C.races.length * 2) return; gpStart(GP.cup, c.step); }
 function gpStart(ci, step) { const C = GP_CUPS[ci];
   if (!gpWorldOK(C)) { store.set('gpResume', { ci }); try { localStorage.setItem('aogpWorld', C.world); } catch (e) { } location.reload(); return; }
+  const E0 = gpEvent(ci, step); if (typeof FIN !== 'undefined' && C.world === 'island' && FIN.on !== (E0.course === 'Grand tour')) { store.set('gpResume', { ci }); try { localStorage.setItem('aogpFinale', FIN.on ? '0' : '1'); } catch (e) { } location.reload(); return; }
   const E = gpEvent(ci, step), i = COURSES.findIndex(c => c.name === E.course); if (i < 0) { GP.msg = 'That track is missing in this world.'; gmDraw(); return; }
   if (!store.get('gpKeep', null)) { const K = {}; for (const k of GP_KEEP) K[k] = S[k]; K._menuLaps = MENU.laps; K._menuAi = MENU.ai; K._menuI = MENU.i; store.set('gpKeep', K); }
   const look = RT_MAPS.findIndex(m => m.name === E.look); if (look >= 0) setS('raceMap', look);
@@ -44,11 +46,11 @@ function gpAfter() { const E = GP.ev; if (!E) return; GP.ev = null; const res = 
   const s = gpState(), C = GP_CUPS[E.ci], c = s.cups[C.id];
   if (!res) GP.msg = 'Not finished. Try it again.';
   else if (res.tt) { if (res.pass) { c.step = E.step + 1; GP.msg = `TIME TRIAL PASSED · ${fmtT(res.t)} (to beat: ${fmtT(E.target)}). On to the race.`; } else GP.msg = `TOO SLOW · ${fmtT(res.t)}. You need ${fmtT(E.target)}. Try again.`; }
-  else { const p = GP_POINTS[res.place] || 0; c.pts[E.k] = p; let m = `${ORDS(res.place).toUpperCase()} PLACE · +${p} POINTS.`; if (res.out && E.k < 2) m += ` ${res.out} came last and goes home.`;
+  else { const p = GP_POINTS[res.place] || 0; c.pts[E.k] = p; let m = `${ORDS(res.place).toUpperCase()} PLACE · +${p} POINTS.`; if (res.out && E.k < C.races.length - 1) m += ` ${res.out} came last and goes home.`;
     if (C.sudden && res.place > C.sudden) { m += ` SUDDEN DEATH: you are out of the cup. Back to the start of the cup.`; c.step = 0; c.pts = []; c.tries++; }
-    else if (E.k < 2) { c.step = E.step + 1; m += ` Next: the time trial at ${C.races[E.k + 1][0]}.`; }
+    else if (E.k < C.races.length - 1) { c.step = E.step + 1; m += ` Next: the time trial at ${C.races[E.k + 1][0]}.`; }
     else { const tot = c.pts.reduce((a, b) => a + (b || 0), 0);
-      if (tot >= C.need) { c.won = true; c.step = 6; s.open = Math.max(s.open, E.ci + 2); m += ` CUP WON with ${tot} points!` + (E.ci + 1 < GP_CUPS.length ? ` ${GP_CUPS[E.ci + 1].name} is open.` : ' You have won every Grand Prix!'); }
+      if (tot >= C.need) { c.won = true; c.step = C.races.length * 2; s.open = Math.max(s.open, E.ci + 2); m += ` CUP WON with ${tot} points!` + (E.ci + 1 < GP_CUPS.length ? ` ${GP_CUPS[E.ci + 1].name} is open.` : ' You have won every Grand Prix!'); }
       else { m += ` ${tot} points: you needed ${C.need}. Back to the start of the cup.`; c.step = 0; c.pts = []; c.tries++; } } GP.msg = m; }
   gpSave(s); GP.cup = E.ci; GM.page = 'gpcup'; GM.sel = 0; GM.dev = false; if (GM.show) gmDraw(); if (GP.goNext) { GP.goNext = false; setTimeout(gpGo, 300); } }
 { const o = stopRallyRace; stopRallyRace = function () { const was = !!GP.ev; o.apply(this, arguments); if (was) gpAfter(); }; }
@@ -59,7 +61,7 @@ function gpItems() { const s = gpState();
   return [...GP_CUPS.map((C, i) => { const c = s.cups[C.id], lock = i + 1 > s.open; return { t: (lock ? '🔒 ' : c.won ? '🏆 ' : '') + C.name, sm: 1, f: () => { if (lock) { GP.msg = 'Win ' + GP_CUPS[i - 1].name + ' to open this cup.'; gmDraw(); return; } GP.cup = i; GP.msg = ''; gmPage('gpcup'); } }; }),
     { t: '◀ BACK', sm: 1, f: () => { GP.msg = ''; gmPage('main'); } }]; }
 function gpCupItems() { const s = gpState(), C = GP_CUPS[GP.cup], c = s.cups[C.id], out = [];
-  if (c.step <= 5) { const E = gpEvent(GP.cup, c.step); out.push({ t: (E.race ? `RACE ${E.k + 1}: ` : `TIME TRIAL ${E.k + 1}: `) + E.course.toUpperCase() + ' ▶ GO', f: gpGo }); }
+  if (c.step < GP_CUPS[GP.cup].races.length * 2) { const E = gpEvent(GP.cup, c.step); out.push({ t: (E.race ? `RACE ${E.k + 1}: ` : `TIME TRIAL ${E.k + 1}: `) + E.course.toUpperCase() + ' ▶ GO', f: gpGo }); }
   else out.push({ t: 'RACE THE CUP AGAIN', f: () => { c.step = 0; c.pts = []; gpSave(s); GP.msg = ''; gmDraw(); } });
   out.push({ t: 'START THE CUP OVER', sm: 1, f: () => { c.step = 0; c.pts = []; gpSave(s); GP.msg = 'Cup restarted.'; gmDraw(); } }, { t: '◀ ALL CUPS', sm: 1, f: () => { GP.msg = ''; gmPage('gp'); } });
   return out; }

@@ -161,7 +161,7 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
   RALLY.sLow = NaN; if (Cdef.bridge) { let best = 1e9; for (const p of path) if (p.s > RALLY.L * .3 && p.s < RALLY.L * .7) { const d = Math.hypot(p.x - RALLY.O[0], p.z - RALLY.O[1]); if (d < best) { best = d; RALLY.sLow = p.s; } } }
   /* where the start line is */
   { const st = Cdef.start; if (st.frac !== undefined) RALLY.startIdx = Math.round(RALLY.L * st.frac / 2) % M; else { let b = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - st.at[0], p.z - st.at[1]); if (d < b) { b = d; RALLY.startIdx = i; } }); } }
-  rallyProfile(path);
+  rallyProfile(path); if (Cdef.yFix) Cdef.yFix(path);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of path) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   const pad = Cdef.pad || 40, N = MAP.n, c = MAP.cell, i0 = Math.max(1, Math.floor((x0 - pad + MAP.half) / c)), i1 = Math.min(N - 1, Math.ceil((x1 + pad + MAP.half) / c)), j0 = Math.max(1, Math.floor((z0 - pad + MAP.half) / c)), j1 = Math.min(N - 1, Math.ceil((z1 + pad + MAP.half) / c));
   if (Cdef.flat) rallySmoothLand(Cdef, i0, i1, j0, j1);   /* the speedway's landscape: rolled smooth before the road goes in */
