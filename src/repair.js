@@ -58,50 +58,105 @@ const wheelLocked = it => (it[4] || 0) > (car().wins || 0);
     sect('Wheel sets (rims and tyres together; more open as you win races)'); const T = C.truck;
     CAT.wheelset.forEach(it => { if (wheelLocked(it) && !((car().owned || {}).wheelset || []).includes(it[0])) { const b = add(el, 'button', '', 'it'); b.innerHTML = `<span>🔒 ${it[1]}</span><span class="pr no">win ${it[4]} race${it[4] > 1 ? 's' : ''}</span>`; b.disabled = true; b.style.opacity = .55; return; }
       garItem(el, 'wheelset', it, String(T.wheelset || '0') === it[0], () => { T.wheelset = +it[0]; }); }); }; }
-/* ---------- the race report ---------- */
-const REP = { on: false, el: null, sel: 0, next: null, res: null };
-function reportStart(R, done) { if (S.raceReport === false || !careerOn() || !R || R.spectate) return done(); dmgApply(R); REP.on = true; REP.done = done; REP.R = R; REP.sel = 0; REP.res = (typeof PAY !== 'undefined' && PAY.res) || null; REP.next = null;
-  const C = dmgCar(), wins = C.wins || 0, newly = CAT.wheelset.filter(it => it[4] && it[4] === wins && R.ai && REP.res && REP.res.place === 1); REP.unlock = newly.map(it => it[1]); reportDraw(); }
-function reportItems() { const C = dmgCar(), W = typeof wearGet === 'function' ? wearGet() : { t: 0, b: 0 }, it = [];
-  const fixAll = () => { let tot = 0; const rc = dmgRepairCost(), fc = S.raceFuel !== false ? dmgFuelCost() : 0, tc = W.t >= .5 ? WEAR.tyrePrice : 0, bc = W.b >= .5 ? WEAR.brakePrice : 0; tot = rc + fc + tc + bc; return { tot, rc, fc, tc, bc }; };
-  it.push({ t: 'NEXT RACE ▶', k: 'next' });
-  const F = fixAll(); if (F.tot > 0) it.push({ t: `FIX EVERYTHING · $${F.tot.toLocaleString()}`, k: 'all', cost: F.tot });
-  if (dmgOn() && C.health < 100) it.push({ t: `REPAIR THE BODY (${Math.round(C.health)}%) · $${dmgRepairCost().toLocaleString()}`, k: 'body', cost: dmgRepairCost() });
-  if (S.raceWear !== false && W.t > .05) it.push({ t: `NEW TYRES (${Math.round(W.t * 100)}% worn) · $${WEAR.tyrePrice}`, k: 'tyre', cost: WEAR.tyrePrice });
-  if (S.raceWear !== false && W.b > .05) it.push({ t: `NEW BRAKES (${Math.round(W.b * 100)}% worn) · $${WEAR.brakePrice}`, k: 'brake', cost: WEAR.brakePrice });
-  if (S.raceFuel !== false && C.fuel < 99) it.push({ t: `FILL UP (${Math.round(C.fuel)}% in the tank) · $${dmgFuelCost()}`, k: 'fuel', cost: dmgFuelCost() });
-  it.push({ t: 'GARAGE', k: 'garage' }, { t: 'MAIN MENU', k: 'menu' }); return it; }
-function reportDo(x) { const C = dmgCar(), W = typeof wearGet === 'function' ? wearGet() : null;
-  if (x.cost !== undefined) { if (C.money < x.cost) { REP.msg = 'Not enough in the bank ($' + C.money.toLocaleString() + ')'; reportDraw(); return; } C.money -= x.cost;
-    if (x.k === 'body' || x.k === 'all') C.health = 100; if (x.k === 'fuel' || (x.k === 'all' && S.raceFuel !== false)) C.fuel = 100;
-    if (W && (x.k === 'tyre' || (x.k === 'all' && W.t >= .5))) W.t = 0; if (W && (x.k === 'brake' || (x.k === 'all' && W.b >= .5))) W.b = 0; carSave(); REP.msg = 'Done.'; REP.sel = 0; reportDraw(); return; }
-  REP.next = x.k; reportEnd(); }
+/* ---------- the SERVICE BAY: what's wrong with your truck, and what it costs to put right ----------
+   After every career race (under the results), and from the game menu and the garage at any time.
+   A drawing of your truck with the hurt parts glowing; one card per problem, worst first, each saying what's wrong and offering a cheap or a proper fix;
+   FIX EVERYTHING; NEXT RACE. Fixing animates: the bar fills, a FIXED stamp, the bank counts down. ↑↓ / stick choose, Enter / ✕ pick. */
+const REP = { on: false, el: null, sel: 0, next: null, res: null, mode: 'report', anim: [], bankShow: 0 };
+function svcParts() { const C = dmgCar(), W = typeof wearGet === 'function' ? wearGet() : { t: 0, b: 0 }, P = [], hp = Math.round(C.health), tw = Math.round(W.t * 100), bw = Math.round(W.b * 100), fu = Math.round(C.fuel);
+  if (dmgOn() && hp < 100) { const full = dmgRepairCost(), half = Math.round(full * .45 / 10) * 10;
+    P.push({ id: 'body', icon: '🔧', name: 'Body', val: hp, good: true, sev: 100 - hp, why: hp < 30 ? 'Badly smashed: dents everywhere, panels hanging off, caked in dirt.' : hp < 70 ? 'Dented and filthy from the knocks and rolls.' : 'A few scratches and some grime.',
+      opts: [...(hp < 80 ? [{ t: 'Patch up', sub: 'half the damage', cost: half, fix: () => { C.health = Math.min(100, C.health + (100 - C.health) / 2); } }] : []), { t: 'Full repair', sub: 'like new', cost: full, fix: () => { C.health = 100; } }] }); }
+  if (S.raceWear !== false && tw >= 20) P.push({ id: 'tyres', icon: '🛞', name: 'Tyres', val: tw, good: false, sev: tw, why: tw >= 90 ? 'Bald. You are losing grip in every corner.' : tw >= 70 ? 'Getting thin. Grip will start to go soon.' : 'Some wear, still fine for now.',
+    opts: [{ t: 'New tyres', sub: 'full grip back', cost: WEAR.tyrePrice, fix: () => { W.t = 0; } }] });
+  if (S.raceWear !== false && bw >= 20) P.push({ id: 'brakes', icon: '🛑', name: 'Brakes', val: bw, good: false, sev: bw, why: bw >= 90 ? 'Worn out. The truck takes much longer to stop.' : bw >= 70 ? 'Pads getting low.' : 'Some wear, still fine for now.',
+    opts: [{ t: 'New brakes', sub: 'full stopping power', cost: WEAR.brakePrice, fix: () => { W.b = 0; } }] });
+  if (S.raceFuel !== false && fu < 95) { const full = dmgFuelCost(), quarter = Math.min(full, Math.round(25 * DMG.fuelPer / 5) * 5);
+    P.push({ id: 'fuel', icon: '⛽', name: 'Fuel', val: fu, good: true, sev: 100 - fu, why: fu <= 0 ? 'Empty! The engine will splutter.' : fu < 15 ? 'Nearly empty: the engine is losing power.' : fu < 40 ? 'Under half a tank.' : 'Plenty for now.',
+      opts: [...(fu < 75 ? [{ t: 'Top up', sub: '+25%', cost: quarter, fix: () => { C.fuel = Math.min(100, C.fuel + 25); } }] : []), { t: 'Fill up', sub: 'full tank', cost: full, fix: () => { C.fuel = 100; } }] }); }
+  return P.sort((a, b) => b.sev - a.sev); }
+function svcOpen(mode) { REP.mode = mode || 'menu'; REP.on = true; REP.sel = 0; REP.res = null; REP.R = null; REP.bankShow = dmgCar().money; svcDraw(); }
+function reportStart(R, done) { if (S.raceReport === false || !careerOn() || !R || R.spectate) return done(); dmgApply(R); REP.mode = 'report'; REP.on = true; REP.done = done; REP.R = R; REP.sel = 0;
+  REP.res = (typeof PAY !== 'undefined' && PAY.res) || null; REP.next = null; REP.bankShow = dmgCar().money;
+  const C = dmgCar(), wins = C.wins || 0; REP.unlock = CAT.wheelset.filter(it => it[4] && it[4] === wins && R.ai && REP.res && REP.res.place === 1).map(it => it[1]); svcDraw(); }
 function reportEnd() { if (!REP.on) return; REP.on = false; if (REP.el) REP.el.style.display = 'none'; const d = REP.done; REP.done = null; if (d) d(); }
-function reportDraw() { let el = REP.el; if (!el) { el = REP.el = document.createElement('div'); el.id = 'racereport'; document.body.append(el);
-    const st = document.createElement('style'); st.textContent = `#racereport{position:fixed;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;background:rgba(6,8,18,.72);font-family:ui-monospace,Menlo,monospace;color:#eef}
-#racereport .pn{width:min(560px,94vw);max-height:94vh;overflow:auto;background:rgba(14,16,32,.96);border:2px solid rgba(255,210,58,.4);border-radius:14px;padding:16px 20px;box-sizing:border-box}
-#racereport h1{margin:0 0 2px;font-size:clamp(18px,3.4vh,28px);color:#ffd23a;letter-spacing:.06em} #racereport .sub{opacity:.7;font-size:13px;margin-bottom:10px}
-#racereport .money{display:flex;justify-content:space-between;font-size:15px;margin:3px 0} #racereport .money b{color:#7ef07a}
-#racereport .bars{margin:10px 0;display:grid;grid-template-columns:70px 1fr 54px;gap:5px 10px;align-items:center;font-size:13px} #racereport .bar{height:10px;border-radius:5px;background:#333;overflow:hidden} #racereport .bar i{display:block;height:100%}
-#racereport .note{font-size:12px;opacity:.75;margin:6px 0} #racereport .msg{color:#7ef07a;font-weight:bold;font-size:13px;min-height:16px}
-#racereport button{display:block;width:100%;text-align:left;font:bold clamp(12px,2.2vh,16px) ui-monospace,monospace;padding:clamp(5px,1.1vh,9px) 14px;margin:5px 0;border:2px solid rgba(255,210,58,.35);border-radius:9px;background:rgba(20,22,40,.9);color:#ffe9a8;cursor:pointer}
-#racereport button.on{background:#ffd23a;color:#16130a;border-color:#ffd23a} #racereport button.no{opacity:.45}`; document.head.append(st); }
-  const R = REP.R, C = dmgCar(), W = typeof wearGet === 'function' ? wearGet() : { t: 0, b: 0 }, res = REP.res, place = res ? res.place : 0, items = reportItems(); REP.sel = clamp(REP.sel, 0, items.length - 1);
-  const bar = (n, v, good) => { const p = Math.round(v), c = good ? (p > 60 ? '#7ef07a' : p > 30 ? '#ffd23a' : '#ff4a3a') : (p < 50 ? '#7ef07a' : p < 80 ? '#ffd23a' : '#ff4a3a'); return `<span>${n}</span><span class="bar"><i style="width:${p}%;background:${c}"></i></span><span>${p}%</span>`; };
-  const lines = res ? res.lines.map(l => `<div class="money"><span>${l[0]}</span><b>+$${l[1].toLocaleString()}</b></div>`).join('') : '';
-  const hurt = R && R.dmg ? `This race: −${Math.round(R.dmg)}% truck health${R.rolls ? ` · rolled ${R.rolls} time${R.rolls > 1 ? 's' : ''}` : ''}${R.hits ? ` · ${R.hits} big hit${R.hits > 1 ? 's' : ''}` : ''}.` : 'Not a scratch this race.';
-  el.style.display = 'flex'; el.innerHTML = `<div class="pn"><h1>${R && R.ai ? (place === 1 ? 'YOU WON!' : place ? ORDS(place).toUpperCase() + ' PLACE' : 'RACE OVER') : 'TIME TRIAL'}</h1><div class="sub">${RALLY.course ? RALLY.course.name : ''}${res ? ' · ' + fmtT(res.tot) : ''}</div>
-    ${lines}<div class="money"><span>Bank</span><b style="color:#ffd23a">$${C.money.toLocaleString()}</b></div>
-    <div class="bars">${dmgOn() ? bar('Body', C.health, true) : ''}${S.raceWear !== false ? bar('Tyres', W.t * 100, false) + bar('Brakes', W.b * 100, false) : ''}${S.raceFuel !== false ? bar('Fuel', C.fuel, true) : ''}</div>
-    <div class="note">${dmgOn() ? hurt : ''}${REP.unlock && REP.unlock.length ? `<br><b style="color:#7ef07a">Unlocked: ${REP.unlock.join(', ')}</b> (Garage › Wheels)` : ''}</div><div class="msg">${REP.msg || ''}</div><div class="bts"></div>
-    <div class="note">↑↓ choose · Enter / ✕ pick</div></div>`;
-  REP.msg = ''; const bx = el.querySelector('.bts'); items.forEach((x, i) => { const b = document.createElement('button'); b.textContent = x.t; if (i === REP.sel) b.classList.add('on'); if (x.cost !== undefined && C.money < x.cost) b.classList.add('no');
-    b.onmouseenter = () => { if (REP.sel !== i) { REP.sel = i; reportDraw(); } }; b.onclick = () => { REP.sel = i; reportDo(x); }; bx.append(b); }); }
-addEventListener('keydown', e => { if (!REP.on) return; const it = reportItems(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { REP.sel = (REP.sel + (e.key === 'ArrowDown' ? 1 : -1) + it.length) % it.length; reportDraw(); }
-  else if (e.key === 'Enter' || e.key === ' ') { const x = it[REP.sel]; setTimeout(() => reportDo(x), 0); } else if (e.key === 'Escape') { REP.next = 'menu'; setTimeout(reportEnd, 0); } e.preventDefault(); e.stopImmediatePropagation(); }, true);
-setInterval(() => { if (!REP.on) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g); if (!gp) return; const P = REP.pad || (REP.pad = {}), b = i => gp.buttons[i] && gp.buttons[i].pressed, ay = gp.axes[1] || 0, it = reportItems();
-  const dn = b(13) || ay > .6, up = b(12) || ay < -.6; if (dn && !P.dn) { REP.sel = (REP.sel + 1) % it.length; reportDraw(); } if (up && !P.up) { REP.sel = (REP.sel - 1 + it.length) % it.length; reportDraw(); }
-  if (!b(0) && P.x) reportDo(it[REP.sel]); P.dn = dn; P.up = up; P.x = b(0); }, 90);   /* on letting go of ✕, so the press doesn't also land on the menu behind */
+function svcPay(cost, fix, card) { const C = dmgCar(); if (C.money < cost) { svcFlash('Not enough in the bank: you have $' + C.money.toLocaleString()); return false; } C.money -= cost; fix(); carSave(); if (card) svcStamp(card); return true; }
+function svcFlash(t) { const m = REP.el && REP.el.querySelector('.flash'); if (!m) return; m.textContent = t; m.style.animation = 'none'; m.offsetWidth; m.style.animation = 'svcpop .5s'; }
+function svcStamp(card) { if (card) { card.classList.add('fixed'); } setTimeout(svcDraw, 650); }
+function svcButtons() { return REP.el ? [...REP.el.querySelectorAll('button.nav')] : []; }
+function svcHi() { svcButtons().forEach((b, i) => b.classList.toggle('on', i === REP.sel)); const b = svcButtons()[REP.sel]; if (b) b.scrollIntoView({ block: 'nearest' }); }
+function svcDraw() { let el = REP.el; if (!el) { el = REP.el = document.createElement('div'); el.id = 'racereport'; document.body.append(el);
+    const st = document.createElement('style'); st.textContent = `#racereport{position:fixed;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 30% 20%,rgba(40,30,10,.75),rgba(4,6,14,.88));font-family:ui-monospace,Menlo,monospace;color:#eef}
+#racereport .svp{width:min(860px,96vw);max-height:96vh;overflow:auto;background:linear-gradient(180deg,rgba(26,24,40,.97),rgba(12,13,26,.97));border:2px solid rgba(255,210,58,.45);border-radius:16px;padding:14px 18px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:svcin .35s ease-out}
+#racereport h1{margin:0;font-size:clamp(20px,4vh,34px);color:#ffd23a;letter-spacing:.08em;text-shadow:3px 3px 0 #3a2a00} #racereport .sub{opacity:.75;font-size:13px}
+#racereport .top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap} #racereport .bank{font-size:clamp(16px,3vh,24px);color:#7ef07a;font-weight:bold;text-align:right} #racereport .bank small{display:block;font-size:11px;color:#9fb0ff;font-weight:normal}
+#racereport .won{margin:6px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 16px} #racereport .won b{color:#7ef07a}
+#racereport .mid{display:grid;grid-template-columns:minmax(220px,330px) 1fr;gap:14px;margin-top:8px} @media (max-width:640px){#racereport .mid{grid-template-columns:1fr}}
+#racereport canvas{width:100%;image-rendering:pixelated;border-radius:12px;background:rgba(0,0,0,.35)} #racereport .say{font-size:12px;opacity:.8;margin-top:6px;line-height:1.4}
+#racereport .card{position:relative;display:grid;grid-template-columns:34px 1fr;gap:4px 10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 11px;margin-bottom:8px;animation:svcin .35s ease-out backwards}
+#racereport .card .ic{font-size:26px;grid-row:span 3} #racereport .card .nm{font-weight:bold;font-size:15px;display:flex;justify-content:space-between} #racereport .card .why{font-size:12px;opacity:.85}
+#racereport .bar{height:9px;border-radius:5px;background:#2a2a36;overflow:hidden;margin:3px 0} #racereport .bar i{display:block;height:100%;transition:width .6s ease-out}
+#racereport .opts{grid-column:2;display:flex;gap:6px;flex-wrap:wrap} #racereport .card.fixed::after{content:'FIXED ✔';position:absolute;right:14px;top:10px;color:#7ef07a;border:3px solid #7ef07a;border-radius:8px;padding:2px 8px;font-weight:bold;transform:rotate(-8deg);animation:svcstamp .35s}
+#racereport button.nav{font:bold clamp(12px,2vh,15px) ui-monospace,monospace;padding:7px 12px;border:2px solid rgba(255,210,58,.35);border-radius:9px;background:rgba(20,22,40,.9);color:#ffe9a8;cursor:pointer;transition:transform .1s}
+#racereport button.nav small{display:block;font-weight:normal;font-size:10px;opacity:.75} #racereport button.nav.on{background:#ffd23a;color:#16130a;border-color:#ffd23a;transform:scale(1.04)} #racereport button.nav.poor{opacity:.5}
+#racereport .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px} #racereport .foot button.nav{flex:1;min-width:150px;font-size:clamp(13px,2.3vh,17px);padding:10px} #racereport .ok{color:#7ef07a;font-size:14px;padding:12px;text-align:center;border:1px dashed rgba(126,240,122,.4);border-radius:12px}
+#racereport .flash{color:#ff8a6a;font-weight:bold;min-height:16px;font-size:13px} #racereport .hint{opacity:.55;font-size:11px;margin-top:6px}
+@keyframes svcin{from{opacity:0;transform:translateY(12px)}} @keyframes svcstamp{from{transform:rotate(-8deg) scale(2.2);opacity:0}} @keyframes svcpop{50%{transform:scale(1.08)}}`; document.head.append(st); }
+  const R = REP.R, C = dmgCar(), res = REP.res, place = res ? res.place : 0, parts = svcParts(), report = REP.mode === 'report';
+  const tot = parts.reduce((a, p) => a + p.opts[p.opts.length - 1].cost, 0);
+  const title = report ? (R && R.ai ? (place === 1 ? 'YOU WON!' : place ? ORDS(place).toUpperCase() + ' PLACE' : 'RACE OVER') : 'TIME TRIAL DONE') : 'SERVICE BAY';
+  const hurt = report && R ? (R.dmg ? `This race: −${Math.round(R.dmg)}% truck health${R.rolls ? `, rolled ${R.rolls} time${R.rolls > 1 ? 's' : ''}` : ''}${R.hits ? `, ${R.hits} big hit${R.hits > 1 ? 's' : ''}` : ''}.` : 'Not a scratch this race.') : '';
+  const col = (v, good) => good ? (v > 60 ? '#7ef07a' : v > 30 ? '#ffd23a' : '#ff4a3a') : (v < 50 ? '#7ef07a' : v < 80 ? '#ffd23a' : '#ff4a3a');
+  el.style.display = 'flex'; el.innerHTML = `<div class="svp"><div class="top"><div><h1>${title}</h1><div class="sub">${report && RALLY.course ? RALLY.course.name + (res ? ' · ' + fmtT(res.tot) : '') : 'What is wrong with your truck, and what it costs to put right'}</div></div>
+    <div class="bank"><small>BANK</small><span class="bk">$${REP.bankShow.toLocaleString()}</span></div></div>
+    ${report && res ? `<div class="won">${res.lines.map(l => `<span>${l[0]} <b>+$${l[1].toLocaleString()}</b></span>`).join('')}</div>` : ''}
+    ${REP.unlock && REP.unlock.length && report ? `<div class="won"><b>New wheels unlocked: ${REP.unlock.join(', ')}</b> (Garage › Wheels)</div>` : ''}
+    <div class="mid"><div><canvas width="160" height="96"></canvas><div class="say">${hurt}</div></div><div class="cards">
+      ${parts.length ? parts.map((p, i) => `<div class="card" data-i="${i}" style="animation-delay:${i * .07}s"><div class="ic">${p.icon}</div><div class="nm"><span>${p.name}</span><span style="color:${col(p.val, p.good)}">${p.good ? p.val + '%' : p.val + '% worn'}</span></div>
+        <div class="bar"><i style="width:${p.val}%;background:${col(p.val, p.good)}"></i></div><div class="why">${p.why}</div>
+        <div class="opts">${p.opts.map((o, j) => `<button class="nav${C.money < o.cost ? ' poor' : ''}" data-p="${i}" data-o="${j}">${o.t} · $${o.cost.toLocaleString()}<small>${o.sub}</small></button>`).join('')}</div></div>`).join('')
+      : `<div class="ok">✔ Your truck is in perfect shape.</div>`}</div></div>
+    <div class="flash"></div><div class="foot">${parts.length > 1 ? `<button class="nav" data-k="all">FIX EVERYTHING · $${tot.toLocaleString()}<small>the proper fix for every problem</small></button>` : ''}
+      ${report ? `<button class="nav" data-k="next">NEXT RACE ▶</button><button class="nav" data-k="garage">GARAGE</button><button class="nav" data-k="menu">MAIN MENU</button>` : `<button class="nav" data-k="back">◀ BACK</button>`}</div>
+    <div class="hint">↑↓ choose · Enter / ✕ pick${report ? '' : ' · Esc back'}</div></div>`;
+  /* NEXT RACE (or BACK) is picked first, unless something is badly hurt */
+  const bts = svcButtons(); if (REP.sel === 0 || REP.sel >= bts.length) { const nx = bts.findIndex(b => b.dataset.k === (report ? 'next' : 'back')); REP.sel = Math.max(0, nx); }
+  bts.forEach((b, i) => { b.onmouseenter = () => { REP.sel = i; svcHi(); }; b.onclick = () => { REP.sel = i; svcAct(b); }; }); svcHi();
+  const cv = el.querySelector('canvas'); REP.parts = parts; REP.t0 = performance.now(); if (!REP.raf) { const loop = () => { REP.raf = REP.on ? requestAnimationFrame(loop) : 0; if (REP.on) svcPaint(); }; REP.raf = requestAnimationFrame(loop); } REP.cv = cv; }
+function svcAct(b) { const C = dmgCar(), parts = svcParts();
+  if (b.dataset.p !== undefined) { const p = REP.parts[+b.dataset.p], o = p && p.opts[+b.dataset.o]; if (!o) return; const before = C.money; if (svcPay(o.cost, o.fix, b.closest('.card'))) svcCount(before, C.money); return; }
+  const k = b.dataset.k;
+  if (k === 'all') { const tot = parts.reduce((a, p) => a + p.opts[p.opts.length - 1].cost, 0); if (C.money < tot) { svcFlash('Not enough for everything ($' + tot.toLocaleString() + '): fix one at a time'); return; }
+    const before = C.money; C.money -= tot; for (const p of parts) p.opts[p.opts.length - 1].fix(); carSave(); REP.el.querySelectorAll('.card').forEach(c => c.classList.add('fixed')); svcCount(before, C.money); setTimeout(svcDraw, 700); return; }
+  if (k === 'back') { REP.on = false; REP.el.style.display = 'none'; return; }
+  REP.next = k; reportEnd(); }
+/* the bank counting down */
+function svcCount(a, b) { const t0 = performance.now(), el = REP.el && REP.el.querySelector('.bk'); const step = () => { const f = Math.min(1, (performance.now() - t0) / 600), v = Math.round(a + (b - a) * f); REP.bankShow = v; if (el) el.textContent = '$' + v.toLocaleString(); if (f < 1) requestAnimationFrame(step); }; step(); }
+/* the truck drawing: a side view; the body tinted by its health, the tyres and brakes glowing when worn, the fuel gauge, a wrench spark when fixed */
+function svcPaint() { const cv = REP.cv; if (!cv) return; const g = cv.getContext('2d'), t = (performance.now() - REP.t0) / 1000, C = dmgCar(), W = typeof wearGet === 'function' ? wearGet() : { t: 0, b: 0 };
+  g.clearRect(0, 0, 160, 96); const pulse = .5 + .5 * Math.sin(t * 5), hp = C.health / 100, paint = S.raceColor ? '#' + (S.raceColor + '').replace('#', '') : '#c83a2a';
+  const bad = (v, good) => good ? v < .3 : v > .8, warn = (v, good) => good ? v < .7 : v > .5;
+  g.fillStyle = '#1b1d2a'; g.fillRect(0, 78, 160, 18); for (let x = (t * 30) % 16 - 16; x < 160; x += 16) { g.fillStyle = '#2a2c3c'; g.fillRect(x, 86, 8, 2); }
+  /* body */ const bodyCol = hp > .7 ? '#d24a34' : hp > .3 ? '#a8563a' : '#6a4a38'; g.fillStyle = bodyCol; g.fillRect(18, 44, 124, 24); g.fillRect(52, 26, 46, 20); g.fillStyle = '#8fd0ff'; g.fillRect(58, 30, 16, 12); g.fillRect(78, 30, 15, 12);
+  g.fillStyle = '#222'; g.fillRect(18, 64, 124, 4); /* grime and dents */ const dmg = 1 - hp; for (let i = 0; i < dmg * 60; i++) { const x = 18 + (i * 37) % 122, y = 44 + (i * 13) % 22; g.fillStyle = i % 3 ? 'rgba(60,45,30,.7)' : 'rgba(0,0,0,.35)'; g.fillRect(x, y, 3 + i % 4, 2 + i % 3); }
+  if (bad(hp, true) || warn(hp, true)) { g.strokeStyle = `rgba(255,${bad(hp, true) ? 60 : 200},60,${.35 + .5 * pulse})`; g.lineWidth = 2; g.strokeRect(16, 24, 128, 46); }
+  /* wheels, brakes inside */ for (const wx of [40, 120]) { g.fillStyle = '#111'; g.beginPath(); g.arc(wx, 70, 13, 0, 7); g.fill(); g.fillStyle = W.t > .8 ? `rgba(255,70,50,${.5 + .5 * pulse})` : W.t > .5 ? '#c9a23a' : '#555'; g.beginPath(); g.arc(wx, 70, 13, 0, 7); g.lineWidth = 3; g.strokeStyle = g.fillStyle; g.stroke();
+    g.fillStyle = W.b > .8 ? `rgba(255,90,40,${.6 + .4 * pulse})` : W.b > .5 ? '#d08a3a' : '#9aa'; g.beginPath(); g.arc(wx, 70, 6, 0, 7); g.fill(); g.fillStyle = '#ddd'; g.fillRect(wx - 1, 69, 2, 2); }
+  /* fuel gauge */ const fu = C.fuel / 100; g.fillStyle = '#000a'; g.fillRect(118, 6, 36, 14); g.fillStyle = fu < .15 ? `rgba(255,60,60,${.6 + .4 * pulse})` : fu < .4 ? '#ffd23a' : '#7ef07a'; g.fillRect(120, 8, 32 * fu, 10); g.fillStyle = '#fff'; g.font = '8px monospace'; g.fillText('FUEL', 121, 30);
+  g.fillStyle = '#fff'; g.font = 'bold 9px monospace'; g.fillText('BODY ' + Math.round(C.health) + '%', 6, 14); }
+addEventListener('keydown', e => { if (!REP.on) return; const n = svcButtons().length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { REP.sel = (REP.sel + 1) % n; svcHi(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { REP.sel = (REP.sel - 1 + n) % n; svcHi(); }
+  else if (e.key === 'Enter' || e.key === ' ') { const b = svcButtons()[REP.sel]; if (b) setTimeout(() => svcAct(b), 0); } else if (e.key === 'Escape') { if (REP.mode === 'menu') { REP.on = false; REP.el.style.display = 'none'; } else { REP.next = 'menu'; setTimeout(reportEnd, 0); } }
+  e.preventDefault(); e.stopImmediatePropagation(); }, true);
+setInterval(() => { if (!REP.on) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g); if (!gp) return; const P = REP.pad || (REP.pad = {}), b = i => gp.buttons[i] && gp.buttons[i].pressed, ay = gp.axes[1] || 0, n = svcButtons().length;
+  const dn = b(13) || ay > .6, up = b(12) || ay < -.6; if (dn && !P.dn) { REP.sel = (REP.sel + 1) % n; svcHi(); } if (up && !P.up) { REP.sel = (REP.sel - 1 + n) % n; svcHi(); }
+  if (!b(0) && P.x) { const bt = svcButtons()[REP.sel]; if (bt) svcAct(bt); } if (!b(1) && P.o && REP.mode === 'menu') { REP.on = false; REP.el.style.display = 'none'; } P.dn = dn; P.up = up; P.x = b(0); P.o = b(1); }, 90);   /* on letting go, so the press doesn't also land on the menu behind */
+/* SERVICE BAY on the game menu (career) and at the top of the garage */
+{ const oi = gmItems; gmItems = function () { const it = oi(); if (GM.page === 'main' && careerOn()) { const k = it.findIndex(x => x.t === 'GARAGE'); const bad = svcParts().length; it.splice(k >= 0 ? k : it.length, 0, { t: '🔧 SERVICE BAY' + (bad ? ' (' + bad + ')' : ''), f: () => svcOpen('menu') }); } return it; }; }
+{ const o = garDraw; garDraw = function () { o.apply(this, arguments); try { const el = GAR.el; if (!el || el.querySelector('.svcgo')) return; const b = document.createElement('button'); b.className = 'svcgo'; const n = svcParts().length;
+      b.textContent = '🔧 SERVICE BAY: repairs, tyres, brakes, fuel' + (n ? ' (' + n + ' to fix)' : ''); b.style.cssText = 'display:block;width:100%;margin:4px 0 8px;padding:8px;font:bold 14px ui-monospace,monospace;background:#ffd23a;color:#16130a;border:0;border-radius:8px;cursor:pointer';
+      b.onclick = () => { svcOpen('menu'); const w = setInterval(() => { if (!REP.on) { clearInterval(w); garDraw(); } }, 200); }; const h = el.querySelector('.bank'); (h || el.firstChild).after(b); } catch (e) { } }; }
+
 /* in the after-race chain: the prize money, then this report; the initials entry only when it's switched on (arcade) */
 { const o = hiscoreStart; hiscoreStart = function (R, done) { reportStart(R, () => { if (S.raceInitials === true) o.call(this, R, done); else done(); }); }; }
 /* whatever was picked at the end of the replay, the report's button decides what comes next */

@@ -57,7 +57,7 @@ function rallyPathOval() { const cx = 225, cz = -270, L2 = 70, Rr = 55, P = [], 
   const arc = (c, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * Rr / 2); for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n; P.push([c[0] + Math.cos(a) * Rr, c[1] + Math.sin(a) * Rr]); } };
   line([cx - L2, cz - Rr], [cx + L2, cz - Rr]); arc([cx + L2, cz], -Math.PI / 2, Math.PI / 2); line([cx + L2, cz + Rr], [cx - L2, cz + Rr]); arc([cx - L2, cz], Math.PI / 2, Math.PI * 1.5); return rallyResample(P, 2); }
 const COURSE_KEYS = ['path', 'L', 'sLow', 'jumps', 'startIdx', 'mudS', 'box', 'dgrid', 'bridge', 'walls'];
-function rallyUse(C) { if (typeof C === 'string') C = COURSES.find(c => c.id === C || c.name === C) || COURSES[0]; for (const k of COURSE_KEYS) RALLY[k] = C[k]; RALLY.hw = C.hw || 5.5; RALLY.course = C; return C; }
+function rallyUse(C) { if (typeof C === 'string') C = COURSES.find(c => c.id === C || c.name === C) || COURSES[0]; for (const k of COURSE_KEYS) RALLY[k] = C[k]; if (C.path && C.path.length) { const P = C.path, a2 = P[P.length - 1], b2 = P[0]; C.L = RALLY.L = a2.s + Math.hypot(b2.x - a2.x, b2.z - a2.z); }   /* the lap length always from this course's own line (something drawing another track could leave the last one's length behind) */ RALLY.hw = C.hw || 5.5; RALLY.course = C; return C; }
 function rallyStore() { const C = RALLY.course; for (const k of COURSE_KEYS) C[k] = RALLY[k]; }
 function rallyPick() { return rallyUse(S.rallyCourse || 'Figure eight'); }
 
@@ -362,7 +362,7 @@ function rallyStandings(R) { const all = [...(R.spectate ? [] : [{ me: true, pro
 function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById('rallyhud');
   if (!el) { el = document.createElement('div'); el.id = 'rallyhud'; el.style.cssText = 'position:fixed;top:54px;left:50%;transform:translateX(-50%);font:bold 16px ui-monospace,monospace;color:#fff;text-shadow:0 2px 3px #000;pointer-events:none;z-index:6;text-align:center;display:none'; document.body.append(el); }
   rallyStartButton(R);
-  if (!R) return; el.style.display = 'block'; const P = RALLY.path, M = P.length, L = RALLY.L, d = rallyDir(), B = TRUCK.body, key = 'rallyBest_' + (RALLY.course.id !== 'eight' ? RALLY.course.id + '_' : '') + d;
+  if (!R) return; el.style.display = 'block'; const P = RALLY.path, M = P.length, L = (RALLY.course && RALLY.course.path === P && RALLY.course.L) || RALLY.L, d = rallyDir(), B = TRUCK.body, key = 'rallyBest_' + (RALLY.course.id !== 'eight' ? RALLY.course.id + '_' : '') + d;
   let ban = ''; if (R.banner && R.banner.t > 0) { R.banner.t -= dt; const k = R.banner.t / R.banner.T, sc = 1 + Math.max(0, k - .8) * 3; ban = `<div style="font:900 54px ui-monospace,monospace;letter-spacing:4px;color:${R.banner.col};-webkit-text-stroke:2px #3a1606;text-shadow:4px 4px 0 #3a1606,0 0 18px rgba(255,180,40,.6);transform:scale(${sc.toFixed(2)});opacity:${Math.min(1, k * 4).toFixed(2)}">${R.banner.text}</div>`; }
   if (R.st === 'count') { R.t -= dt; const n = Math.ceil(R.t - .2);
     /* jumping the start: sitting in park on the count and dropping it into drive before GO. Ten seconds held on the line after GO */
@@ -391,7 +391,8 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
     el.innerHTML = ban + `AI practice · ${A.name} lap ${A.lap}/${R.laps} · ${fmtT(R.clock)}${A.bestLap ? ` · best lap ${fmtT(A.bestLap)}` : ''}` + rallyBoard(R); return; }
   /* progress along the course, following the nearest point from where we were (so the crossing can't confuse it) */
   const x = B.x[0], z = B.x[2]; let [i, dist] = rallyNearest(x, z, R.idx, 12);
-  if (dist > RALLY.hw + (S.lite === true ? 8 : 18)) { R.off = true; } else if (R.off) { const [gi, gd] = rallyNearest(x, z); if (gd < RALLY.hw + 4) { R.idx = gi; R.off = false; } i = R.idx; }
+  if (dist > RALLY.hw + (S.lite === true ? 8 : 18)) { R.off = true; } else if (R.off) { const [gi, gd] = rallyNearest(x, z); if (gd < RALLY.hw + 4) { let sk = P[gi].s - P[R.idx].s; if (sk < -L / 2) sk += L; if (sk > L / 2) sk -= L; if (sk * d > 0 && sk * d < L * .3 && S.raceOffCredit !== false) R.prog += sk * d;   /* back on the road further along (a corner cut across open sand): the stretch skipped still counts, so the lap can finish */
+      R.idx = gi; R.off = false; } i = R.idx; }
   if (!R.off) { let ds = P[i].s - P[R.idx].s; if (ds < -L / 2) ds += L; if (ds > L / 2) ds -= L; R.prog += ds * d; R.idx = i;
     if (ds * d < -.05 && Math.abs(TRUCK.speed) > 3) R.wrongT += dt; else if (ds * d > .05) R.wrongT = 0; }
   /* sectors: the lap in thirds, each split against your best for that sector */
