@@ -3,7 +3,7 @@
    while they're under 90% worn; past 90% you feel it, more and more up to 100%: tyres lose up to a fifth of their grip (the truck slides
    around), brakes lose up to 40% of their bite. A warning shows from 80%. New ones from the garage (Wheels tab); a new set of a different
    tyre also comes fresh. Only your truck wears; the AI trucks are always on good tyres and pads. */
-const WEAR = { tyre: .17, brake: .13, tyrePrice: 350, brakePrice: 220, warn: .8, bite: .9 };
+const WEAR = { tyre: .17, brake: .13, tyrePrice: 150, brakePrice: 90, warn: .8, bite: .9 };
 function wearGet() { const C = car(); if (!C.wear) C.wear = { t: 0, b: 0 }; return C.wear; }
 const wearK = w => clamp((w - WEAR.bite) / (1 - WEAR.bite), 0, 1);
 function wearFx() { if (!careerOn() || S.raceWear === false) return { grip: 1, brake: 1 }; const W = wearGet(); return { grip: 1 - .2 * wearK(W.t), brake: 1 - .4 * wearK(W.b) }; }

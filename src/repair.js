@@ -4,7 +4,7 @@
    - Fuel: each race burns some of the tank. Run it low and the engine loses power; empty, it splutters. Fill up after the race.
    - The race report: after the prize money, one screen with what you won, what the race did to your truck, what it costs to fix, buttons to fix it, and NEXT RACE.
      Cross / Enter = the highlighted button (NEXT RACE first). ===== */
-const DMG = { roll: 9, hitMin: 2.5, hitK: 3.2, landMin: 7, landK: 2, repairPer: 60, fuelPer: 4, fuelUse: 4.5, el: null, prevV: null, prevX: null };
+const DMG = { roll: 3, hitMin: 2.5, hitK: .35, hitMax: 6, landMin: 8, landK: .3, repairPer: 15, fuelPer: 2,   /* a bump ≈ .5%, a big wall hit ≈ 4%, a roll 3%; a full rebuild from a wreck ≈ $1,500 */ fuelUse: 4.5, el: null, prevV: null, prevX: null };
 function dmgCar() { const C = car(); if (C.health === undefined) C.health = 100; if (C.fuel === undefined) C.fuel = 100; if (!C.unlockedWheels) C.unlockedWheels = 0; return C; }
 const dmgOn = () => S.raceDamage !== false, fuelOn = () => S.raceFuel !== false && careerOn();
 /* health right now: the career truck's, less what this race has done */
@@ -15,7 +15,7 @@ frameStep('post', 'damage', dt => { const R = RALLY.race, B = TRUCK.body; if (!d
   if (R.dmg === undefined) { R.dmg = 0; R.rolls = 0; R.hits = 0; }
   const v = B.v, x = B.x; if (DMG.prevV && !TRUCK.frozen && Math.hypot(x[0] - DMG.prevX[0], x[2] - DMG.prevX[2]) < 5) {
     const dh = Math.hypot(v[0] - DMG.prevV[0], v[2] - DMG.prevV[2]), dv = Math.abs(v[1] - DMG.prevV[1]);
-    if (dh > DMG.hitMin) { R.dmg += Math.min(25, (dh - DMG.hitMin) * DMG.hitK); if (dh > 4) R.hits++; }
+    if (dh > DMG.hitMin) { R.dmg += Math.min(DMG.hitMax, (dh - DMG.hitMin) * DMG.hitK); if (dh > 4) R.hits++; }
     if (dv > DMG.landMin) R.dmg += (dv - DMG.landMin) * DMG.landK; }
   DMG.prevV = v.slice(); DMG.prevX = x.slice();
   const up = B.dirW([0, 1, 0])[1]; if (up < -.3 && !R.upside) { R.upside = true; R.rolls++; R.dmg += DMG.roll; } else if (up > .5) R.upside = false;
@@ -164,3 +164,28 @@ setInterval(() => { if (!REP.on) return; const gp = [...(navigator.getGamepads ?
 { const o = stopRallyRace; stopRallyRace = function () { const r = o.apply(this, arguments), nx = REP.next; REP.next = null;
     if (nx === 'next') setTimeout(() => { if (typeof GP !== 'undefined' && GM.page === 'gpcup') { gmDraw(); return; } if (MENU.open) raceMenuGo(); }, 250);
     else if (nx === 'garage') setTimeout(() => { if (typeof garageOpen === 'function') garageOpen(); }, 250); return r; }; }
+
+/* in the replay at the end of a race: ✕ / Enter = CONTINUE (on letting go of ✕) */
+addEventListener('keydown', e => { if (typeof RECAP === 'undefined' || !RECAP.on || RECAP.chain || !RECAP.cont || REP.on) return; if (e.key !== 'Enter') return; e.preventDefault(); e.stopImmediatePropagation(); const c = RECAP.cont; setTimeout(c, 0); }, true);
+setInterval(() => { if (typeof RECAP === 'undefined' || !RECAP.on || RECAP.chain || !RECAP.cont || REP.on) { DMG.padX = false; return; } const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g); if (!gp) return;
+  const x = gp.buttons[0] && gp.buttons[0].pressed; if (!x && DMG.padX) RECAP.cont(); DMG.padX = x; }, 90);
+/* ===== the garage showroom (switch garageTurntable, on): your truck turns slowly on a turntable, its damage on show, and your driver stands beside it ===== */
+const SHOW = { q0: null, x0: null, yaw: 0, el: null, last: 0 };
+{ const o = menuCam; menuCam = function () { if (!(typeof GAR !== 'undefined' && GAR.on) || S.garageTurntable === false) { showroomOff(); return o.apply(this, arguments); }
+    const B = TRUCK.body; if (!B) return o.apply(this, arguments); if (!SHOW.q0) { SHOW.q0 = B.q.slice(); SHOW.x0 = B.x.slice(); const f = B.dirW([1, 0, 0]); SHOW.yaw = Math.atan2(-f[2], f[0]); SHOW.camYaw = SHOW.yaw; SHOW.last = performance.now(); }
+    const now = performance.now(), dt = Math.min(.1, (now - SHOW.last) / 1000); SHOW.last = now; SHOW.yaw += dt * .45;
+    B.q = Q.axis([0, 1, 0], SHOW.yaw); B.w = [0, 0, 0]; B.v = [0, Math.min(0, B.v[1]), 0]; B.x[0] = SHOW.x0[0]; B.x[2] = SHOW.x0[2];
+    /* a fixed camera, a little above, the truck sitting to the right of the garage panel */
+    const c = B.x, a = SHOW.camYaw + 2.4, r = S.raceHigh ? 7.2 : 8.2, pos = [c[0] + Math.cos(a) * r, c[1] + 2.4, c[2] - Math.sin(a) * r];
+    const rt = V.norm(V.cross(V.norm(V.sub([c[0], c[1] + .9, c[2]], pos)), [0, 1, 0])), W = innerWidth, sh = W > 760 ? 2.3 : 0; CAM.force = { pos, at: [c[0] - rt[0] * sh, c[1] + .8, c[2] - rt[2] * sh], menu: true };
+    if (MENU.map2) MENU.map2.style.display = 'none'; showroomFig(c, rt); }; }
+/* your driver, standing at the truck's side on the turntable's edge, drawn from the creator's own art */
+function showroomFig(c, rt) { let el = SHOW.el; if (!el) { el = SHOW.el = document.createElement('canvas'); el.width = el.height = 64; el.style.cssText = 'position:fixed;z-index:29;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 6px 4px rgba(0,0,0,.5))'; document.body.append(el); }
+  const VP = CAM.vp; if (!VP || typeof kitBody !== 'function' || typeof myDrv !== 'function') { el.style.display = 'none'; return; }
+  const foot = [c[0] + rt[0] * 3.4, c[1] - .55, c[2] + rt[2] * 3.4], head = [foot[0], foot[1] + 1.8, foot[2]];
+  const pr = p => { const x = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], y = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13], w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; return w > .1 ? [(x / w + 1) / 2 * innerWidth, (1 - y / w) / 2 * innerHeight] : null; };
+  const a = pr(foot), b = pr(head); if (!a || !b) { el.style.display = 'none'; return; } const h = Math.max(40, (a[1] - b[1]) * 1.45);
+  try { const g = el.getContext('2d'); g.clearRect(0, 0, 64, 64); g.imageSmoothingEnabled = false; g.drawImage(kitBody(myDrv(), Math.floor(performance.now() / 2600) % 4 === 3 ? 'waveR' : 'stand'), 0, 0); } catch (e) { }
+  el.style.display = 'block'; el.style.width = el.style.height = h + 'px'; el.style.left = (a[0] - h / 2) + 'px'; el.style.top = (a[1] - h * .97) + 'px'; }
+function showroomOff() { if (SHOW.el) SHOW.el.style.display = 'none'; if (SHOW.q0) { const B = TRUCK.body; if (B) { B.q = SHOW.q0; B.w = [0, 0, 0]; } SHOW.q0 = null; } }
+{ const o = garageClose; garageClose = function () { const r = o.apply(this, arguments); showroomOff(); return r; }; }

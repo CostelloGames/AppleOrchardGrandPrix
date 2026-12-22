@@ -180,7 +180,7 @@ function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cd
     const e = Math.min(d1, d2); if (e > pad - 6) h = lerp(h, HG[k], (e - (pad - 6)) / 6);
     HG[k] = h;
     const o = k * 4, onRoad = e < hw + .4, qn = d1 <= d2 ? q1 : q2, sg = Math.sign((x - qn.x) * qn.n[0] + (z - qn.z) * qn.n[1]) || 1;
-    if (e < hw + 3) { GR[o] = clamp(128 + sg * Math.min(e, 10.5) * 12, 0, 255); GR[o + 1] = hw * 40; GR[o + 2] = 255; GR[o + 3] = 255;
+    if (e < hw + 3) { GR[o] = clamp(128 + sg * Math.min(e, 10.5) * 12, 0, 255); GR[o + 1] = (typeof ISLAND !== 'undefined' && ISLAND && S.isleWideRoads !== false) || S.roadPaintFix ? Math.min(hw, 6.35) * 40 : hw * 40;   /* the width is stored as a byte (40 per metre): past 6.4 m it wrapped round and painted a thin strip */ GR[o + 2] = 255; GR[o + 3] = 255;
       if (Cdef.wood) { GR[o] = clamp(128 + sg * Math.min(e, 20) * 6, 0, 255); GR[o + 2] = e < hw + .4 ? 128 : 0; } }   /* a built track: planks, and where they are across the road */
     if (onRoad) { GT[k] = 1; GF[o] = 255; GF[o + 1] = GF[o + 2] = GF[o + 3] = 0;
       /* a few muddy stretches with standing water: the truck ahead throws it at your windscreen */

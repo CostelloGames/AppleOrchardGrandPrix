@@ -660,7 +660,7 @@ const OBJ_FS = `
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
-  uniform float uRuts; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
+  uniform float uRuts; uniform float uRoadTop; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
   vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
@@ -705,7 +705,7 @@ const GROUND_FS = `
     else if (d < edge + .35 && fine > .55) c *= .85;                               /* worn verge */
     /* mud: dark and wet, with shiny streaks */
     float md = smoothstep(.35, .55, mud + (n2-.5)*.3 + (n3-.5)*.2); if (md > .5) { c = vec3(.2,.15,.1) * (.9+.2*n); m = 22.; if (fine > 1. - .1*near) m = 40.; }
-    float rk = smoothstep(.4, .7, sl + (n3-.5)*.3); if (rk > .5) { c = mix(vec3(.3,.3,.29), vec3(.4,.39,.36), n3) * (.85+.3*n); if (fine > .8) c *= .75; m = 25.; }
+    float rk = smoothstep(.4, .7, sl + (n3-.5)*.3); if (rk > .5 && !(uRoadTop > .5 && m == 21.)) {   /* on the island the road stays road up the volcano's slopes */ c = mix(vec3(.3,.3,.29), vec3(.4,.39,.36), n3) * (.85+.3*n); if (fine > .8) c *= .75; m = 25.; }
     if (pud + (n3-.5)*.25 > .42) { c = vec3(.1,.11,.13); m = 23.; }
     if (uSnow > .5 && m != 23.) { float sn = smoothstep(.2,.6, n2 + .3 - (m == 21. ? .3 : 0.) * (.5+n3)); c = mix(c, vec3(.8,.83,.88) * (.92+.1*n), sn); if (sn > .5 && m == 40.) m = 22.; }
     /* map skins (the racing game): the same land, repainted in a few flat colours with hard-edged patches, cartoon style.

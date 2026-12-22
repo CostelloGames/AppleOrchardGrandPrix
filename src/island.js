@@ -40,13 +40,15 @@ if (ISLAND) {
 function islePathCoast() { const P = []; for (let q = 0; q < 1100; q++) { const a = q / 1100 * Math.PI * 2, r = isleCoastR(a) - 52 - 8 * Math.sin(4 * a); P.push([Math.cos(a) * r, Math.sin(a) * r]); } return rallyResample(P, 6); }
 if (ISLAND) { COURSES.length = 0;
   /* right round the island just in from the shore: sand and palms on one side, cliffs and spray on the other */
-  COURSES.push({ id: 'coast', name: 'Coast road', bridge: false, jumpsN: 0, mudS: [], hw: 7, start: { frac: .62 }, build: () => islePathCoast(), smooth: 24 });
+  /* island roads: wide, so you can see where you're going (switch isleWideRoads; off = the old narrow tracks) */
+  const S_ISLE_HW = w => { try { return JSON.parse(localStorage.getItem('orchardSettings') || '{}').isleWideRoads === false ? { 13: 7, 11: 6.5, 12: 8 }[w] : w; } catch (e) { return w; } };
+  COURSES.push({ id: 'coast', name: 'Coast road', bridge: false, jumpsN: 0, mudS: [], hw: S_ISLE_HW(13), start: { frac: .62 }, build: () => islePathCoast(), smooth: 24 });
   /* up and round the old volcano, over the shoulder and down the far side */
-  COURSES.push({ id: 'volcano', name: 'Volcano', bridge: false, jumpsN: 0, mudS: [], hw: 7, start: { frac: 0 }, build: () => rallyPathCP([[175, -80], [160, -20], [100, 15], [40, -10], [20, -70], [0, -130], [60, -175], [120, -165], [150, -130]], 4), smooth: 16 });
+  COURSES.push({ id: 'volcano', name: 'Volcano', bridge: false, jumpsN: 0, mudS: [], hw: S_ISLE_HW(11), start: { frac: 0 }, build: () => rallyPathCP([[175, -80], [160, -20], [100, 15], [40, -10], [20, -70], [0, -130], [60, -175], [120, -165], [150, -130]], 4), smooth: 16 });
   /* flat out along the lagoon on the beach side */
-  COURSES.push({ id: 'lagoon', name: 'Lagoon sprint', bridge: false, jumpsN: 0, mudS: [], hw: 8, start: { frac: 0 }, build: () => rallyPathCorners([[-240, 40, 38], [-70, 50, 32], [-60, 170, 32], [-150, 235, 34], [-245, 175, 34]]), smooth: 30, flat: true, pad: 40 });
+  COURSES.push({ id: 'lagoon', name: 'Lagoon sprint', bridge: false, jumpsN: 0, mudS: [], hw: S_ISLE_HW(12), start: { frac: 0 }, build: () => rallyPathCorners([[-240, 40, 38], [-70, 50, 32], [-60, 170, 32], [-150, 235, 34], [-245, 175, 34]]), smooth: 30, flat: true, pad: 40 });
   /* twisting through the trees on the western hills */
-  COURSES.push({ id: 'jungle', name: 'Jungle twist', bridge: false, jumpsN: 0, mudS: [], hw: 6, start: { frac: 0 }, build: () => rallyPathCP([[-110, -120], [-40, -140], [-20, -195], [-60, -240], [-115, -215], [-165, -250], [-225, -205], [-200, -150], [-160, -165]], 4), smooth: 14 }); }
+  COURSES.push({ id: 'jungle', name: 'Jungle twist', bridge: false, jumpsN: 0, mudS: [], hw: S_ISLE_HW(11), start: { frac: 0 }, build: () => rallyPathCP([[-110, -120], [-40, -140], [-20, -195], [-60, -240], [-115, -215], [-165, -250], [-225, -205], [-200, -150], [-160, -165]], 4), smooth: 14 }); }
 
 /* the ground's fields on the island: woods (jungle on the tropical looks, pine woods in the highlands) in patches inland, never on the beach;
    bare rock on the volcano's upper slopes and the cliffs (the steepness already does that) */
@@ -54,3 +56,8 @@ if (ISLAND) { const bg = buildGround; buildGround = function () { bg.apply(this,
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = -MAP.half + i * MAP.cell, z = -MAP.half + j * MAP.cell, k = j * (N + 1) + i, o = k * 4, d = isleInland(x, z), vr = Math.hypot(x - ISLE_V.x, z - ISLE_V.z);
     const inl = smooth(clamp((d - 58) / 25, 0, 1)) * (1 - smooth(clamp((130 - vr) / 40, 0, 1))), patch = smooth(clamp((fbm(x * .012 + 4, z * .012 - 2, 3) - .24) * 5, 0, 1)), f = inl * patch;
     GF[o + 3] = f * 255; if (vr < 155) GSL[k] = Math.max(GSL[k], 255 * smooth(clamp((155 - vr) / 30, 0, 1)));   /* the volcano is bare rock and ash */ if (d < 30) { GF[o + 1] = 0; GF[o + 2] = 0; } if (GT[k] === 4 && f < .5) GT[k] = 0; if (f > .5 && GT[k] === 0) GT[k] = 4; if (GT[k] === 2 || GT[k] === 3) { if (d < 30) GT[k] = 0; } } }; }
+
+/* island roads: a dirt road that stands out from the sand, the lava and the heather (switch isleWideRoads) */
+function isleRoadPal(K) { if (!(typeof ISLAND !== 'undefined' && ISLAND) || S.isleWideRoads === false || !K || !K.pal) return K.pal; if (K._ip) return K._ip;
+  const p = K.pal.slice(), g = p[0] + p[1] + p[2], road = K.isle === 'lava' ? [.50, .26, .17] : K.isle === 'scot' ? [.55, .42, .28] : g > 2.2 ? [.66, .48, .30] : [.58, .44, .30];
+  p[9] = road[0]; p[10] = road[1]; p[11] = road[2]; p[12] = road[0] * .8; p[13] = road[1] * .8; p[14] = road[2] * .8; return (K._ip = p); }
