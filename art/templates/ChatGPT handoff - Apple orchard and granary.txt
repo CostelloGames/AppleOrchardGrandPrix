@@ -1,0 +1,32 @@
+APPLE ORCHARD GRAND PRIX — ART HANDOFF: APPLE ORCHARD THEME + GRANARY
+
+Hi! I'm making a chunky pixel-art 3D off-road truck racing game called Apple Orchard Grand Prix. Same art style as the truck skins and ground textures you already made for me: bold, readable pixel art, warm late-afternoon farm colours, a little worn and lived-in, no text unless I ask, no logos or brands. Everything gets put onto simple 3D shapes in the game, so the sizes and layouts below matter exactly.
+
+PART 1 — THE GRANARY (paint onto the attached template: granary_template.png, 2048 x 1024)
+A big old red-and-white farm granary with a round grain silo beside it, the landmark of the Apple Orchard track.
+- Paint inside each grey area only. Keep the magenta background pure magenta (#FF00FF); it gets cut away.
+- 40 pixels = 1 metre. The bottom edge of every wall is the ground.
+- GRANARY FRONT: big double barn doors (cross-braced, about 4 m wide x 4.5 m tall, centred), a hay-loft door up in the gable, weathered red boards with white trim.
+- GRANARY BACK: plainer, one small door, a few patched boards.
+- LEFT SIDE / RIGHT SIDE: red vertical boards, 2 small windows each, white corner trim. Make them slightly different.
+- ROOF LEFT HALF / ROOF RIGHT HALF: old grey-green corrugated metal or wood shingles, a bit of rust and moss. The top edge of each is the ridge, the bottom edge is the eave.
+- SILO WALL: corrugated galvanised steel with rivet rows and a little rust streaking, an access ladder running up it. The left and right edges must join seamlessly (it wraps round).
+- SILO DOME: the silo's cone roof seen from straight above (centre = the peak).
+- SIGN (optional): a painted wooden farm sign with a big red apple on it, no words.
+Deliver: "Granary - Color.png" (2048 x 1024, same layout), and "Granary - Height.png" (same size, greyscale: mid-grey = flat, lighter = sticks out like trim and board edges, darker = grooves between boards and corrugations).
+
+PART 2 — APPLE ORCHARD PROPS (each its own PNG with a TRANSPARENT background, viewed straight from the side, standing on the bottom edge, centred)
+These stand on the track as flat cut-outs, so draw them like side-on sprites with clean edges (no soft shadows, no ground under them).
+1. Apple tree A — full, round canopy with lots of red apples, 512 x 512
+2. Apple tree B — taller and narrower, fewer apples, 512 x 512
+3. Apple tree C — old gnarled trunk, wide canopy, some apples on the ground under it, 512 x 512
+4. Wooden apple crate, full of red apples, 256 x 256
+5. Stack of 3 apple crates, 256 x 256
+6. Round hay bale, 256 x 256
+7. Scarecrow in a straw hat, 256 x 512
+8. Wooden farm windmill (the metal-bladed farm kind), 512 x 1024
+9. Split-rail wooden fence section, 512 x 256 (left and right ends should join up when repeated)
+10. Red farm wheelbarrow full of apples, 256 x 256
+
+NAMING: use the numbers and names above, e.g. "01 Apple Tree A.png", "08 Windmill.png".
+Please zip everything as "Apple Orchard Grand Prix - Apple Orchard Theme.zip" with a short README listing each file and its size.
