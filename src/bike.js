@@ -129,3 +129,8 @@ let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.ad
     const kn = ik2(hp, foot, legL, legL, [1, .2, s * .5]); bikeSeg(draw, U, W(hp), W(kn), .14, SUIT, 'thigh'); bikeSeg(draw, U, W(kn), W(foot), .12, SUIT, 'shin'); bikeSeg(draw, U, W(V.add(foot, [-.05, -.03, 0])), W(V.add(foot, [.12, -.03, 0])), .12, BOOT, 'boot'); } }
 
 { const o = resetTruck; resetTruck = function () { const r = o.apply(this, arguments); if (TRUCK.bike) { TRUCK.bikeCrash = 0; TRUCK.bikeLean = 0; TRUCK._bv = null; TRUCK.bikeGrace = 1; } return r; }; }
+/* the bike (and the imps' bikes) ignore the truck's setup sliders (lift, wheel size, ride height, springs, gearing/top speed, power, grip...):
+   a light bike on a monster truck's gearing barely moves. It has its own BIKE SETUP instead. */
+const BIKE_NEUTRAL = ['wheelSize', 'wheelWidth', 'lift', 'rideHeight', 'travel', 'springF', 'springR', 'dampF', 'dampR', 'antiRollF', 'antiRollR', 'mass', 'gripF', 'gripR', 'power', 'topSpeed', 'comX', 'comY', 'comZ', 'lowRatio', 'slideGrip'];
+{ const o = stepTruck; stepTruck = function (dt, T = TRUCK) { if (!T || !T.base || !T.base.balance || S.bikeOwnSetup === false) return o(dt, T); const keep = {};
+    for (const k of BIKE_NEUTRAL) { keep[k] = SV_CACHE[k]; SV_CACHE[k] = 1; } try { return o(dt, T); } finally { for (const k of BIKE_NEUTRAL) { if (keep[k] === undefined) delete SV_CACHE[k]; else SV_CACHE[k] = keep[k]; } } }; }

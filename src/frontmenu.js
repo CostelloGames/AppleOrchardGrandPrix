@@ -59,3 +59,18 @@ function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val
   out.push({ t: 'BACK TO STOCK', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); setS('bikeTyre', 'knobby'); gmDraw(); } });
   out.unshift({ t: '▶ START RACE', f: () => { raceMenuGo(); } }); out.push({ t: '◀ BACK', sm: 1, f: () => gmPage('main') }); return out; }
 { const o = gmItems; gmItems = function () { if (GM.page === 'bike') return bikeItems(); return o(); }; }
+/* ---- tune the bike while you ride: the 🏍 TUNE button (top right, on the bike) or the U key opens BIKE SETUP over the race; it keeps running ---- */
+const BT = { on: false, el: null, btn: null };
+function bikeTuneDraw() { let el = BT.el; if (!el) { el = BT.el = document.createElement('div'); el.id = 'biketune'; el.style.cssText = 'position:fixed;left:10px;top:60px;z-index:40;max-height:80vh;overflow-y:auto;background:rgba(8,10,24,.88);border:2px solid rgba(255,210,58,.5);border-radius:12px;padding:10px 12px;font:bold 13px ui-monospace,monospace;color:#fff;min-width:300px'; document.body.append(el); }
+  el.style.display = BT.on ? 'block' : 'none'; if (!BT.on) return; el.innerHTML = '<div style="color:#ffd23a;letter-spacing:.15em;margin-bottom:6px">🏍 BIKE SETUP · LIVE</div>';
+  for (const x of bikeItems()) { if (/START RACE|◀ BACK/.test(x.t)) continue; const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0';
+    const [lab, ...rest] = x.t.split(': '), mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:bold 13px ui-monospace,monospace;background:#26283c;color:#ffd23a;border:1px solid #555;border-radius:6px;padding:3px 9px;cursor:pointer'; b.onclick = e => { e.stopPropagation(); f(); bikeTuneDraw(); }; return b; };
+    const l = document.createElement('span'); l.textContent = lab; l.style.cssText = 'flex:1;opacity:.8'; r.append(l);
+    if (x.step) { r.append(mk('◀', () => x.step(-1))); const v = document.createElement('span'); v.textContent = rest.join(': '); v.style.cssText = 'min-width:90px;text-align:center'; r.append(v); r.append(mk('▶', () => x.step(1))); } else r.append(mk('DO IT', () => x.f()));
+    el.append(r); }
+  const c = document.createElement('div'); c.style.cssText = 'opacity:.5;font-size:11px;margin-top:6px'; c.textContent = 'U or 🏍 TUNE to close'; el.append(c); }
+function bikeTuneToggle(v) { BT.on = v === undefined ? !BT.on : v; bikeTuneDraw(); }
+addEventListener('keydown', e => { if (e.code === 'KeyU' && TRUCK.bike && !(typeof GM !== 'undefined' && GM.show)) bikeTuneToggle(); });
+setInterval(() => { const qb = document.getElementById('quickbtns'), show = !!TRUCK.bike && !(typeof MENU !== 'undefined' && MENU.open); if (qb && !BT.btn) { const b = BT.btn = document.createElement('button'); b.textContent = '🏍 Tune'; b.onclick = () => bikeTuneToggle(); b.className = qb.firstChild ? qb.firstChild.className : ''; b.style.cssText = (qb.firstChild && qb.firstChild.style.cssText) || ''; qb.prepend(b); }
+  if (BT.btn) BT.btn.style.display = show ? '' : 'none'; if (!show && BT.on) bikeTuneToggle(false); }, 400);
+/* the gm stepper handler only knows the menu; the live panel's own buttons redraw it after each step (bikeItems' steps call gmDraw, harmless here) */
