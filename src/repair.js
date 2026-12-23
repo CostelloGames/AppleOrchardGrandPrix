@@ -192,3 +192,6 @@ function showroomOff() { if (SHOW.el) SHOW.el.style.display = 'none'; if (SHOW.q
 
 /* one time: turn the farm road-paint fix on (asked for), without touching any other setting */
 try { if (!store.get('rpfOn', 0)) { store.set('rpfOn', 1); setS('roadPaintFix', true); } } catch (e) { }
+
+/* looks taken out of the game (Sunburst, Red rover, Toy box gone; New York and Inside the body kept in the files but hidden): a saved look choice is moved to the same look's new place, or to the first look if it was one of those */
+try { if (!store.get('looksV2', 0)) { store.set('looksV2', 1); const OLD = ["Orchard (original)", "Beach", "Snow", "Desert", "Autumn", "Arizona", "Starlight run", "Apple orchard", "Lavender fields", "Sunburst", "Red rover", "Candy land", "Volcano", "Glacier", "Jungle", "City block", "Toxic waste", "Amusement park", "Inside the body", "Nightmare", "New York", "Las Vegas", "Hell", "Catering", "Romania", "Hurricane", "The Moon", "Spooky forest", "London 1890s", "Lagoon", "Coral coast", "Sunset bay", "Hidden cove", "Pineapple island", "Turquoise reef", "Jamaica", "Paradise island", "Lava island", "Highland isle", "Toy box"], n = OLD[+(S.raceMap ?? 0)], i = RT_MAPS.findIndex(K => K.name === n && !K.hidden); setS('raceMap', i >= 0 ? i : 0); } } catch (e) { }

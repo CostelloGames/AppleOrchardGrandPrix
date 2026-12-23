@@ -6,7 +6,7 @@ const GP_CUPS = [
   { id: 'gp1', name: 'THE FIRST GRAND PRIX', world: 'farm', twist: 'Rookie cup. Two laps a race, and the last-placed truck goes home after every race.',
     races: [['Speedway', 'Orchard (original)', 13], ['Figure eight', 'Autumn', 15.5], ['Ridge sprint', 'Desert', 17.4]], ai: 5, skill: [300, 380, 460], laps: 2, need: 18, speed: 16, wx: ['dry', 'dry', 'dry'] },
   { id: 'gp2', name: 'THE SECOND GRAND PRIX', world: 'farm', twist: 'Storm cup. The rain gets heavier every race, and the final runs at sundown.',
-    races: [['Big oval', 'Snow', 12.5], ['Whoopsie Daisy', 'Arizona', 15.5], ['Big Air', 'Sunburst', 17.8]], ai: 6, skill: [500, 580, 660], laps: 3, need: 20, speed: 17.5, wx: ['light', 'rain', 'downpour'] },
+    races: [['Big oval', 'Snow', 12.5], ['Whoopsie Daisy', 'Arizona', 15.5], ['Big Air', 'Candy land', 17.8]], ai: 6, skill: [500, 580, 660], laps: 3, need: 20, speed: 17.5, wx: ['light', 'rain', 'downpour'] },
   { id: 'gp3', name: 'THE APPLE ORCHARD GRAND PRIX', world: 'island', twist: 'Island hopping. A new island every race, ending with the Grand tour: one huge lap of the whole island.',
     races: [['Lagoon sprint', 'Paradise island', 11], ['Jungle twist', 'Jamaica', 15], ['Coast road', 'Lava island', 17.4, 2], ['Grand tour', 'Paradise island', 17, 1]], ai: 6, skill: [700, 780, 860, 940], laps: 3, need: 30, speed: 19, wx: ['dry', 'dry', 'dry', 'dry'] },
   { id: 'gp4', name: 'THE HELL GRAND PRIX', world: 'farm', twist: 'Sudden death. Finish in the top three in every race, or you are out of the cup.',

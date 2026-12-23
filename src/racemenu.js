@@ -63,7 +63,7 @@ function raceMenuDraw() { const m = MENU.el, op = m.querySelector('.panel'), kee
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
   /* the map looks: a strip of its ground, road, water and sky colours on each */
   add(P, 'h2', 'Map look'); { const g = add(P, 'div', '', 'grid');
-    RT_MAPS.forEach((K, i) => { const b = add(g, 'button', '', MENU.map === String(i + 1) ? 'on' : ''), sw = add(b, 'div', '', 'sw'), p = K.pal, col = p ? [[p[0], p[1], p[2]], [p[9], p[10], p[11]], [p[15], p[16], p[17]], K.zen] : [[.4, .55, .25], [.5, .45, .35], [.3, .8, .8], [.3, .5, .85]];
+    RT_MAPS.forEach((K, i) => { if (K.hidden) return; const b = add(g, 'button', '', MENU.map === String(i + 1) ? 'on' : ''), sw = add(b, 'div', '', 'sw'), p = K.pal, col = p ? [[p[0], p[1], p[2]], [p[9], p[10], p[11]], [p[15], p[16], p[17]], K.zen] : [[.4, .55, .25], [.5, .45, .35], [.3, .8, .8], [.3, .5, .85]];
       for (const c of col) add(sw, 'i').style.background = rgb(c.map(v => v * 255)); add(b, 'span', K.name.replace(' (original)', '')); b.onclick = () => { MENU.map = String(i + 1); setS('raceMap', i); raceMenuDraw(); }; }); }
   /* the sky, and a thunderstorm for any level */
   { const r = add(P, 'div', '', 'row'); add(r, 'span', 'Sky'); RACE_SKIES.forEach(([n], i) => { const b = add(r, 'button', n, +(S.raceSky ?? 0) === i ? 'on' : ''); b.onclick = () => { setS('raceSky', i); raceMenuDraw(); }; }); }

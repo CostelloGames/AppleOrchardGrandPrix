@@ -152,7 +152,7 @@ function myWrapBind(gl, U, mine) { if (!U.uMySkin) return; gl.uniform1i(U.uMySki
    each look picks its open ground and its rock ===== */
 const GTEX = { t: null, img: null };
 function gtLookKinds() { const K = rtMap(), k = K.scen ? K.scen.k : '', n = K.name || '';
-  const open = /Snow|Glacier/.test(n) ? 7 : /Highland|Romania/.test(n) ? 8 : /Toxic/.test(n) ? 4 : /Moon|Red rover/.test(n) ? 3 : /^(Volcano|Hell)$/.test(n) ? 6
+  const open = /Snow|Glacier/.test(n) ? 7 : /Highland|Romania/.test(n) ? 8 : /Toxic/.test(n) ? 4 : /Moon/.test(n) ? 3 : /^(Volcano|Hell)$/.test(n) ? 6
     : (['palm', 'tropic', 'cactus', 'arizona'].includes(k) && n !== 'Jungle') || /Beach|Desert|Lava island/.test(n) ? 2 : 0;
   const rock = /Volcano|Hell|Lava island/.test(n) ? 6 : 5; return [open, rock, open === 2 ? 1 : 0]; }
 function groundTexBind(gl, U) { if (!U.uGTon) return; gl.uniform1i(U.uGTA, 14);   /* always point it at its own unit, even when off: left at unit 0 it would read the screen being drawn */

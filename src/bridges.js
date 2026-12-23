@@ -8,7 +8,7 @@ const BRG = { key: '' };
 const BRG_STYLE = {
   'Orchard (original)': 'concrete', 'Arizona': 'rock', 'Desert': 'sandstone', 'Volcano': 'basalt', 'Snow': 'ice', 'Glacier': 'ice', 'Beach': 'boardwalk', 'Jungle': 'rope',
   'Lagoon': 'rope', 'Coral coast': 'boardwalk', 'Sunset bay': 'rope', 'Hidden cove': 'rope', 'Pineapple island': 'boardwalk', 'Turquoise reef': 'boardwalk', 'Jamaica': 'rope',
-  'Autumn': 'covered', 'Apple orchard': 'covered', 'Toy box': 'toy', 'Lavender fields': 'covered', 'Sunburst': 'toy', 'Red rover': 'toy', 'Candy land': 'candy', 'Starlight run': 'neon', 'Las Vegas': 'neon',
+  'Autumn': 'covered', 'Apple orchard': 'covered', 'Lavender fields': 'covered', 'Candy land': 'candy', 'Starlight run': 'neon', 'Las Vegas': 'neon',
   'City block': 'golden', 'New York': 'brooklyn', 'London 1890s': 'tower', 'Romania': 'castle', 'Hell': 'hell', 'Nightmare': 'ribs', 'Spooky forest': 'gothic',
   'Inside the body': 'flesh', 'The Moon': 'truss', 'Toxic waste': 'toxic', 'Amusement park': 'coaster', 'Catering': 'banquet', 'Hurricane': 'storm' };
 /* colours: deck top, deck sides (bands), beams, parapet, rail on top (null = none), walls (bands) */

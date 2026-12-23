@@ -78,7 +78,7 @@ const XI = {
   starpole(P, R, C, k) { P(XR(-.04, 0, .04, 3), [180, 180, 200]); if (k) return; const st = []; for (let q = 0; q < 10; q++) { const r = q % 2 ? .3 : .75, t = q / 10 * 6.2832 + 1.5708; st.push([Math.cos(t) * r, 3.6 + Math.sin(t) * r]); } P(st, [255, 230, 80], .03, XG); },
   astronaut(P, R, C, k) { const w = [240, 240, 244]; P(XR(-.32, 0, -.05, .9), w); P(XR(.05, 0, .32, .9), w); P(XR(-.4, .9, .4, 1.8), w); P(XC(10, 0, 2.1, .36), w); if (!k) P(XC(10, 0, 2.1, .25, .2), [230, 170, 60], .03); P(XR(-.4, 1, -.6, 1.7), [220, 220, 226], .02); },
   earth(P, R) { const y = 22 + R() * 8; P(XC(16, 0, y, 4), [40, 110, 220]); P(XC(8, -1.2, y + 1, 1.6, 1.1), [60, 170, 80], .04); P(XC(8, 1.5, y - 1.2, 1.2, 1.4), [60, 170, 80], .04); P(XC(8, .4, y + 2.6, 1.6, .6), [250, 250, 250], .06); },
-  /* ---- toy box / sunburst / candy ---- */
+  /* ---- toys, sun poles, candy (used by other looks too) ---- */
   blocks(P, R) { const cols = [[230, 40, 40], [250, 210, 30], [40, 120, 230], [60, 180, 80]]; for (let q = 0; q < 3; q++) { const x = -1.1 + q * 1.1, y = q === 1 ? 1 : 0; P(XR(x - .5, y, x + .5, y + 1), cols[Math.floor(R() * 4)], .01 * q); P(XC(3, x, y + .45, .28, .28, 1.5708), [250, 250, 250], .02 + .01 * q); } P(XR(-.6, 1, .6, 2), cols[Math.floor(R() * 4)]); },
   duck(P) { P(XC(12, 0, .9, 1.1, .7), [255, 214, 30]); P(XC(10, .7, 1.9, .5), [255, 214, 30]); P(XT(1.1, 1.95, 1.6, 1.8, 1.1, 1.7), [255, 120, 20], .03); P(XC(5, .85, 2.05, .08), [20, 20, 20], .04); },
   soldier(P, R, C, k) { P(XR(-.3, 0, -.05, 1.1), [30, 40, 90]); P(XR(.05, 0, .3, 1.1), [30, 40, 90]); P(XR(-.4, 1.1, .4, 2.2), [210, 30, 30]); P(XC(8, 0, 2.45, .25), [244, 200, 170]); P(XR(-.25, 2.6, .25, 3.3), [20, 20, 24]); if (!k) P(XR(-.4, 1.6, .4, 1.7), [250, 220, 60], .03); },
@@ -163,9 +163,6 @@ const XLOOK = {
   'Starlight run': ['planet', 'starpole', 'planet', 'neonstar', 'astronaut'],
   'Apple orchard': ['crate', 'hay', 'scarecrow', 'fence', 'barn', 'windmill'],
   'Lavender fields': ['hay', 'fence', 'windmill', 'crate', 'barn', 'scarecrow'],
-  'Toy box': ['blocks', 'duck', 'soldier', 'top', 'beachball', 'balloons'],
-  'Sunburst': ['sunpole', 'bigflower', 'kite', 'balloons', 'blocks'],
-  'Red rover': ['kite', 'flag', 'starpole', 'top', 'balloons'],
   'Candy land': ['candycane', 'gumdrop', 'cupcake', 'icecream', 'sweet', 'balloons'],
   'Volcano': ['lavapool', 'vent', 'obsidian', 'bones', 'rocks'],
   'Glacier': ['iceberg', 'penguin', 'seal', 'igloo', 'skiflags'],
