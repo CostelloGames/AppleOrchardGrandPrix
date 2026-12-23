@@ -18,7 +18,10 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   /* falling off: a hard knock (a sudden change of speed), or tipped well past upright by something else */
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv = B.v.slice();
   if (T.bikeCrash > 0) { T.bikeCrash -= dt; T.bikeLean *= Math.max(0, 1 - dt * 2); return; }
-  if (S.bikeFalls !== false && (up[1] < .45 || dv > (S.bikeKnock ?? 9))) { T.bikeCrash = 2.5; if (typeof say === 'function' && T === TRUCK) say('Off the bike!', 1.2); return; }
+  { const jump = T._bx ? V.len(V.sub(B.x, T._bx)) : 0; T._bx = B.x.slice(); if (jump > 3) T.bikeGrace = .8; if (T.bikeGrace > 0) T.bikeGrace -= dt; }
+  if (S.bikeFalls !== false && !(T.bikeGrace > 0) && (up[1] < .45 || dv > (S.bikeKnock ?? 9))) { T.bikeCrash = 2.5; if (T === TRUCK) { if (typeof say === 'function') say('Off the bike!', 1.2);
+      /* thrown off: the same flight and ragdoll as a truck ejection (he's put back on the bike when it's done) */
+      if (S.bikeEject !== false && typeof ejStart === 'function' && typeof ejOn === 'function' && ejOn() && typeof EJ !== 'undefined' && !EJ.cur && !(typeof REPLAY !== 'undefined' && REPLAY.on)) try { ejStart(0, TRUCK); } catch (e) { console.warn('bike eject', e); } } return; }
   /* hold it upright (and, in the air, damp the pitch a little so landings are on both wheels) */
   const wr = V.dot(B.w, fwd), k = grounded ? 240 : 60, c = grounded ? 30 : 12;
   B.w = V.add(B.w, V.mul(fwd, (-roll * k - wr * c) * dt));
@@ -81,7 +84,7 @@ function bikeMeshes() { const G = bikeGeo(), C = MESH.bikeG || (MESH.bikeG = {})
   if (G.tyre === 'knobby') for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; mbBox(w, [Math.cos(a) * R, Math.sin(a) * R, 0], [.028, .022, .075], [14, 14, 16], 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); }
   C.key = G.key; return (C.m = { body, front, wheel: mbFinish(w), G }); }
 function rTri2(b, p0, p1, p2, col) { const n = b.p.length / 3; mbVert(b, p0, col, 11); mbVert(b, p1, col, 11); mbVert(b, p2, col, 11); b.i.push(n, n + 1, n + 2, n, n + 2, n + 1); }
-function bikeDraw(gl, U, draw) { const T = TRUCK, B = T.body, M = bikeMeshes(), G = M.G, mp = truckModelPos(), qd = T.bikeCrash > 0 ? B.q : Q.mul(B.q, Q.axis([1, 0, 0], T.bikeLean || 0)), qi = Q.inv(B.q);
+function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bikeMeshes(), G = M.G, mp = truckModelPos(), qd = T.bikeCrash > 0 ? B.q : Q.mul(B.q, Q.axis([1, 0, 0], T.bikeLean || 0)), qi = Q.inv(B.q);
   if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0);
   draw(M.body, U, M4.trs(mp, qd));
   /* the front end turns about the steering axis (along the forks) by the front wheel's steering angle */
@@ -109,16 +112,20 @@ function bikeSeg(draw, U, a, b, th, col, key) { const C = MESH.bikeSeg || (MESH.
   draw(m, U, M4.trs(V.mul(V.add(a, b), .5), qFromAxes(x, y, z), [th, L, th])); }
 function ik2(a, t, l1, l2, pole) { const d = V.sub(t, a), D = clamp(V.len(d), .01, l1 + l2 - .001), dn = V.mul(d, 1 / (V.len(d) || 1)), ca = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
   const pv = V.norm(V.sub(pole, V.mul(dn, V.dot(pole, dn)))); return V.add(a, V.add(V.mul(dn, ca * l1), V.mul(pv, sa * l1))); }
-function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.add(mp, Q.rot(qd, p)), WD = v => Q.rot(qd, v), P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], SUIT = [40, 44, 60], BOOT = [30, 30, 34], HEL = [235, 235, 235];
+let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.add(mp, Q.rot(qd, p)), WD = v => Q.rot(qd, v), P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], SUIT = [40, 44, 60], BOOT = [30, 30, 34], HEL = [235, 235, 235];
   if (T.bikeCrash > 0) { T._headL = null; return; }   /* thrown off: he's not on the bike */
   const air = T.bikeAir || 0, stick = bikeStickY(), lean = T.bikeLean || 0, side = Math.sign(lean) || 1, legOut = clamp((Math.abs(lean) - .17) / .35, 0, 1) * (1 - air);
   T._rp = T._rp || { lean: 0, fwd: 0 }; T._rp.fwd += (stick - T._rp.fwd) * .15;
   /* hips: on the seat, up and back off it in the air (knees soak up the landing); body shifts to the inside of a turn */
   const G = bikeGeo(); const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd, G.seat[1] + .04 + .26 * air, side * .08 * legOut];
   const tAng = .55 + .35 * T._rp.fwd + .15 * air, spine = [Math.sin(tAng) * .5, Math.cos(tAng) * .5, side * .04 * legOut], chest = V.add(hip, spine), neck = V.add(hip, V.mul(spine, 1.18));
-  bikeSeg(draw, U, W(hip), W(chest), .3, P, 'torso'); bikeSeg(draw, U, W(V.add(hip, V.mul(spine, .2))), W(V.add(hip, V.mul(spine, .75))), .33, SUIT, 'waist');
-  const head = V.add(neck, [.06, .13, 0]); T._headL = head; T._chestL = chest; bikeSeg(draw, U, W(V.add(head, [0, -.13, 0])), W(V.add(head, [0, .15, 0])), .29, HEL, 'helm'); bikeSeg(draw, U, W(V.add(head, [.13, -.02, 0])), W(V.add(head, [.13, .06, 0])), .2, [20, 24, 30], 'visor');
+  const sprite = S.bikeRiderLook === 'sprite' && typeof drvDraw === 'function' && typeof drvOn === 'function' && drvOn();
+  if (sprite) { const pv = [-.12, 1.43, -.36], want = W(V.add(hip, [.02, .02, 0])); try { drvDraw(gl_ || R.gl, U, draw, T, 0, V.sub(want, Q.rot(qd, pv)), qd, false); } catch (e) { } }
+  if (!sprite) bikeSeg(draw, U, W(hip), W(chest), .3, P, 'torso'); if (!sprite) bikeSeg(draw, U, W(V.add(hip, V.mul(spine, .2))), W(V.add(hip, V.mul(spine, .75))), .33, SUIT, 'waist');
+  const head = V.add(neck, [.06, .13, 0]); T._headL = head; T._chestL = chest; if (!sprite) { bikeSeg(draw, U, W(V.add(head, [0, -.13, 0])), W(V.add(head, [0, .15, 0])), .29, HEL, 'helm'); bikeSeg(draw, U, W(V.add(head, [.13, -.02, 0])), W(V.add(head, [.13, .06, 0])), .2, [20, 24, 30], 'visor'); } else T._headL = null;
   for (const s of [-1, 1]) { const qf = T._barQ ? Q.mul(Q.inv(qd), T._barQ) : [0, 0, 0, 1], hand = V.add([G.H[0], G.H[1], 0], Q.rot(qf, [G.bars[0] - G.H[0], G.bars[1] - G.H[1], s * (G.hw - .05)])), sh = V.add(chest, [0, -.02, s * .2]), armL = Math.max(.3, V.len(V.sub(hand, sh)) * .56), el = ik2(sh, hand, armL, armL, [-.4, -.3, s * .8]);
     bikeSeg(draw, U, W(sh), W(el), .1, SUIT, 'arm'); bikeSeg(draw, U, W(el), W(hand), .09, SUIT, 'arm'); bikeSeg(draw, U, W(V.add(hand, [-.02, 0, 0])), W(V.add(hand, [.03, 0, 0])), .1, BOOT, 'glove');
     const out = s === side ? legOut : 0, hp = V.add(hip, [0, -.05, s * .12]), foot = out > 0 ? V.add(V.mul([G.peg[0], G.peg[1], s * .2], 1 - out), V.mul([G.peg[0] + .55, .3, s * .62], out)) : [G.peg[0] + .04 * air, G.peg[1], s * .2], legL = Math.max(.44, V.len(V.sub(foot, hp)) * .55);
     const kn = ik2(hp, foot, legL, legL, [1, .2, s * .5]); bikeSeg(draw, U, W(hp), W(kn), .14, SUIT, 'thigh'); bikeSeg(draw, U, W(kn), W(foot), .12, SUIT, 'shin'); bikeSeg(draw, U, W(V.add(foot, [-.05, -.03, 0])), W(V.add(foot, [.12, -.03, 0])), .12, BOOT, 'boot'); } }
+
+{ const o = resetTruck; resetTruck = function () { const r = o.apply(this, arguments); if (TRUCK.bike) { TRUCK.bikeCrash = 0; TRUCK.bikeLean = 0; TRUCK._bv = null; TRUCK.bikeGrace = 1; } return r; }; }

@@ -52,6 +52,8 @@ const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 70, 160, 10, '%'], ['FORK LEN
 function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });
   const out = BK_STEPS.map(([lab, k, def, lo, hi, inc, u]) => { const v = Number.isFinite(+S[k]) && S[k] !== undefined && S[k] !== '' ? +S[k] : def; return st(lab, v + u, d => { setS(k, clamp(v + d * inc, lo, hi)); gmDraw(); }); });
   out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
+  out.push(st('RIDER', S.bikeRiderLook === 'sprite' ? 'MY DRIVER (FACE)' : 'HELMET', d => { setS('bikeRiderLook', S.bikeRiderLook === 'sprite' ? 'helmet' : 'sprite'); gmDraw(); }));
+  out.push(st('THROWN OFF IN CRASHES', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
   out.push(st('HELMET', String(S.bikeHelmet || 'none').toUpperCase(), d => { setS('bikeHelmet', fmCycle(['none', 'mx', 'visor', 'devil', 'skull', 'crown'], S.bikeHelmet || 'none', d)); gmDraw(); }));
   out.push({ t: 'BACK TO STOCK', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); setS('bikeTyre', 'knobby'); gmDraw(); } });
