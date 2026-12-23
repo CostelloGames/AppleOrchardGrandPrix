@@ -699,8 +699,8 @@ const GROUND_FS = `
     if (d < edge) { vec3 dirt = mix(vec3(.36,.28,.19), vec3(.44,.35,.24), n2) * (.9 + .2*n);
       if (gravel > .5) { dirt = mix(vec3(.42,.38,.32), vec3(.5,.46,.39), n2) * (.88 + .24*n); if (fine > 1. - .18*near) dirt *= fine2 > .5 ? 1.25 : .7; }
       else if (fine > 1. - .08*near) dirt *= 1.2;                                  /* pebbles */
-      float rut = abs(d - .86); if (rut < .26) { dirt *= .78 + .1*n; if (gravel < .5) dirt = mix(dirt, vec3(.27,.2,.13), .4); }
-      if (gravel < .5 && d < .38 + (n3 - .5) * .18) { dirt = mix(grass, dirt, .25); }   /* the strip of grass between the ruts */
+      float rut = abs(d - .86); if (uRuts > .5 && rut < .26) { dirt *= .78 + .1*n; if (gravel < .5) dirt = mix(dirt, vec3(.27,.2,.13), .4); }
+      if (uRuts > .5 && gravel < .5 && d < .38 + (n3 - .5) * .18) { dirt = mix(grass, dirt, .25); }   /* the strip of grass between the ruts */
       c = dirt; m = 21.; }
     else if (d < edge + .35 && fine > .55) c *= .85;                               /* worn verge */
     /* mud: dark and wet, with shiny streaks */

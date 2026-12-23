@@ -1,7 +1,7 @@
 /* ===== Base mode: the plain, fastest game. Every effect that costs frame rate is off; anything can be switched back on by hand as an addition.
    Turning Base mode on remembers how everything was set; turning it off puts all of that back. ===== */
 const BASE_SET = {
-  lite: true, raceStorm: false,                                                   /* plainest truck model, no thunderstorm; your chosen look stays */
+  lite: true, raceStorm: false, dustStyle: 'puffs',                                                   /* plainest truck model, no thunderstorm; your chosen look stays */
   raceShadows: false, shadows: false, raceSoft: false,                                             /* no shadows */
   raceWater: false, raceSplash: false, raceRipples: false, raceWaterCatch: false,                  /* no water */
   raceSpray: false, tyreSpray: false, mudTyres: false, windshieldMud: false, raceTracks: false, dustMotesOn: false,   /* no dust, spray, mud or tyre marks */
@@ -20,7 +20,7 @@ const GFX_ON = { rim: 100, lite: false, raceShadows: true, shadows: true, raceSo
   raceSpray: true, tyreSpray: true, mudTyres: true, windshieldMud: true, raceTracks: true, dustMotesOn: true, rainOn: true, rain: 100, clouds: 35, weatherAuto: true, stormLightning: true, lightning: true,
   raceScenery: true, raceExtras: true, raceBridgeStyle: true, raceGroundTex: true, raceDrivers: true, raceDeluxe: true, raceHabits: true, raceTorso: true, raceFlyBodies: true, raceRagdoll: true,
   sound3d: true, citySound: true, cityWords: true, beamGlow: 100, raceGroundTexAmt: 80 };
-const GFX_MAX = { ...GFX_ON, raceGroundTexAmt: 100, lampSlots: 40, mudSpray: 100, beads: 100, gfxMax: true };
+const GFX_MAX = { ...GFX_ON, dustStyle: 'haze', raceGroundTexAmt: 100, lampSlots: 40, mudSpray: 100, beads: 100, gfxMax: true };
 const GFX_NAMES = { mine: 'MINE', basic: 'BASIC', max: 'MAX', allon: 'ALL ON', alloff: 'ALL OFF' };
 const GFX_DECENT = { rim: 100, raceScenery: true, raceShade: true, raceBridgeStyle: true, raceDrivers: true, raceDeluxe: true, raceTorso: true, beamGlow: 100 };   /* what Basic keeps so it still looks good */
 /* MINE: your own settings, as they were before Base mode or any preset changed them. Every time you step from your own settings to a preset, they are saved first */

@@ -256,6 +256,14 @@ function rallyDeckAt(x, z, y) { if (y === undefined || !RALLY.decks.length) retu
     for (const T of TREES) { T.y = groundH(T.x, T.z); T.r = .18 * T.s + .05; } }; }
 
 /* --- what you see: the bridge, walls, start gate, tape, chevron boards, hay bales and the crowd --- */
+/* a chevron board and a hay bale, drawn into a model builder (the course model, or their own when they can be knocked down: breakables.js) */
+function rallyChevron(b, c) { const { x, z, y, yaw, n, t, sd } = c, box = (cc, h, col, mat, yw) => { const q = Q.axis([0, 1, 0], yw || 0); mbBox(b, cc, h, col, mat, null, p => Q.rot(q, p)); };
+  for (const e of [-.42, .42]) box([x - n[0] * sd * e, y + .6, z - n[1] * sd * e], [.04, .6, .04], [70, 70, 70], 10, yaw);
+  box([x, y + 1.45, z], [.03, .38, .55], [26, 26, 28], 10, yaw);
+  const dirIn = [n[0] * -sd, 0, n[1] * -sd];   /* the arrow points across the board towards the inside of the bend */
+  for (const f of [-1, 1]) for (const off of [-.2, .2]) { const P0 = (hh, vv) => [x + dirIn[0] * hh + t[0] * f * .05, y + 1.45 + vv, z + dirIn[2] * hh + t[1] * f * .05];
+    mbPrism(b, P0(off - .13, .22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); mbPrism(b, P0(off - .13, -.22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); } }
+function rallyBale(b, c) { const q = Q.axis([0, 1, 0], c.yaw); mbBox(b, [c.x, c.y + .45, c.z], [.6, .45, .6], [255, 255, 255], 39, { px: 'hay', nx: 'hay', py: 'hay', ny: 'hay', pz: 'hay', nz: 'hay' }, p => Q.rot(q, p)); }
 /* one model per course; only the course you are racing is drawn */
 function rallyMesh() { const by = {}; for (const k in RALLY_BOARDS) delete RALLY_BOARDS[k]; MB_FLAT = typeof RACE !== 'undefined'; try { for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } } finally { MB_FLAT = false; } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
 function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(5150), D = RALLY.bridge ? RALLY.decks[0] : null;
@@ -286,11 +294,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   const fans = [], pal = [[200, 60, 50], [60, 90, 170], [230, 190, 60], [60, 140, 80], [220, 220, 214], [40, 40, 44], [230, 120, 40], [120, 70, 150]];
   for (let i = 0; i < M; i += 1) { const p = P[i], bend = Math.abs(p.k) > 1 / 170, nearX = RALLY.bridge && (rallyDs(p.s, 0) < 28 || rallyDs(p.s, RALLY.sLow) < 28);
     if (bend && !nearX && i % 10 === 0) { const sd = -Math.sign(p.k), o = hw + 2.2, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o, y = groundH(x, z); (RALLY.props = RALLY.props || []).push([x, z]);   /* chevron board: black, white arrow pointing into the bend */
-      const yaw = yawOf(p.t); for (const e of [-.42, .42]) box([x - p.n[0] * sd * e, y + .6, z - p.n[1] * sd * e], [.04, .6, .04], [70, 70, 70], 10, yaw);
-      box([x, y + 1.45, z], [.03, .38, .55], [26, 26, 28], 10, yaw);
-      const dirIn = [p.n[0] * -sd, 0, p.n[1] * -sd];   /* the arrow points across the board towards the inside of the bend */
-      for (const f of [-1, 1]) for (const off of [-.2, .2]) { const P0 = (hh, vv) => [x + dirIn[0] * hh + p.t[0] * f * .05, y + 1.45 + vv, z + dirIn[2] * hh + p.t[1] * f * .05];
-        mbPrism(b, P0(off - .13, .22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); mbPrism(b, P0(off - .13, -.22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); } }
+      const chev = { kind: 'chev', x, z, y, yaw: yawOf(p.t), n: [p.n[0], p.n[1]], t: [p.t[0], p.t[1]], sd }; if (!(typeof brkTake === 'function' && brkTake(chev))) rallyChevron(b, chev); }
     /* crowds gather on the bends, by the jumps and around the bridge */
     const want = (bend ? .55 : .12) + (p.jump ? .5 : 0) + (RALLY.bridge && rallyDs(p.s, 0) < 70 && !nearX ? .4 : 0) + (rallyDs(p.s, P[RALLY.startIdx].s) < 40 ? .7 : 0);
     if (i % 3 === 0 && !nearX) for (const sd of [-1, 1]) { const zone = fbm(p.s * .02 + sd * 7, 1.7, 2); if (zone < .5 - want * .25) continue;
@@ -303,7 +307,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
       mbPrism(b, [a[0], a[1] + .92, a[2]], [c2[0], c2[1] + .92, c2[2]], .03, .03, (i / 2) % 2 ? [230, 50, 40] : [240, 240, 232], 10, 4); } }
   /* hay bales on the inside of the tightest bits, to clip */
   for (let i = 0; i < M; i += 1) { const p = P[i]; if (Math.abs(p.k) < 1 / 110 || i % 14 !== 0 || (RALLY.bridge && (rallyDs(p.s, 0) < 40 || rallyDs(p.s, RALLY.sLow) < 40))) continue; const sd = Math.sign(p.k);
-    for (let n = -1; n <= 1; n++) { const o = hw + 1.4, x = p.x + p.n[0] * sd * o + p.t[0] * n * 1.3, z = p.z + p.n[1] * sd * o + p.t[1] * n * 1.3, y = groundH(x, z); mbBox(b, [x, y + .45, z], [.6, .45, .6], [255, 255, 255], 39, { px: 'hay', nx: 'hay', py: 'hay', ny: 'hay', pz: 'hay', nz: 'hay' }, rotY(yawOf(p.t))); addObst({ x, z, y, r: .7, h: .9 }); } }
+    for (let n = -1; n <= 1; n++) { const o = hw + 1.4, x = p.x + p.n[0] * sd * o + p.t[0] * n * 1.3, z = p.z + p.n[1] * sd * o + p.t[1] * n * 1.3, y = groundH(x, z); const bale = { kind: 'bale', x, z, y, yaw: yawOf(p.t) }; if (typeof brkTake === 'function' && brkTake(bale)) continue; rallyBale(b, bale); addObst({ x, z, y, r: .7, h: .9 }); } }
   /* the crowd: little blocky people facing the road, some cheering */
   RALLY.props = (RALLY.props || []);   /* where the spectators and boards stand, so a camera can be put where none of them is in its way */
   for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;

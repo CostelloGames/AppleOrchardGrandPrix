@@ -77,9 +77,16 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
     const yr0 = V.dot(B.w, B.dirW([0, 1, 0])), side = V.dot(B.v, B.dirW([0, 0, 1])), up = B.dirW([0, 1, 0]);
     if (A.launched && v > 6) { if (dist > RALLY.hw + .5) aiLearnHit(A, i, .04); else if (up[1] < .6 || Math.abs(B.dirW([0, 0, 1])[1]) > .42) aiLearnHit(A, i, .05); else if (Math.abs(side) > Math.max(3, v * .35)) aiLearnHit(A, i, .025);
       else if (dist < RALLY.hw * .8 && Math.abs(side) < v * .15 && A.lastLi !== i) L[i] = Math.min(1.2, L[i] + .008); } A.lastLi = i; }
+  /* careful (switch aiCareful): the plan's speeds are for a truck on the line and gripping. Well off the line, or sliding sideways, it eases off
+     until it's back (further off = slower), instead of carrying a speed it can't hold into the next bend */
+  if (S.aiCareful === true) { const offL = Math.hypot(plan.X[i] - x, plan.Z[i] - z), sideV = Math.abs(V.dot(B.v, B.dirW([0, 0, 1])));
+    vt *= 1 - clamp((offL - 2) / 10, 0, .3); if (v > 8 && sideV > Math.max(2.5, v * .22)) vt = Math.min(vt, v - 2); }
   if (A.lift > 0) { A.lift -= dt3; vt *= .85; } else if (Math.random() < (1 - f) * .0025) A.lift = .5 + Math.random();   /* a moment's hesitation, more often the less skilled it is */
   let la = clamp(v * C.look, C.lookMin, C.lookMax); { let km = 0; for (let k = 1; k * 2 < la; k++) km = Math.max(km, Math.abs(P[at(k)].k)); la = Math.max(C.lookMin, Math.min(la, .8 / Math.max(km, 1e-4))); }   /* look less far round a tight one */
   const qi = at(Math.round(la / 2)); let off = 0;
+  /* off the grid: each truck holds the lane it started in and merges onto the racing line over the first 120 m (switch aiStartLane).
+     Without this, a truck on the far side of the grid from the line slammed to full lock at walking pace and arced across in front of the others */
+  if (S.aiStartLane === true) { if (A.lane0 === undefined) { A.lane0 = (x - plan.X[i]) * P[i].n[0] + (z - plan.Z[i]) * P[i].n[1]; A.prog0 = A.prog; } off += A.lane0 * clamp(1 - (A.prog - A.prog0) / 120, 0, 1); }
   for (const o of [TRUCK, ...AIS]) { if (o === A || !o.body) continue; const ox = o.body.x[0] - x, oz = o.body.x[2] - z, f0 = B.dirW([1, 0, 0]), ah = ox * f0[0] + oz * f0[2], lat = -ox * f0[2] + oz * f0[0]; if (ah > 0 && ah < 14 && Math.abs(lat) < 2.6) off += (lat > 0 ? -2.2 : 2.2) * d; }   /* keep off other trucks' tails */
   /* steering: hold the line. Aim along the line just ahead (its direction and how much it's turning), and steer back towards it
      in proportion to how far off it the truck is: knocked off it, it heads straight back and picks it up again */
@@ -90,7 +97,7 @@ function aiDrive(dt, A) { const B = A.body, P = RALLY.path, M = P.length, d = ra
   const ja = (i - 2 * d + M * 8) % M, jb = (i + 2 * d + M * 8) % M, ax = plan.X[i] - plan.X[ja], az = plan.Z[i] - plan.Z[ja], bx = plan.X[jb] - plan.X[i], bz = plan.Z[jb] - plan.Z[i];
   const kl = (ax * bz - az * bx) / Math.max(1e-6, Math.hypot(ax, az) * Math.hypot(bx, bz)) / 4;                          // the line's own turn (+ = right)
   const ang = psi, kap = kl, lock = .62 * sv('steerLock') / (1 + Math.max(0, Math.abs(v) - 4) * .04 * sv('steerSpeedSens'));
-  const delta = Math.atan(C.wheelbase * kl) + psi + Math.atan(2.2 * ecr / (Math.abs(v) + 3));
+  const xt = Math.atan(2.2 * ecr / (Math.abs(v) + 3)), delta = Math.atan(C.wheelbase * kl) + psi + (S.aiStartLane === true && (Math.abs(v) < 8 || A.prog - (A.prog0 ?? A.prog) < 120) ? clamp(xt, -.3, .3) : xt);   /* off the line and at walking pace the pull back to the line is capped (about 17 degrees): a few metres off used to ask for full lock. At racing speed it's as before */
   A.wob += dt3 * (1.3 + Math.random()); const noise = (1 - f) * .1 * Math.sin(A.wob * 2.1);
   const yr = V.dot(B.w, B.dirW([0, 1, 0])), want = -kl * v;   /* catch a slide: steer against yaw that's faster than the line needs */
   A.steerIn = clamp(delta / lock + noise + clamp((yr - want) * (.05 + .12 * f), -.4, .4), -1, 1);

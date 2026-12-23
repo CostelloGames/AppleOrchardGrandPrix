@@ -191,8 +191,9 @@ function extrasList(K, near) { const nm = RALLY.course.name + '|x|' + (near ? 'n
     return out; })(); return SCEN.lists[nm]; }
 function sceneryExtras(b, K) { if (S.raceExtras === false) return; const kind = K.scen ? K.scen.k : '', icons = XLOOK[K.name] || XKIND[kind]; if (!icons) return; const C = (K.scen && K.scen.c) || {}, near = !!XNEAR[kind];
   const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99;
-  for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const R = rng(T.seed), ic = XI[icons[Math.floor(R() * icons.length)]], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
-    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); ic((pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }, R2, C, 0); } } }
+  XDESERT.towers.length = 0; for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const R = rng(T.seed), ic = XI[xDesertPick(K, T, icons[Math.floor(R() * icons.length)])], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); ic((pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }, R2, C, 0); }
+    if (T._ranch) { T._ranch = false; for (const [nm, dx, dz] of [['shed', 9, 4], ['rv', -6, 11]]) { const x = T.x + Math.cos(a0) * dx - Math.sin(a0) * dz, z = T.z + Math.sin(a0) * dx + Math.cos(a0) * dz; if (rallyDist(x, z) < 18) continue; const y = groundH(x, z), R3 = rng(T.seed + 7); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; XI[nm]((pts, col, off, mt) => { scPoly(b, x, y - .05, z, a, s * .9, pts, col, off, mt); if (off) scPoly(b, x, y - .05, z, a, s * .9, pts, col, -off, mt); }, rng(T.seed + 7), C, 0); } } } } }
 
 /* Arizona: saguaros, banded red-rock buttes and hoodoos, low desert scrub */
 SC_KINDS.arizona = function (b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.14;
@@ -200,3 +201,22 @@ SC_KINDS.arizona = function (b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.
   if (q < .7) { const w = 2.6 + R() * 3, h = 3 + R() * 4, n = 4 + Math.floor(R() * 3), ph = Math.floor(R() * 4); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < n; t++) { const y0 = t * h / n, y1 = (t + 1) * h / n, ww = w * (1 - t * .04); scPoly(b, X, Y, Z, a, s, [[-ww - .3, y0], [ww + .3, y0], [ww, y1], [-ww, y1]], C.r[(t + ph) % C.r.length]); } scPoly(b, X, Y, Z, a, s, [[-w * .9, h], [w * .9, h], [w * .8, h + .25], [-w * .8, h + .25]], [120, 46, 30]); } return; }
   if (q < .85) { const h = 3 + R() * 3; for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < 5; t++) { const y0 = t * h / 5, w = .5 + .25 * Math.sin(t * 1.7 + a0); scPoly(b, X, Y, Z, a, s, [[-w, y0], [w, y0], [w * .9, y0 + h / 5], [-w * .9, y0 + h / 5]], C.r[t % C.r.length]); } scPoly(b, X, Y, Z, a, s, XC(8, 0, h + .3, .75, .4), [130, 50, 32]); } return; }
   for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, XC(8, 0, .4, .9 + R() * .3, .45), C.s); } };
+/* ---- the Desert, redone (owner's notes): no oil derricks; plateaus of many shapes and sizes, sunk 2 m into the ground so none float on a slope,
+   kept back from the road as a backdrop; water towers bigger and few, each one a little ranch with a shed and an RV beside it ---- */
+XI.mesa = function (P, R) { const t = R(), RED = [[190, 90, 50], [176, 82, 52], [204, 112, 62], [168, 98, 66], [196, 124, 78]][Math.floor(R() * 5)], band = RED.map(v => Math.min(255, v + 34)), dk = RED.map(v => v * .8);
+  if (t < .35) { const w = 4 + R() * 6, h = 3 + R() * 5, sl = .5 + R() * .9; P([[-w, -2], [-w + sl, h], [w - sl * (.6 + R() * .8), h], [w, -2]], RED); P(XR(-w + sl * 1.2, h * .55, w - sl * 1.2, h * .62), band, .03); P(XR(-w + sl, h - .25, w - sl, h), dk, .03); }   /* a wide flat-topped mesa */
+  else if (t < .6) { const w = 1.2 + R() * 1.6, h = 6 + R() * 7; P([[-w * 1.5, -2], [-w, h], [w * .9, h], [w * 1.4, -2]], RED); P(XR(-w * 1.1, h * .4, w * 1.05, h * .46), band, .03); P(XR(-w * 1.15, h * .72, w * 1.0, h * .77), band, .03); }   /* a tall narrow butte */
+  else if (t < .85) { const w = 5 + R() * 5, h1 = 2.5 + R() * 2.5, h2 = h1 + 2 + R() * 4, w2 = w * (.35 + R() * .3), o = (R() - .5) * w * .5; P([[-w, -2], [-w + 1, h1], [w - 1, h1], [w, -2]], RED); P([[o - w2 - .8, h1 - .1], [o - w2, h2], [o + w2, h2], [o + w2 + .8, h1 - .1]], dk); P(XR(-w + 1, h1 - .3, w - 1, h1), band, .03); }   /* a stepped mesa: a wide base with a smaller block on top */
+  else { const w = 7 + R() * 8, h = 1.6 + R() * 1.6; P([[-w, -2], [-w + 2.5, h], [w - 3, h], [w, -2]], RED); P(XR(-w + 2.6, h - .2, w - 3.1, h), band, .03); } };   /* a long low table */
+XI.watertower = function (P, R, C, k) { const s = 1.9; for (const x of [-1, 1]) P([[x * s - .15, -.5], [x * s + .15, -.5], [x * .7 * s + .12, 3 * s], [x * .7 * s - .12, 3 * s]], [120, 90, 60]); P(XR(-1.1 * s, 3 * s, 1.1 * s, 4.6 * s), [150, 110, 70]); P([[-1.2 * s, 4.6 * s], [1.2 * s, 4.6 * s], [0, 5.3 * s]], [90, 70, 60]); if (!k) P(XR(-1.1 * s, 3.6 * s, 1.1 * s, 3.75 * s), [90, 70, 50], .03); };
+XI.shed = function (P, R) { const c = [[150, 120, 90], [120, 110, 100], [170, 150, 120]][Math.floor(R() * 3)]; P(XR(-1.8, -.3, 1.8, 2.2), c); P([[-2.1, 2.2], [2.1, 2.2], [0, 3.1]], [110, 70, 50]); P(XR(-.5, 0, .5, 1.7), [80, 60, 44], .03); P(XR(.9, 1.1, 1.5, 1.6), [60, 70, 90], .03); };
+XI.rv = function (P, R) { const c = [[236, 232, 220], [226, 220, 200], [210, 214, 220]][Math.floor(R() * 3)], st = [[60, 110, 170], [190, 90, 50], [90, 140, 90]][Math.floor(R() * 3)];
+  P(XR(-3.4, .5, 3.4, 3.1), c); P([[3.4, .5], [4.2, .7], [4.2, 2.4], [3.4, 3.1]], c); P(XR(-3.4, 1.5, 3.4, 1.75), st, .03); P(XR(-2.6, 2.0, -.8, 2.7), [70, 90, 110], .03); P(XR(.2, 2.0, 1.6, 2.7), [70, 90, 110], .03); P(XR(3.5, 1.7, 4.1, 2.3), [70, 90, 110], .03);
+  P(XC(10, -2.2, .5, .5), [30, 30, 32], .05); P(XC(10, 2.4, .5, .5), [30, 30, 32], .05); };
+XLOOK.Desert = ['skullpost', 'tumbleweed', 'mesa', 'mesa', 'mesa', 'watertower', 'wagonwheel', 'signpost'];
+/* placement with a little sense: plateaus at least 40 m back from the road; a water tower only if no other within 160 m, and then a ranch round it */
+const XDESERT = { towers: [] };
+function xDesertPick(K, T, name) { if (K.name !== 'Desert' || S.desertTidy === false) return name;
+  if (name === 'mesa' && rallyDist(T.x, T.z) < 40) return 'tumbleweed';
+  if (name === 'watertower') { if (XDESERT.towers.some(p => Math.hypot(p[0] - T.x, p[1] - T.z) < 160) || rallyDist(T.x, T.z) < 22) return 'tumbleweed'; XDESERT.towers.push([T.x, T.z]); T._ranch = true; }
+  return name; }

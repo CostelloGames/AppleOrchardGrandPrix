@@ -110,7 +110,7 @@ function tyreContact(mount, up, fwd, right, reach, wR, halfW) {
   /* the wheel centre has to rise to "best": how far down from the mount that is, plus the radius */
   const hit = (mount[1] - best) / up[1] + wR; return { hit: Math.max(-1, hit), cp: bp }; }
 function torqueCurve(rpm) { if (rpm > 5000) return 0; if (rpm < 2800) return .72 + .28 * (rpm - 600) / 2200; return 1 - .22 * (rpm - 2800) / 2200; }
-function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * sv('wheelSize'), I = 1.6 * sv('wheelSize') * sv('wheelSize');
+function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body, wR = TBs.wheelR * sv('wheelSize'), I = 1.6 * sv('wheelSize') * sv('wheelSize') * (TBs.iMul || 1);
   const up = B.dirW([0, 1, 0]), fwd = B.dirW([1, 0, 0]), right = B.dirW([0, 0, 1]);
   /* the suspension: ride height sets where the springs hold the body; travel is how far each wheel can move (half down, half up);
      lift puts spacers between axle and body, so the suspension works the same, only higher */
@@ -118,47 +118,47 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
   const lift = truckLift();
   /* steering: the front wheels turn, less at speed */
   const spd = V.dot(B.v, fwd); T.speed = spd;
-  const lock = .62 * sv('steerLock') / (1 + Math.max(0, Math.abs(spd) - 4) * .04 * sv('steerSpeedSens'));
+  const lock = .62 * sv('steerLock') / (1 + Math.max(0, Math.abs(spd) - 4) * .04 * sv('steerSpeedSens')) / (TBs.lockK ? 1 + Math.max(0, Math.abs(spd) - 3) * TBs.lockK : 1);
   const target = T.steerIn * lock, rate = (Math.abs(T.steerIn) > .01 ? 2.2 * sv('steerSpeed') : 3 * sv('steerReturn')) * dt;
   T.steer += clamp(target - T.steer, -rate, rate);
   /* engine and gearbox */
-  const driven = T.wheels.filter(w => T.mode !== '2WD' || !w.front);
+  const driven = T.wheels.filter(w => TBs.rearOnly ? !w.front : T.mode !== '2WD' || !w.front);
   const ratio = (T.reverse ? -REV : GEARS[T.gear - 1]) * FINAL / sv('topSpeed') / (T.topMul || 1) * (T.low ? LOWR * sv('lowRatio') : 1);
   let wAvg = 0; for (const w of driven) wAvg += w.w; wAvg /= driven.length;
   if (!T.park) T.rpm = Math.min(9000, Math.max(750, Math.abs(wAvg * ratio) * 60 / (2 * Math.PI)));
   if (!T.reverse && !T.manual) { if (T.rpm > (T.throttle > .85 ? 4300 : 3300) && T.gear < 5) T.gear++; else if (T.rpm < 1700 && T.gear > 1) T.gear--; }
   if (T.park) T.rpm = 750 + T.throttle * 3800;   /* in park the throttle only revs the engine */
-  let Te = T.park ? 0 : T.throttle * 430 * sv('power') * torqueCurve(T.rpm) * (T.powerMul || 1);
+  let Te = T.park ? 0 : T.throttle * 430 * (TBs.pMul || 1) * sv('power') * torqueCurve(T.rpm) * (T.powerMul || 1);
   /* a race launch: the clutch dropped with the engine revved hands the wheels a burst of extra torque for a moment (see rallyTick) */
   if (T.launchT > 0) { T.launchT -= dt; if (!T.park && T.throttle > .3) Te *= T.launchK; }
-  if (T.throttle < .05 && !T.park) Te = -T.rpm / 5000 * 70 * sv('engineBrake') * Math.sign(wAvg * ratio || 1) * Math.min(1, Math.abs(wAvg) * 2);
+  if (T.throttle < .05 && !T.park) Te = -T.rpm / 5000 * 70 * (TBs.pMul || 1) * sv('engineBrake') * Math.sign(wAvg * ratio || 1) * Math.min(1, Math.abs(wAvg) * 2);
   const Td = Te * ratio * .9;
   /* split the torque: centre, then each axle */
   const front = T.wheels.filter(w => w.front), rear = T.wheels.filter(w => !w.front);
-  let fShare = T.mode === '2WD' ? 0 : T.mode === 'AWD' ? .4 : .5;
-  for (const w of T.wheels) w.drive = Td * (w.front ? fShare : 1 - fShare) / 2;
+  let fShare = TBs.rearOnly ? 0 : T.mode === '2WD' ? 0 : T.mode === 'AWD' ? .4 : .5;
+  for (const w of T.wheels) w.drive = Td * (w.front ? fShare : 1 - fShare) / (w.front ? front.length : rear.length);
   /* the suspension and the tyres */
   for (const w of T.wheels) {
-    const mount = B.toW(V.sub([w.x, TRUCK_BASE.mountY - lift, w.z], B.com)), L = reach;
+    const mount = B.toW(V.sub([w.x, TBs.mountY - lift, w.z], B.com)), L = reach;
     /* find the ground under the tyre */
-    let hit = -1, n = [0, 1, 0]; const tc = tyreContact(mount, up, fwd, right, reach, wR, .16 * sv('wheelSize') * sv('wheelWidth')); const found = !!tc; if (found) hit = tc.hit;
+    let hit = -1, n = [0, 1, 0]; const tc = tyreContact(mount, up, fwd, right, reach, wR, (TBs.tyreW || .16) * sv('wheelSize') * sv('wheelWidth')); const found = !!tc; if (found) hit = tc.hit;
     w.prevComp = w.comp;
     const hub = V.sub(mount, V.mul(up, !found ? reach - wR : hit - wR));
     w.hub = hub; w.contact = found;
     w.w += w.drive * dt / I;
     /* brakes */
-    const bal = (S.brakeBias ?? 60) / 100, bt = (T.hold ? 1 : T.brake) * 2600 * sv('brake') * (T.brakeMul || 1) * (w.front ? bal : 1 - bal) * 2 + (!w.front ? T.hand * 6000 * sv('handbrake') : 0);
+    const bal = (S.brakeBias ?? 60) / 100, bt = (T.hold ? 1 : T.brake) * 2600 * (TBs.bMul || 1) * sv('brake') * (T.brakeMul || 1) * (w.front ? bal : 1 - bal) * 2 + (!w.front ? T.hand * 6000 * (TBs.bMul || 1) * sv('handbrake') : 0);
     const dw = bt * dt / I; w.w = Math.abs(w.w) <= dw ? 0 : w.w - Math.sign(w.w) * dw;
     w.w *= 1 - .002 * dt;
     if (!w.contact) { w.tp = 0; w.comp = nat - reach; w.bump = false; w.load = 0; w.slip = 0; w.slide = 0; continue; }
     const cp = tc.cp; const g = groundN(cp[0], cp[2], cp[1] + .05); n = g;
     w.comp = nat - hit; w.tp = (reach - hit) / stroke; const cv = (w.comp - w.prevComp) / dt; w.cv = cv; const over = (reach - stroke) - hit; w.bump = over > 0;
-    const ax = w.front ? 'F' : 'R', kS = 62000 * sv('spring' + ax) * sv('mass'), cD = 5200 * sv('damp' + ax) * Math.sqrt(sv('mass'));
+    const ax = w.front ? 'F' : 'R', kS = 62000 * (TBs.kMul || 1) * sv('spring' + ax) * sv('mass'), cD = 5200 * (TBs.dMul || 1) * sv('damp' + ax) * Math.sqrt(sv('mass'));
     /* springs set taller than the wheels can drop are held by the droop limit: that extra push only comes in once the wheel is loaded */
     const pre = nat - reach, cd = reach - hit; let F = pre > 0 ? kS * (cd + pre * Math.min(1, cd / .03)) + cD * cv : kS * Math.max(0, w.comp) + (w.comp > 0 ? cD * cv : 0);
     F = Math.min(F, kS * 2.5 + 60000); if (over > 0) F += over * kS * 8 + Math.max(0, cv) * cD;
     /* anti-roll: resist the two sides of an axle moving differently */
-    const other = T.wheels.find(o => o !== w && o.front === w.front); F += (w.comp - (other.comp || 0)) * 16000 * sv('antiRoll' + ax);
+    const other = T.wheels.find(o => o !== w && o.front === w.front); if (other) F += (w.comp - (other.comp || 0)) * 16000 * sv('antiRoll' + ax);
     F = Math.max(0, F); w.load = F;
     B.imp(V.mul(up, F * dt), hub);
     /* the tyre: forward and sideways grip, sharing one friction circle */
@@ -169,7 +169,7 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     const vc = B.velAt(cp), vx = V.dot(vc, fw), vy = V.dot(vc, sd);
     const kx = 1 / (B.kAt(cp, fw) + wR * wR / I), ky = 1 / B.kAt(cp, sd);
     /* a wheel held still (park, or brakes/handbrake strong enough) grips like a block: the wheel doesn't give, so the truck doesn't creep downhill */
-    const isDriven = T.mode !== '2WD' || !w.front, holdImp = (T.park && isDriven) ? Infinity : (w.w === 0 && bt > 0 ? bt * dt : 0);
+    const isDriven = TBs.rearOnly ? !w.front : T.mode !== '2WD' || !w.front, holdImp = (T.park && isDriven) ? Infinity : (w.w === 0 && bt > 0 ? bt * dt : 0);
     let held = false, Jx = (w.w * wR - vx) * kx; if (holdImp > 0 && w.w === 0) { const Jh = -vx / B.kAt(cp, fw); if (Math.abs(Jh) * wR <= holdImp) { Jx = Jh; held = true; } }
     let Jy = -vy * ky * .9; const Jmax = mu * F * dt;
     /* once a tyre breaks loose it grips less until it hooks up again: that is what lets the truck drift and spin donuts */
@@ -184,23 +184,23 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     if (!held) w.w -= Jx * wR / I; w.slip = w.w * wR - vx; w.vx = vx; w.vy = vy; }
   /* locked differentials: the locked wheels turn together */
   const lockPair = (a, b) => { const m = (a.w + b.w) / 2; a.w = b.w = m; };
-  if (T.lockF && T.mode !== '2WD') lockPair(front[0], front[1]);
-  if (T.lockR) lockPair(rear[0], rear[1]);
-  if ((T.mode === '4H' || T.mode === '4L') && T.lockC !== false) { const mf = (front[0].w + front[1].w) / 2, mr = (rear[0].w + rear[1].w) / 2, m = (mf + mr) / 2; for (const w of front) w.w += m - mf; for (const w of rear) w.w += m - mr; }
+  if (T.lockF && T.mode !== '2WD' && front.length > 1) lockPair(front[0], front[1]);
+  if (T.lockR && rear.length > 1) lockPair(rear[0], rear[1]);
+  if ((T.mode === '4H' || T.mode === '4L') && T.lockC !== false && !TBs.rearOnly) { const mf = (front[0].w + front[1].w) / 2, mr = (rear[0].w + rear[1].w) / 2, m = (mf + mr) / 2; for (const w of front) w.w += m - mf; for (const w of rear) w.w += m - mr; }
   /* park locks the gearbox: the driven wheels can't turn */
   if (T.park) for (const w of driven) w.w = 0;
   /* the handbrake grabs the rear wheels after the diffs, so it works in 4WD too */
-  if (T.hand > .05) for (const w of rear) { const dw = T.hand * 6000 * sv('handbrake') * dt / I; w.w = Math.abs(w.w) <= dw ? 0 : w.w - Math.sign(w.w) * dw; }
+  if (T.hand > .05) for (const w of rear) { const dw = T.hand * 6000 * (TBs.bMul || 1) * sv('handbrake') * dt / I; w.w = Math.abs(w.w) <= dw ? 0 : w.w - Math.sign(w.w) * dw; }
   /* the rev limiter */
   const wMax = 5200 * 2 * Math.PI / 60 / Math.abs(ratio); for (const w of driven) if (Math.abs(w.w) > wMax * 1.02 && T.throttle > .05) w.w = Math.sign(w.w) * wMax * 1.02;
   for (const w of T.wheels) { const dist = w.w * wR * dt; w.ang += dist / wR * sv('spinVis'); if (w.contact) T.odo += Math.abs(dist) / 4; }
   /* unstick: high-centred (upright, on the gas, wheels not getting a bite, going nowhere) for over a second, and the truck gets a gentle shove the way you're driving.
      Nothing changes while you're actually moving */
   const loaded = T.wheels.filter(w => w.contact && w.load > 500).length, hsp = Math.hypot(B.v[0], B.v[2]);
-  if ((S.raceUnstick ?? true) && !T.park && T.throttle > .3 && up[1] > .6 && hsp < 1.2 && loaded < 3) T.stuckT = (T.stuckT || 0) + dt; else T.stuckT = 0;
+  if ((S.raceUnstick ?? true) && !T.park && T.throttle > .3 && up[1] > .6 && hsp < 1.2 && loaded < T.wheels.length - 1) T.stuckT = (T.stuckT || 0) + dt; else T.stuckT = 0;
   /* lean: only while high-centred (upright, nearly stopped, wheels hanging with no bite for a moment), the left stick rocks the truck's weight
      forward, back or to either side so a wheel can dig in and grab. Pushing the stick at any other time does nothing new */
-  { const hc = T === TRUCK && S.raceLean !== false && !T.park && !T.frozen && up[1] > .55 && hsp < 1.8 && loaded < 3 && T.wheels.some(w => !w.contact || w.load < 300);
+  { const hc = T === TRUCK && S.raceLean !== false && !T.park && !T.frozen && up[1] > .55 && hsp < 1.8 && loaded < T.wheels.length - 1 && T.wheels.some(w => !w.contact || w.load < 300);
     T.hcT = hc ? (T.hcT || 0) + dt : 0;
     if (T.hcT > .35) { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p), dz = v => Math.abs(v) < .2 ? 0 : (v - Math.sign(v) * .2) / .8;
       const lx = gp ? dz(gp.axes[0] || 0) : 0, ly = gp ? dz(gp.axes[1] || 0) : 0, k = (S.raceLeanAmt ?? 1) * 3.2 * dt;
@@ -217,6 +217,7 @@ function stepTruck(dt, T = TRUCK) { const B = T.body, wR = TRUCK_BASE.wheelR * s
     if (inW && lowB && up[1] < .7 && hs > 1.5 && (S.raceWaterCatch ?? true)) { if (!T.wasCaught && typeof splashBlast === 'function') { T.wasCaught = true; splashBlast(B, 2.5 * Math.max(1, hs / 8) * (S.raceWaterBlast ?? 1)); T.blastT = .06; }   /* the moment it hits: the big one */ const k = Math.exp(-dt * 5 * (S.raceWaterStop ?? 1)); B.v[0] *= k; B.v[2] *= k; T.blastT = (T.blastT || 0) - dt; if (T.blastT <= 0 && typeof splashBlast === 'function') { splashBlast(B, Math.min(2.5, hs / 8) * (S.raceWaterBlast ?? 1)); T.blastT = .06; } } }
   /* a jump-start penalty: the truck is dead on the line, whatever you press */
   if (T.frozen) { B.v[0] = 0; B.v[2] = 0; if (B.v[1] > 0) B.v[1] = 0; B.w = [0, 0, 0]; for (const w of T.wheels) w.w = 0; }
+  if (TBs.balance) TBs.balance(T, B, dt, up, fwd, right);
   if (T.stuckT > 1.2) { const s = T.reverse ? -1 : 1, fh = Math.hypot(fwd[0], fwd[2]) || 1, a = 4 * Math.min(1, (T.stuckT - 1.2) * 2) * T.throttle;
     B.v[0] += fwd[0] / fh * s * a * dt; B.v[2] += fwd[2] / fh * s * a * dt; B.v[1] += .8 * dt; } }
 

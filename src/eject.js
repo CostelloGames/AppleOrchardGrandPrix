@@ -137,7 +137,7 @@ function ejStart(k, T, pas) { const rec = REC.cur, L = ejLaunch(T, pas), seat = 
   if (rec) { rec.ej = rec.ej || []; const r = { k, t0: TIME - rec.T0, p0: seat, v0, skin, ws }; if (pas) r.pas = 1; rec.ej.push(r); }
   if (pas) { try { if (V.len(V.sub(seat, CAM.pos)) < 45) auNoiseHit(260, 1, 1.2, .45 * sv('vol'), 'bandpass'); } catch (e) { } return; }
   const near = V.len(V.sub(seat, CAM.pos)) < 45; try { if (near) auNoiseHit(200, 1, 1.4, .5 * sv('vol'), 'bandpass'); } catch (e) { }
-  if (typeof announce === 'function') announce(k === 0 ? 'Ejected!' : ((AIS[k - 1] && AIS[k - 1].name) || 'A truck') + ': driver ejected!'); }
+  if (typeof announce === 'function' && S.raceEjectSay === true) announce(k === 0 ? 'Ejected!' : ((AIS[k - 1] && AIS[k - 1].name) || 'A truck') + ': driver ejected!'); }
 function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 'undefined' && MENU.open) || DRIVE.plane || DRIVE.hoe) return;
   /* finished flights: the truck goes back on the course with its driver */
   for (const ev of EJ.live) ejSplats(ev);
