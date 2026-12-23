@@ -1,0 +1,45 @@
+/* ===== the front menu: everything on the first page =====
+   START RACE, then every choice on its own line with ◀ ▶: world, course, look, truck or motorcycle, laps, opponents, AI skill, weather,
+   time of day, graphics, the Devil and the Reaper, the imps. Left/right arrows (or the d-pad, or clicking the ◀ / ▶ ends of a line)
+   step either way; clicking the middle of a line steps forward. Below them: Grand Prix, garage, service bay, my driver, more options, dev.
+   Switch: Settings > "Everything on the front menu" (frontMenu, on). */
+const FM_WORLDS = ['farm', 'island', 'moon', 'baja'], FM_WNAME = { farm: 'THE FARM', island: 'THE ISLAND', moon: 'THE MOON', baja: 'THE BAJA' }, FM_WLOOK = { island: 'Paradise island', moon: 'The Moon', baja: 'Desert', farm: 'Orchard (original)' };
+function fmWorld(d) { const i = FM_WORLDS.indexOf(worldNow()), nx = FM_WORLDS[(i + d + FM_WORLDS.length) % FM_WORLDS.length]; try { localStorage.setItem('aogpWorld', nx); } catch (e) { } const k = RT_MAPS.findIndex(K => K.name === FM_WLOOK[nx]); if (k >= 0) setS('raceMap', k); location.reload(); }
+function fmCourse(d) { const n = COURSES.length; raceMenuPick(((MENU.i + d) % n + n) % n); gmDraw(); }
+function fmCycle(list, cur, d) { const i = Math.max(0, list.findIndex(v => String(v) === String(cur))); return list[(i + d + list.length) % list.length]; }
+function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up = s => String(s).toUpperCase();
+  const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });
+  return [
+    { t: '▶ START RACE', f: () => { raceMenuGo(); } },
+    st('WORLD', FM_WNAME[worldNow()], fmWorld),
+    st('COURSE', up((COURSES[MENU.i] || {}).name || ''), fmCourse),
+    st('LOOK', up((rtMap() || {}).name || ''), d => gmLook(d)),
+    st('RIDE', (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'MOTORCYCLE' : 'TRUCK', d => { setS('raceBike', !(S.raceBike === true)); gmDraw(); }),
+    st('LAPS', MENU.laps, d => { MENU.laps = String(fmCycle([1, 2, 3, 5, 10], MENU.laps, d)); gmDraw(); }),
+    st('OPPONENTS', MENU.ai, d => { MENU.ai = String(fmCycle([0, 1, 2, 3, 4, 5, 6, 7], MENU.ai, d)); setS('aiCount', +MENU.ai); gmDraw(); }),
+    st('AI SKILL', Math.round(+(S.aiSkill ?? 550)), d => { const v = [250, 400, 550, 700, 850, 1000], c = +(S.aiSkill ?? 550), i = Math.max(0, v.findIndex(x => x >= c)); setS('aiSkill', v[(i + d + v.length) % v.length]); gmDraw(); }),
+    st('WEATHER', gmWxName(), d => gmWx(d)),
+    st('TIME OF DAY', gmSunName(), d => gmSun(d)),
+    st('GRAPHICS', GFX_NAMES[S.gfxPreset] || 'CUSTOM', d => gmGfx(d)),
+    st('DEVIL & REAPER', up(S.raceSpecials || 'spooky looks'), d => { setS('raceSpecials', fmCycle(['off', 'spooky looks', 'every race'], S.raceSpecials || 'spooky looks', d)); gmDraw(); }),
+    st('IMPS', up(S.raceImps || 'spooky looks'), d => { setS('raceImps', fmCycle(['off', 'spooky looks', 'every race'], S.raceImps || 'spooky looks', d)); gmDraw(); }),
+    ...(C ? [{ t: 'GARAGE', sm: 1, f: () => { if (typeof garageOpen === 'function') garageOpen(); } }] : []),
+    { t: 'MY DRIVER', sm: 1, f: () => { if (typeof creatorOpen === 'function') creatorOpen(() => { }); } },
+    { t: 'MORE OPTIONS', sm: 1, f: () => gmPage('options') }, { t: 'DEV', sm: 1, f: () => { GM.dev = true; gmSync(); } }]; }
+/* the main page becomes the front menu (the Grand Prix and Service Bay entries are still added by their own code) */
+{ const o = gmItems; gmItems = function () { if (GM.page !== 'main' || S.frontMenu === false) return o(); const save = GM.page; return fmItems(); }; }
+/* re-wrap so the Grand Prix / Service Bay additions land on the new main page: they were wrapped round the old gmItems, so apply them again on top */
+{ const base = gmItems; gmItems = function () { const it = base(); if (GM.page === 'main' && S.frontMenu !== false) {
+    if (typeof gpOn === 'function' && gpOn() && !it.some(x => x.t === 'GRAND PRIX')) it.splice(1, 0, { t: 'GRAND PRIX', f: () => { GP.msg = ''; gmPage('gp'); } });
+    if (typeof careerOn === 'function' && careerOn() && typeof svcParts === 'function' && !it.some(x => /SERVICE BAY/.test(x.t))) { const k = it.findIndex(x => x.t === 'GARAGE'); const bad = svcParts().length; it.splice(k >= 0 ? k + 1 : it.length, 0, { t: '🔧 SERVICE BAY' + (bad ? ' (' + bad + ')' : ''), sm: 1, f: () => svcOpen('menu') }); } }
+  return it; }; }
+/* drawing: a stepper line shows ◀ VALUE ▶, and clicking either end steps that way */
+{ const o = gmDraw; gmDraw = function () { o.apply(this, arguments); if (!GM.el || GM.page !== 'main' || S.frontMenu === false) return; const it = gmItems(), btns = [...GM.el.querySelectorAll('.gp button')];
+    const im = GM.el.querySelector('img.ti'); if (im) im.style.maxHeight = '13vh'; const pn = GM.el.querySelector('.gp'); if (pn) { pn.style.overflowY = 'auto'; pn.style.pointerEvents = 'auto'; } const on = GM.el.querySelector('.gp button.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    btns.forEach((b, i) => { const x = it[i]; if (!x || !x.step) return; const [lab, ...rest] = x.t.split(': '); b.innerHTML = `<span style="opacity:.7">${lab}</span> <span class="fa" style="padding:0 6px">◀</span><b>${rest.join(': ')}</b><span class="fa" style="padding:0 6px">▶</span>`;
+      b.style.display = 'flex'; b.style.alignItems = 'center'; b.style.gap = '2px'; b.style.padding = 'clamp(3px,.8vh,7px) 12px'; b.style.fontSize = 'clamp(11px,1.9vh,15px)';
+      b.onclick = e => { GM.sel = i; const r = b.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; const arr = e.target.closest && e.target.closest('.fa'); const left = arr ? arr.textContent === '◀' : fx < .4 && fx > .0 && false; x.step(arr ? (left ? -1 : 1) : 1); }; }); } }
+/* left / right on a stepper line, from the keyboard or the d-pad */
+addEventListener('keydown', e => { if (!GM.show || GM.page !== 'main' || S.frontMenu === false) return; const x = gmItems()[GM.sel]; if (!x || !x.step) return; if (e.code === 'ArrowLeft') { x.step(-1); e.stopImmediatePropagation(); } else if (e.code === 'ArrowRight') { x.step(1); e.stopImmediatePropagation(); } }, true);
+{ let was = {}; setInterval(() => { if (!GM.show || GM.page !== 'main' || S.frontMenu === false) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return; const ax = gp.axes[0] || 0, now = { l: !!(gp.buttons[14] && gp.buttons[14].pressed) || ax < -.6, r: !!(gp.buttons[15] && gp.buttons[15].pressed) || ax > .6 };
+    const x = gmItems()[GM.sel]; if (x && x.step) { if (now.l && !was.l) x.step(-1); if (now.r && !was.r) x.step(1); } was = now; }, 60); }
