@@ -34,7 +34,7 @@ function bikeWheels() { const mk = (front, x) => ({ front, side: 1, x, z: 0, w: 
   return [mk(true, BIKE_BASE.wheelX[0]), mk(false, BIKE_BASE.wheelX[1])]; }
 function bikeSet(on) { const T = TRUCK, B = T.body; if (!B) return; const mp = truckModelPos();
   if (on) { T.base = BIKE_BASE; T.bike = true; T.topMul = 1.35; T.wheels = bikeWheels(); B.com = BIKE_BASE.com.slice(); B.setMass(BIKE_BASE.mass, BIKE_BASE.dims);
-    B.x = V.add(mp, Q.rot(B.q, B.com)); B.obbs = [{ c: V.sub([0, .62, 0], B.com), h: [.95, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([-.15, 1.45, 0], B.com), r: .3 }, { c: V.sub([.74, .34, 0], B.com), r: .34 }, { c: V.sub([-.72, .34, 0], B.com), r: .34 }]; T.bikeCrash = 0; }
+    B.x = V.add(mp, Q.rot(B.q, B.com)); B.obbs = [{ c: V.sub([0, .62, 0], B.com), h: [.95, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([-.15, 1.45, 0], B.com), r: .3 }, { c: V.sub([.74, .49, 0], B.com), r: .19 }, { c: V.sub([-.72, .49, 0], B.com), r: .19 }]; T.bikeCrash = 0; }
   else { T.base = null; T.bike = false; T.topMul = 1; T.wheels = []; for (const [ix, ax] of TRUCK_BASE.wheelX.entries()) for (const s of [1, -1]) T.wheels.push({ ax: ix, front: ix === 0, side: s, x: ax, z: s * TRUCK_BASE.track, w: 0, ang: 0, comp: 0, prevComp: 0, contact: false, load: 0, slip: 0, slide: 0, mud: 0, snow: 0, gt: 0, steer: 0 });
     B.com = TRUCK_BASE.com.slice(); B.x = V.add(mp, Q.rot(B.q, truckCom())); B._raise = undefined; applyTruckShape(); } }
 frameStep('pre', 'bike swap', () => { const want = S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike()); if (TRUCK.body && want !== !!TRUCK.bike) bikeSet(want); if (TRUCK.bike && TRUCK.base !== BIKE_BASE) { TRUCK.base = BIKE_BASE; TRUCK.wheels = bikeWheels(); } });
@@ -52,11 +52,14 @@ function bikeGeo() { const n = (k, d) => { const v = +S[k]; return Number.isFini
     key: ['bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
 /* the physics follows the shape and the tuning */
 function bikeApply(T) { const G = bikeGeo(); if (T._geoKey === G.key && T.base === BIKE_BASE) return; T._geoKey = G.key; const B = T.body; T.bikeGrace = 1.2; T._bv = null;
-  BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mountY = G.R + .4 + G.ride; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power; BIKE_BASE.kMul = .22 * G.stiff * G.weight; BIKE_BASE.dMul = .2 * Math.sqrt(G.stiff * G.weight);
+  BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power * G.wsz; BIKE_BASE.kMul = .22 * G.stiff * G.weight;
+  /* the suspension mount stays where the wheels can always reach the ground (ride height lifts the frame and the weight, drawn above the wheels);
+     softer springs sag more, so the mount is raised by the extra sag and the bike sits at the same height whatever the stiffness */
+  { const sag = (BIKE_BASE.mass * 9.81 / 2) / (62000 * BIKE_BASE.kMul), sag0 = (230 * 9.81 / 2) / (62000 * .22); BIKE_BASE.mountY = G.R + .4 + Math.max(0, sag - sag0); } BIKE_BASE.dMul = .2 * Math.sqrt(G.stiff * G.weight);
   BIKE_BASE.iMul = .22 * G.wsz * G.wsz; BIKE_BASE.tyreW = .07 * G.tw; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
   if (T.wheels && T.wheels.length === 2) { T.wheels[0].x = G.fa[0]; T.wheels[1].x = G.rx; }
   if (B) { const mp = truckModelPos(); B.com = [(G.fa[0] + G.rx) / 2 * .3, .58 + G.ride + (G.R - .34) * .6, 0]; B.setMass(BIKE_BASE.mass, [G.fa[0] - G.rx + .6, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com));
-    B.obbs = [{ c: V.sub([(G.fa[0] + G.rx) / 2, .62 + G.ride, 0], B.com), h: [(G.fa[0] - G.rx) / 2 + .2, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([G.seat[0] + .1, G.seat[1] + .5, 0], B.com), r: .3 }, { c: V.sub([G.fa[0], G.R, 0], B.com), r: G.R }, { c: V.sub([G.rx, G.R, 0], B.com), r: G.R }]; } }
+    B.obbs = [{ c: V.sub([(G.fa[0] + G.rx) / 2, .62 + G.ride, 0], B.com), h: [(G.fa[0] - G.rx) / 2 + .2, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([G.seat[0] + .1, G.seat[1] + .5, 0], B.com), r: .3 }, { c: V.sub([G.fa[0], G.R + .15, 0], B.com), r: G.R * .55 }, { c: V.sub([G.rx, G.R + .15, 0], B.com), r: G.R * .55 }]; } }
 frameStep('pre', 'bike shape', () => { if (TRUCK.bike) bikeApply(TRUCK); });
 function bikeMeshes() { const G = bikeGeo(), C = MESH.bikeG || (MESH.bikeG = {}); if (C.key === G.key && C.m) return C.m;
   const P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], DK = [30, 30, 34], MT = [150, 150, 158], SEAT = [24, 24, 26], b = MB(), H = [G.H[0], G.H[1], 0], piv = [G.piv[0], G.piv[1], 0];
