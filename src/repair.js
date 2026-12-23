@@ -189,3 +189,6 @@ function showroomFig(c, rt) { let el = SHOW.el; if (!el) { el = SHOW.el = docume
   el.style.display = 'block'; el.style.width = el.style.height = h + 'px'; el.style.left = (a[0] - h / 2) + 'px'; el.style.top = (a[1] - h * .97) + 'px'; }
 function showroomOff() { if (SHOW.el) SHOW.el.style.display = 'none'; if (SHOW.q0) { const B = TRUCK.body; if (B) { B.q = SHOW.q0; B.w = [0, 0, 0]; } SHOW.q0 = null; } }
 { const o = garageClose; garageClose = function () { const r = o.apply(this, arguments); showroomOff(); return r; }; }
+
+/* one time: turn the farm road-paint fix on (asked for), without touching any other setting */
+try { if (!store.get('rpfOn', 0)) { store.set('rpfOn', 1); setS('roadPaintFix', true); } } catch (e) { }
