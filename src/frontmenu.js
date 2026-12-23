@@ -46,17 +46,20 @@ addEventListener('keydown', e => { if (!GM.show || (GM.page !== 'main' && GM.pag
     const x = gmItems()[GM.sel]; if (x && x.step) { if (now.l && !was.l) x.step(-1); if (now.r && !was.r) x.step(1); } was = now; }, 60); }
 
 /* ---- BIKE SETUP: the motorcycle's own page (shape and tuning); every line ◀ ▶ ---- */
-const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 70, 160, 10, '%'], ['TYRE WIDTH', 'bikeTyreW', 100, 60, 300, 20, '%'], ['FORK LENGTH', 'bikeFork', 100, 70, 220, 10, '%'], ['FORK RAKE', 'bikeRake', 25, 10, 50, 5, '°'], ['SWINGARM (REAR LENGTH)', 'bikeArm', 100, 70, 200, 10, '%'],
-  ['RIDE HEIGHT', 'bikeRide', 0, -10, 40, 5, ' CM'], ['BAR REACH (− FORWARD, + BACK)', 'bikeReach', 0, -30, 40, 5, ' CM'], ['BAR WIDTH', 'bikeBarW', 100, 60, 150, 10, '%'],
-  ['POWER', 'bikePower', 100, 50, 250, 10, '%'], ['GRIP', 'bikeGrip', 100, 60, 160, 10, '%'], ['SUSPENSION (STIFFNESS)', 'bikeSusp', 100, 70, 200, 10, '%'], ['WEIGHT', 'bikeWeight', 100, 60, 200, 10, '%']];
+const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 30, 300, 10, ''], ['TYRE WIDTH', 'bikeTyreW', 100, 20, 600, 20, ''], ['FORK LENGTH', 'bikeFork', 100, 30, 400, 10, ''], ['FORK RAKE', 'bikeRake', 25, 0, 70, 5, '°'], ['SWINGARM (REAR LENGTH)', 'bikeArm', 100, 30, 400, 10, ''],
+  ['RIDE HEIGHT', 'bikeRide', 0, -20, 100, 5, ' CM'], ['BAR REACH (− FORWARD, + BACK)', 'bikeReach', 0, -80, 80, 5, ' CM'], ['BAR WIDTH', 'bikeBarW', 100, 30, 300, 10, ''],
+  ['POWER', 'bikePower', 100, 5, 10000, 'x', ''], ['TOP SPEED (GEARING)', 'bikeTop', 100, 20, 2000, 'x', ''], ['DRIVE GRIP (ACCELERATING)', 'bikeDriveGrip', 250, 10, 5000, 'x', ''], ['GRIP (CORNERING)', 'bikeGrip', 100, 10, 2000, 'x', ''],
+  ['SLIDE GRIP (ONCE IT SLIDES)', 'bikeSlide', 100, 10, 500, 'x', ''], ['STABILITY (TURNS ONLY AS YOU STEER)', 'bikeStab', 100, 0, 1000, 25, ''], ['SUSPENSION (STIFFNESS)', 'bikeSusp', 100, 1, 1000, 'x', ''], ['WEIGHT', 'bikeWeight', 100, 20, 1000, 'x', ''], ['CRASH SENSITIVITY (THROWN OFF EASILY)', 'bikeCrashSens', 100, 10, 300, 10, '']];
 function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });
-  const out = BK_STEPS.map(([lab, k, def, lo, hi, inc, u]) => { const v = Number.isFinite(+S[k]) && S[k] !== undefined && S[k] !== '' ? +S[k] : def; return st(lab, v + u, d => { setS(k, clamp(v + d * inc, lo, hi)); gmDraw(); }); });
+  const out = BK_STEPS.map(([lab, k, def, lo, hi, inc, u]) => { const v = Number.isFinite(+S[k]) && S[k] !== undefined && S[k] !== '' ? +S[k] : def; return st(lab, v + u, d => { const nv = inc === 'x' ? Math.round(d > 0 ? Math.max(v + 5, v * 1.25) : Math.min(v - 5, v / 1.25)) : v + d * inc; setS(k, clamp(nv, lo, hi)); gmDraw(); }); });
+  out.push(st('TRACTION CONTROL', String(S.bikeTC || 'medium').toUpperCase(), d => { setS('bikeTC', fmCycle(['off', 'low', 'medium', 'high'], S.bikeTC || 'medium', d)); gmDraw(); }));
   out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
   out.push(st('RIDER', S.bikeRiderLook === 'sprite' ? 'MY DRIVER (FACE)' : 'HELMET', d => { setS('bikeRiderLook', S.bikeRiderLook === 'sprite' ? 'helmet' : 'sprite'); gmDraw(); }));
   out.push(st('THROWN OFF IN CRASHES', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
   out.push(st('HELMET', String(S.bikeHelmet || 'none').toUpperCase(), d => { setS('bikeHelmet', fmCycle(['none', 'mx', 'visor', 'devil', 'skull', 'crown'], S.bikeHelmet || 'none', d)); gmDraw(); }));
-  out.push({ t: 'BACK TO STOCK', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); setS('bikeTyre', 'knobby'); gmDraw(); } });
+  out.push({ t: '★ LOAD RACE-TESTED SETUP', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); for (const [k, v] of Object.entries(BIKE_TESTED)) setS(k, v); gmDraw(); if (typeof say === 'function') say('Race-tested setup loaded', 1.5); } });
+  out.push({ t: 'BACK TO STOCK', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); setS('bikeTyre', 'knobby'); setS('bikeTC', 'medium'); gmDraw(); } });
   out.unshift({ t: '▶ START RACE', f: () => { raceMenuGo(); } }); out.push({ t: '◀ BACK', sm: 1, f: () => gmPage('main') }); return out; }
 { const o = gmItems; gmItems = function () { if (GM.page === 'bike') return bikeItems(); return o(); }; }
 /* ---- tune the bike while you ride: the 🏍 TUNE button (top right, on the bike) or the U key opens BIKE SETUP over the race; it keeps running ---- */
@@ -74,3 +77,10 @@ addEventListener('keydown', e => { if (e.code === 'KeyU' && TRUCK.bike && !(type
 setInterval(() => { const qb = document.getElementById('quickbtns'), show = !!TRUCK.bike && !(typeof MENU !== 'undefined' && MENU.open); if (qb && !BT.btn) { const b = BT.btn = document.createElement('button'); b.textContent = '🏍 Tune'; b.onclick = () => bikeTuneToggle(); b.className = qb.firstChild ? qb.firstChild.className : ''; b.style.cssText = (qb.firstChild && qb.firstChild.style.cssText) || ''; qb.prepend(b); }
   if (BT.btn) BT.btn.style.display = show ? '' : 'none'; if (!show && BT.on) bikeTuneToggle(false); }, 400);
 /* the gm stepper handler only knows the menu; the live panel's own buttons redraw it after each step (bikeItems' steps call gmDraw, harmless here) */
+
+/* one time: the bike setup back to the tested stock settings (owner's request), and the bike on its own settings */
+try { if (!store.get('bikeStockV2', 0)) { store.set('bikeStockV2', 1); if (typeof BK_STEPS !== 'undefined') for (const k of BK_STEPS) setS(k[1], k[2]); setS('bikeTyre', 'knobby'); setS('bikeOwnSetup', true); setS('throttleLimit', 100); } } catch (e) { }
+
+/* the race-tested bike setup: raced against four computer trucks on the Figure eight (1 lap) until the bike wins about half the time
+   (power 400 / top 190 won 2 of 3; this is a notch below). Kept separate from stock so it can be compared and picked apart. */
+const BIKE_TESTED = { bikePower: 350, bikeTop: 185, bikeGrip: 300, bikeDriveGrip: 400, bikeStab: 200, bikeTC: 'medium', bikeTyre: 'knobby' };

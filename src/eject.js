@@ -148,7 +148,7 @@ function ejTick(dt) { if (!ejOn() || !TRUCK.body || S.pause || (typeof MENU !== 
   ejCars().forEach((T, k) => { const B = T.body, d = B && ejLive(k); if (!d || d.ev.pDone || (k === 0 ? drvMyRow() : rtSkinOf(false, k - 1)) !== 18) return; const up = B.dirW([0, 1, 0]);
     if (up[1] > .8 && (T.wheels || []).filter(w => w.contact).length >= 3) { d.ev.pCalm = (d.ev.pCalm || 0) + dt; if (d.ev.pCalm > .5) d.ev.pDone = 1; return; } d.ev.pCalm = 0;   /* back on its wheels: she stays in */
     d.ev.pRoll = (d.ev.pRoll || 0) + V.len(V.cross(B.w, up)) * dt; if (d.ev.pRoll >= 2 * Math.PI) { d.ev.pDone = 1; ejStart(k, T, true); } });
-  ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, calm: 0 });
+  ejCars().forEach((T, k) => { const B = T.body; if (!B || ejLive(k) || (EJ.coolK.get(k) || 0) > TIME) return; if (T.base && T.base.balance) return;   /* bikes have their own crash rules (two wheels never count as "upright" here) */ let st = EJ.rs.get(k); if (!st) EJ.rs.set(k, st = { roll: 0, calm: 0 });
     /* how far the truck has turned over, in any direction (sideways, end over end, or a diagonal tumble): the angle its roof swings through */
     const up = B.dirW([0, 1, 0]), on = (T.wheels || []).filter(w => w.contact).length, upright = up[1] > .8 && on >= 3;
     if (!upright) { st.roll += V.len(V.cross(B.w, up)) * dt; st.vmax = Math.max(st.vmax || 0, V.len(B.v) * 3.6); }

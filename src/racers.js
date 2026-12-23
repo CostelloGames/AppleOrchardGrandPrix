@@ -88,4 +88,10 @@ frameStep('pre', 'reaper coffin', (dt) => { dt = Math.min(dt || 1 / 60, 1 / 20);
   c.t += dt; c.v[1] -= GRAV * dt; c.x = V.add(c.x, V.mul(c.v, dt)); const wl = V.len(c.w); if (wl > 1e-3) c.q = Q.norm(Q.mul(Q.axis(V.mul(c.w, 1 / wl), wl * dt), c.q));
   const g = groundH(c.x[0], c.x[2]) + .2; if (c.x[1] < g) { c.x[1] = g; if (c.v[1] < 0) c.v[1] = -c.v[1] * .3; c.v[0] *= .8; c.v[2] *= .8; c.w = V.mul(c.w, .75); if (V.len(c.v) < 1.2) { c.v = [0, 0, 0]; c.w = [0, 0, 0]; const f = c.q; } }
   if (c.t > (S.coffinBack ?? 30) || (A.flipT === 0 && c.t > 4 && up[1] > .9 && A._reset)) { c.st = 'bed'; A._reset = false; } } });
-if (typeof aiReset === 'function') { const o = aiReset; aiReset = function (A) { const r = o.apply(this, arguments); if (A && A.special === 'reaper' && A.coffin) { A.coffin.st = 'bed'; } return r; }; }
+if (typeof aiReset === 'function') { const o = aiReset; aiReset = function (A) { const r = o.apply(this, arguments);
+  /* a reset rebuilds the racer as a stock truck: make it what it was again (the Devil's big truck, an imp's bike, a test bike) */
+  try { if (A && A.special === 'reaper' && A.coffin) { A.coffin.st = 'bed'; }
+    if (A && A.special === 'devil') { const red = A.devilRed; A.special = null; specialMake(A, 'devil'); A.devilRed = red; }
+    if (A && A.special === 'imp' && A.imp && typeof impMake === 'function') { A.special = null; impMake(A, IMPS.indexOf(A.imp)); }
+    if (A && A.special === 'testbike' && typeof bikeAiMake === 'function') bikeAiMake(A); } catch (e) { console.warn('special reset', e); }
+  return r; }; }

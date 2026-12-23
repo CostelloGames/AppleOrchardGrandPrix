@@ -19,12 +19,18 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv0 = T._bv; T._bv = B.v.slice();
   if (T.bikeCrash > 0) { T.bikeCrash -= dt; T.bikeLean *= Math.max(0, 1 - dt * 2); return; }
   { const jump = T._bx ? V.len(V.sub(B.x, T._bx)) : 0; T._bx = B.x.slice(); if (jump > 3) T.bikeGrace = .8; if (T.bikeGrace > 0) T.bikeGrace -= dt; }
-  if (S.bikeFalls !== false && !(T.bikeGrace > 0) && (up[1] < .45 || dv > (S.bikeKnock ?? 9))) { T.bikeCrash = 2.5; if (T === TRUCK) { if (typeof say === 'function') say('Off the bike! (' + (up[1] < .45 ? 'tipped over' : Math.abs(B.v[1] - (T._bv0 || [0, 0, 0])[1]) > dv * .7 ? 'hard landing' : 'hit something') + ')', 1.6);
+  if (S.bikeFalls !== false && !(T.bikeGrace > 0) && (up[1] < .45 * Math.min(1.6, +(S.bikeCrashSens ?? 100) / 100) || dv > 9 * 100 / Math.max(10, +(S.bikeCrashSens ?? 100)))) { T.bikeCrash = 2.5; if (T === TRUCK) { if (typeof say === 'function') say('Off the bike! (' + (up[1] < .45 ? 'tipped over' : Math.abs(B.v[1] - (T._bv0 || [0, 0, 0])[1]) > dv * .7 ? 'hard landing' : 'hit something') + ')', 1.6);
       /* thrown off: the same flight and ragdoll as a truck ejection (he's put back on the bike when it's done) */
       if (S.bikeEject !== false && typeof ejStart === 'function' && typeof ejOn === 'function' && ejOn() && typeof EJ !== 'undefined' && !EJ.cur && !(typeof REPLAY !== 'undefined' && REPLAY.on)) try { ejStart(0, TRUCK); } catch (e) { console.warn('bike eject', e); } } return; }
   /* hold it upright (and, in the air, damp the pitch a little so landings are on both wheels) */
   const wr = V.dot(B.w, fwd), k = grounded ? 240 : 60, c = grounded ? 30 : 12;
   B.w = V.add(B.w, V.mul(fwd, (-roll * k - wr * c) * dt));
+  /* wheelie control: back wheel down, front up and the nose climbing past ~25° under power: ease off so it can't loop over */
+  if (S.bikeWheelie !== false) { const fwW = T.wheels.find(w => w.front), rwW = T.wheels.find(w => !w.front), pitch = Math.asin(clamp(fwd[1], -1, 1)); if (rwW && rwW.contact && fwW && !fwW.contact && pitch > .42) { T.throttle = (T.throttle || 0) * .25; B.w = V.sub(B.w, V.mul(right, Math.min(V.dot(B.w, right), 0) * 0 + Math.max(0, V.dot(B.w, right)) * 4 * dt)); } }
+  /* stability: on the ground the bike turns as much as the steering asks and no more (a landing in a whoop can't swing it round) */
+  if (grounded && (T.bikeStab ?? 1) > 0) { const wantYaw = -v * Math.tan(T.steer || 0) / 1.46, k = clamp(6 * (T.bikeStab ?? 1) * dt, 0, 1); B.w[1] += (wantYaw - B.w[1]) * k; }
+  /* traction control: when the back tyre spins up past the limit, ease the power so it drives instead of stepping out */
+  if (grounded && T.bikeTC && T.bikeTC !== 'off') { const rw = T.wheels.find(w => !w.front), lim = { low: 5, medium: 2.5, high: 1.2 }[T.bikeTC] || 2.5; if (rw && rw.contact && Math.abs(rw.slip || 0) > lim) { T.throttle = (T.throttle || 0) * .5; rw.w -= Math.sign(rw.w) * Math.min(Math.abs(rw.w), (Math.abs(rw.slip) - lim) / (BIKE_BASE.wheelR || .34)); }  }
   /* in the air: throttle lifts the nose (the spinning back wheel), the brake drops it, the stick tips it either way; a little damping */
   if (!grounded) { const pr = V.dot(B.w, right), stick = bikeStickY(); const k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.6 - (T.brake || 0) * 3.2 - stick * 3.4) * k2 * dt - pr * .8 * dt)); }
   T.bikeAir = grounded ? Math.max(0, (T.bikeAir || 0) - dt * 3) : Math.min(1, (T.bikeAir || 0) + dt * 4); }
@@ -48,15 +54,15 @@ function bikeGeo() { const n = (k, d) => { const v = +S[k]; return Number.isFini
   const fa = [H[0] + (headY - axY) * Math.tan(rake), axY];
   const seat = [-.28 - .15 * (arm - 1), .94 + ride + (R - .34) * .6], bars = [H[0] + .02 - reach, H[1] + .1], hw = .38 * bw;
   return { wsz, fork, rake, arm, ride, reach, bw, R, rx, fa, H, piv, seat, bars, hw, peg: [-.15, .5 + ride * .7 + (R - .34) * .4],
-    tw: n('bikeTyreW', 100) / 100, power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
-    key: ['bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
+    slide: n('bikeSlide', 100) / 100, dg: n('bikeDriveGrip', 250) / 100, stab: n('bikeStab', 100) / 100, top: n('bikeTop', 100) / 100, tc: S.bikeTC || 'medium', tw: n('bikeTyreW', 100) / 100, power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
+    key: ['bikeDriveGrip', 'bikeStab', 'bikeSlide', 'bikeTop', 'bikeTC', 'bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
 /* the physics follows the shape and the tuning */
 function bikeApply(T) { const G = bikeGeo(); if (T._geoKey === G.key && T.base === BIKE_BASE) return; T._geoKey = G.key; const B = T.body; T.bikeGrace = 1.2; T._bv = null;
-  BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power * G.wsz; BIKE_BASE.kMul = .22 * G.stiff * G.weight;
+  BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power * G.wsz; BIKE_BASE.kMul = .22 * (.35 + .65 * Math.sqrt(G.stiff)) * G.weight;   /* stiffness 1 = very soft, 100 = stock, 1000 = rock hard */
   /* the suspension mount stays where the wheels can always reach the ground (ride height lifts the frame and the weight, drawn above the wheels);
      softer springs sag more, so the mount is raised by the extra sag and the bike sits at the same height whatever the stiffness */
-  { const sag = (BIKE_BASE.mass * 9.81 / 2) / (62000 * BIKE_BASE.kMul), sag0 = (230 * 9.81 / 2) / (62000 * .22); BIKE_BASE.mountY = G.R + .4 + Math.max(0, sag - sag0); } BIKE_BASE.dMul = .2 * Math.sqrt(G.stiff * G.weight);
-  BIKE_BASE.iMul = .22 * G.wsz * G.wsz; BIKE_BASE.tyreW = .07 * G.tw; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
+  { const sag = (BIKE_BASE.mass * 9.81 / 2) / (62000 * BIKE_BASE.kMul), sag0 = (230 * 9.81 / 2) / (62000 * .22); BIKE_BASE.mountY = G.R + .4 + clamp(sag - sag0, 0, .3); } BIKE_BASE.dMul = .2 * Math.sqrt((.35 + .65 * Math.sqrt(G.stiff)) * G.weight);
+  BIKE_BASE.iMul = .22 * G.wsz * G.wsz; BIKE_BASE.kinMul = G.slide; BIKE_BASE.driveCap = G.tc === 'off' ? 0 : ({ low: 1.6, medium: 1.25, high: 1.05 }[G.tc] || 1.25); BIKE_BASE.dg = G.dg; T.bikeStab = G.stab; T.topMul = 1.35 * G.top; T.bikeTC = G.tc; BIKE_BASE.tyreW = .07 * G.tw; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
   if (T.wheels && T.wheels.length === 2) { T.wheels[0].x = G.fa[0]; T.wheels[1].x = G.rx; }
   if (B) { const mp = truckModelPos(); B.com = [(G.fa[0] + G.rx) / 2 * .3, .58 + G.ride + (G.R - .34) * .6, 0]; B.setMass(BIKE_BASE.mass, [G.fa[0] - G.rx + .6, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com));
     B.obbs = [{ c: V.sub([(G.fa[0] + G.rx) / 2, .62 + G.ride, 0], B.com), h: [(G.fa[0] - G.rx) / 2 + .2, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([G.seat[0] + .1, G.seat[1] + .5, 0], B.com), r: .3 }, { c: V.sub([G.fa[0], G.R + .15, 0], B.com), r: G.R * .55 }, { c: V.sub([G.rx, G.R + .15, 0], B.com), r: G.R * .55 }]; } }
@@ -68,13 +74,12 @@ function bikeMeshes() { const G = bikeGeo(), C = MESH.bikeG || (MESH.bikeG = {})
   mbBox(b, [(H[0] + G.seat[0]) / 2 + .12, (H[1] + G.seat[1]) / 2 + .02, 0], [.24, .1, .16], P, 11); mbBox(b, [G.seat[0], G.seat[1], 0], [.36, .05, .14], SEAT, 11);
   mbBox(b, [G.seat[0] - .12, G.seat[1] - .16, 0], [.24, .12, .18], P, 11); mbBox(b, [piv[0], piv[1] - .04, 0], [.24, .16, .13], DK, 11);
   /* the swingarm back to the rear axle, the rear fender over the tyre */
-  for (const z of [-.08, .08]) mbPrism(b, [piv[0], piv[1] - .02, z], [G.rx, G.R, z], .03, .03, MT, 11, 6);
   mbBox(b, [G.rx + .05, G.R + G.R * 1.15, 0], [G.R * .9, .03, .1], P, 11);
   mbPrism(b, [piv[0] - .05, piv[1] - .05, .17], [G.rx - .1, G.R + .25, .2], .05, .05, MT, 11, 8);
   const body = mbFinish(b);
   /* the front end (turns with the steering): forks from the head to the axle, the triple clamp, risers, bars, front fender, headlight, number plate */
   const f = MB(), fa = [G.fa[0] - H[0], G.fa[1] - H[1], 0], bars = [G.bars[0] - H[0], G.bars[1] - H[1], 0];
-  for (const z of [-.07, .07]) mbPrism(f, [0, .04, z], [fa[0], fa[1], z], .035, .03, MT, 11, 6);
+  for (const z of [-.07, .07]) mbPrism(f, [0, .04, z], [fa[0] * .55, fa[1] * .55, z], .04, .04, MT, 11, 6);   /* the upper fork tubes; the lower sliders are drawn live with the wheel */
   mbBox(f, [0, .02, 0], [.05, .03, .1], DK, 11); mbPrism(f, [0, .04, 0], bars, .02, .02, MT, 11, 5); mbBox(f, bars, [.025, .025, G.hw], DK, 11);
   for (const s of [-1, 1]) mbBox(f, [bars[0], bars[1], s * (G.hw - .04)], [.035, .035, .05], [20, 20, 22], 11);
   mbBox(f, [fa[0] + .04, fa[1] + G.R * 1.15, 0], [G.R * .7, .025, .09], P, 11); mbBox(f, [.1, -.08, 0], [.05, .1, .12], P, 11); mbBox(f, [.14, -.1, 0], [.02, .06, .08], [255, 250, 220], 39);
@@ -97,7 +102,11 @@ function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bike
   const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hy = clamp(Q.rot(qi, V.sub(h0, mp))[1], G.R - .25, G.R + .25);
     /* the front wheel rides on the fork line (sliding along it with the suspension), the back wheel on the end of the swingarm */
     const tr = Math.tan(G.rake), loc = w.front ? [G.fa[0] + (G.fa[1] - hy) * tr, hy, 0] : [G.rx, hy, 0], hub = V.add(mp, Q.rot(qd, w.front ? V.add([G.H[0], G.H[1], 0], Q.rot(Q.mul(Q.inv(qd), qf), V.sub(loc, [G.H[0], G.H[1], 0]))) : loc));
-    const q = Q.mul(w.front ? qf : qd, Q.axis([0, 0, 1], -w.ang)); draw(M.wheel, U, M4.trs(hub, q, [sc, sc, G.tw])); } }
+    const q = Q.mul(w.front ? qf : qd, Q.axis([0, 0, 1], -w.ang)); draw(M.wheel, U, M4.trs(hub, q, [sc, sc, G.tw]));
+    /* the suspension you can see: the swingarm pivots at the frame and swings with the back wheel; the fork sliders run up the fork tubes from the front axle */
+    const MT = [150, 150, 158], pr = Q.rot(qd, [0, 0, 1]);
+    if (!w.front) { for (const z of [-.08, .08]) bikeSeg(draw, U, V.add(mp, Q.rot(qd, [G.piv[0], G.piv[1] - .02, z])), V.add(hub, V.mul(pr, z)), .06, MT, 'arm'); }
+    else { const fr = Q.rot(qf, [0, 0, 1]), ax2 = V.norm(V.sub(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), hub)); for (const z of [-.07, .07]) bikeSeg(draw, U, V.add(hub, V.mul(fr, z)), V.add(V.add(hub, V.mul(fr, z)), V.mul(ax2, .42)), .075, [190, 190, 196], 'slider'); } } }
 /* helmets and the cape on your rider (career unlocks, or Settings outside the career) */
 function bikeHelmetMesh(kind) { const C = MESH.bikeHelm || (MESH.bikeHelm = {}); if (C[kind] !== undefined) return C[kind]; const b = MB(), hx = .12, hy = 1.62;
   if (kind === 'mx') { mbBox(b, [hx + .17, hy + .1, 0], [.1, .015, .13], [230, 110, 20], 11); mbBox(b, [hx + .2, hy - .08, 0], [.05, .05, .08], [230, 110, 20], 11); }
@@ -137,7 +146,7 @@ let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.ad
 { const o = resetTruck; resetTruck = function () { const r = o.apply(this, arguments); if (TRUCK.bike) { TRUCK.bikeCrash = 0; TRUCK.bikeLean = 0; TRUCK._bv = null; TRUCK.bikeGrace = 1; } return r; }; }
 /* the bike (and the imps' bikes) ignore the truck's setup sliders (lift, wheel size, ride height, springs, gearing/top speed, power, grip...):
    a light bike on a monster truck's gearing barely moves. It has its own BIKE SETUP instead. */
-const BIKE_NEUTRAL = ['wheelSize', 'wheelWidth', 'lift', 'rideHeight', 'travel', 'springF', 'springR', 'dampF', 'dampR', 'antiRollF', 'antiRollR', 'mass', 'gripF', 'gripR', 'power', 'topSpeed', 'comX', 'comY', 'comZ', 'lowRatio', 'slideGrip'];
+const BIKE_NEUTRAL = ['steerLock', 'steerSpeed', 'steerReturn', 'steerSpeedSens', 'brake', 'engineBrake', 'handbrake', 'mudGrip', 'mudDrag', 'wet', 'throttleRamp', 'wheelSize', 'wheelWidth', 'lift', 'rideHeight', 'travel', 'springF', 'springR', 'dampF', 'dampR', 'antiRollF', 'antiRollR', 'mass', 'gripF', 'gripR', 'power', 'topSpeed', 'comX', 'comY', 'comZ', 'lowRatio', 'slideGrip'];
 { const o = stepTruck; stepTruck = function (dt, T = TRUCK) { if (!T || !T.base || !T.base.balance || S.bikeOwnSetup === false) return o(dt, T); const keep = {};
     for (const k of BIKE_NEUTRAL) { keep[k] = SV_CACHE[k]; SV_CACHE[k] = 1; } try { return o(dt, T); } finally { for (const k of BIKE_NEUTRAL) { if (keep[k] === undefined) delete SV_CACHE[k]; else SV_CACHE[k] = keep[k]; } } }; }
 /* a live readout while you ride (switch bikeDebug, on for now): speed, steering in and out, wheels touching, gear, crash state */
@@ -145,3 +154,7 @@ const BIKE_NEUTRAL = ['wheelSize', 'wheelWidth', 'lift', 'rideHeight', 'travel',
     if (!el) { el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:25;font:bold 12px ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:8px;pointer-events:none'; document.body.append(el); }
     el.style.display = on ? 'block' : 'none'; if (!on || !T.body) return; const B = T.body, up = B.dirW([0, 1, 0]);
     el.textContent = `BIKE ${(Math.hypot(B.v[0], B.v[2]) * 3.6) | 0} km/h · steer in ${(T.steerIn || 0).toFixed(2)} → ${(T.steer * 57.3).toFixed(0)}° · wheels ${T.wheels.map(w => w.contact ? '●' : '○').join('')} · gear ${T.park ? 'P' : T.gear} · ${(T.throttle || 0).toFixed(1)} gas · ${T.bikeCrash > 0 ? 'OFF THE BIKE' : up[1] < .6 ? 'tipping' : 'upright'}${typeof EJ !== 'undefined' && EJ.cur ? ' · ejected' : ''}`; }, 150); }
+
+/* a computer rider on your bike setup (used by the race tests and the TESTED setup) */
+function bikeAiMake(A) { const B = A.body, mp = V.sub(B.x, Q.rot(B.q, B.com)); A.special = A.special || 'testbike'; A.base = BIKE_BASE; A.wheels = bikeWheels(); A.mode = '2WD'; A.topMul = TRUCK.topMul || 1.35; A.gripMul = TRUCK.gripMul || 1; A.bikeTC = TRUCK.bikeTC || 'medium'; A.bikeStab = TRUCK.bikeStab ?? 1;
+  B.com = BIKE_BASE.com.slice(); B.setMass(BIKE_BASE.mass, [1.8, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com)); B.x[1] += .1; B.obbs = [{ c: V.sub([0, .62, 0], B.com), h: [.95, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([-.15, 1.45, 0], B.com), r: .3 }]; A.bikeCrash = 0; A.bikeGrace = 1; A._bv = null; }

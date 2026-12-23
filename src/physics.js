@@ -145,6 +145,7 @@ function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body
     w.prevComp = w.comp;
     const hub = V.sub(mount, V.mul(up, !found ? reach - wR : hit - wR));
     w.hub = hub; w.contact = found;
+    if (TBs.driveCap && w.drive && w.prevLoad > 0) { const cap = w.prevLoad * 1.05 * (T.gripMul || 1) * (TBs.dg || 1) * wR * TBs.driveCap; w.drive = clamp(w.drive, -cap, cap); }   /* traction control: no more drive than the tyre can put down */
     w.w += w.drive * dt / I;
     /* brakes */
     const bal = (S.brakeBias ?? 60) / 100, bt = (T.hold ? 1 : T.brake) * 2600 * (TBs.bMul || 1) * sv('brake') * (T.brakeMul || 1) * (w.front ? bal : 1 - bal) * 2 + (!w.front ? T.hand * 6000 * (TBs.bMul || 1) * sv('handbrake') : 0);
@@ -159,7 +160,7 @@ function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body
     F = Math.min(F, kS * 2.5 + 60000); if (over > 0) F += over * kS * 8 + Math.max(0, cv) * cD;
     /* anti-roll: resist the two sides of an axle moving differently */
     const other = T.wheels.find(o => o !== w && o.front === w.front); if (other) F += (w.comp - (other.comp || 0)) * 16000 * sv('antiRoll' + ax);
-    F = Math.max(0, F); w.load = F;
+    F = Math.max(0, F); w.load = F; w.prevLoad = F;
     B.imp(V.mul(up, F * dt), hub);
     /* the tyre: forward and sideways grip, sharing one friction circle */
     w.gt = groundType(cp[0], cp[2], cp[1] + .05);
@@ -173,11 +174,11 @@ function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body
     let held = false, Jx = (w.w * wR - vx) * kx; if (holdImp > 0 && w.w === 0) { const Jh = -vx / B.kAt(cp, fw); if (Math.abs(Jh) * wR <= holdImp) { Jx = Jh; held = true; } }
     let Jy = -vy * ky * .9; const Jmax = mu * F * dt;
     /* once a tyre breaks loose it grips less until it hooks up again: that is what lets the truck drift and spin donuts */
-    const kin = clamp(.72 * sv('slideGrip'), .05, 1.2), Jl = Math.hypot(Jx, Jy), lim = w.sliding ? Jmax * kin : Jmax; w.slide = 0;
+    const kin = clamp(.72 * sv('slideGrip') * (TBs.kinMul || 1), .05, 1.5), axG = TBs.dg || 1, Jl = Math.hypot(Jx / axG, Jy), lim = w.sliding ? Jmax * kin : Jmax; w.slide = 0;
     if (Jl > lim) { /* sliding: friction pushes against the way the tyre is actually slipping (wheelspin forward, skid sideways) */
       const sx = w.w * wR - vx, sy = -vy, sl = Math.hypot(sx, sy) || 1, wantX = Jx / Jl, wantY = Jy / Jl, k = clamp(sl * 1.5, 0, 1);   /* barely slipping: keep the old direction */
       let dx = (sx / sl) * k + wantX * (1 - k), dy = (sy / sl) * k + wantY * (1 - k); const dl = Math.hypot(dx, dy) || 1;
-      Jx = Jmax * kin * dx / dl; Jy = Jmax * kin * dy / dl; w.slide = Jl / Math.max(Jmax, 1) - 1; w.sliding = true; } else w.sliding = false;
+      Jx = Jmax * kin * dx / dl * axG; Jy = Jmax * kin * dy / dl; w.slide = Jl / Math.max(Jmax, 1) - 1; w.sliding = true; } else w.sliding = false;
     /* rolling resistance, more in mud */
     Jx -= Math.sign(vx) * Math.min(Math.abs(vx) * kx, F * dt * (.012 + (w.gt >= 2 && w.gt <= 3 ? .05 : 0) * sv('mudDrag')));
     B.imp(V.add(V.mul(fw, Jx), V.mul(sd, Jy)), cp);
