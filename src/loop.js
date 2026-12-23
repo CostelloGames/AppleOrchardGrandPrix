@@ -11,7 +11,7 @@ function loopFind() { const P = RALLY.path, M = P.length, L = RALLY.L, st = P[RA
   return best; }
 function loopBuild() { const P = RALLY.path, M = P.length, i = loopFind(); if (i === null) return null; const d = rallyDir(), p = P[i], q = P[(i + 3 * d + M) % M];
   let u = [q.x - p.x, q.z - p.z]; const l = Math.hypot(u[0], u[1]) || 1; u = [u[0] / l, u[1] / l]; const n = [-u[1], u[0]], yaw = Math.atan2(u[0], u[1]), y = Math.min(p.y, groundH(p.x, p.z));
-  const A = { i, E: [p.x - n[0] * LOOP.side / 2, y, p.z - n[1] * LOOP.side / 2], u, n, yaw };
+  const A = { tyaw: -Math.atan2(u[1], u[0]), i, E: [p.x - n[0] * LOOP.side / 2, y, p.z - n[1] * LOOP.side / 2], u, n, yaw };
   const b = MB(), R = LOOP.R, N = 56, qy = Q.axis([0, 1, 0], yaw), at = (th, lat, r) => { const s = Math.sin(th), c = Math.cos(th), f = lat; return [A.E[0] + u[0] * r * s + n[0] * f, A.E[1] + R - r * c, A.E[2] + u[1] * r * s + n[1] * f]; };
   for (let k = 0; k < N; k++) { const th = (k + .5) / N * Math.PI * 2, lat = LOOP.side * th / (Math.PI * 2), qq = Q.mul(qy, Q.axis([1, 0, 0], -th)), rot = v => Q.rot(qq, v);
     if (th < .35 || th > Math.PI * 2 - .35) continue;   /* the bottom is the road itself */
@@ -28,7 +28,7 @@ frameStep('pre', 'loop the loop', (dt) => { const on = S.loopExperiment === true
   const A = LOOP.at, B = TRUCK.body; if (!on || !A || !B || REPLAY.on) return; const R = LOOP.R;
   if (!LOOP.ride) { const dx = B.x[0] - A.E[0], dz = B.x[2] - A.E[2], al = dx * A.u[0] + dz * A.u[1], la = dx * A.n[0] + dz * A.n[1], v = B.v[0] * A.u[0] + B.v[2] * A.u[1];
     if (al > -1.5 && al < 1.5 && Math.abs(la) < 3.2 && v > (+S.loopMinSpeed || 12)) LOOP.ride = { th: 0, v: Math.min(v, 30), la }; else return; }
-  const r = LOOP.ride; r.th += r.v * (dt || 1 / 60) / R; if (r.th >= Math.PI * 2) { B.v = [A.u[0] * r.v, 0, A.u[1] * r.v]; B.q = Q.axis([0, 1, 0], A.yaw); LOOP.ride = null; LOOP.done = (LOOP.done || 0) + 1; return; }
+  const r = LOOP.ride; r.th += r.v * (dt || 1 / 60) / R; if (r.th >= Math.PI * 2) { B.v = [A.u[0] * r.v, 0, A.u[1] * r.v]; B.q = Q.axis([0, 1, 0], A.tyaw); LOOP.ride = null; LOOP.done = (LOOP.done || 0) + 1; return; }
   const th = r.th, s = Math.sin(th), c = Math.cos(th), lat = r.la + LOOP.side * th / (Math.PI * 2), rr = R - 1.15;
   B.x = [A.E[0] + A.u[0] * rr * s + A.n[0] * lat, A.E[1] + R - rr * c, A.E[2] + A.u[1] * rr * s + A.n[1] * lat];
-  B.v = [A.u[0] * r.v * c, r.v * s, A.u[1] * r.v * c]; B.w = [0, 0, 0]; B.q = Q.mul(Q.axis([0, 1, 0], A.yaw), Q.axis([1, 0, 0], -th)); });
+  B.v = [A.u[0] * r.v * c, r.v * s, A.u[1] * r.v * c]; B.w = [0, 0, 0]; B.q = Q.mul(Q.axis([0, 1, 0], A.tyaw), Q.axis([0, 0, 1], th)); });   /* the truck's own forward is its local +x, pitched about its local z */

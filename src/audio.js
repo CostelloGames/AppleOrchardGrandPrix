@@ -59,3 +59,8 @@ function audioUpdate(dt) { if (!AU.ctx) return; const C = AU.ctx, t = C.currentT
   for (const im of PHYS.impacts) { if (im.v < 1.3 || !((im.B && im.B.cargo) || (im.A && im.A.cargo))) continue; const wood = true; auNoiseHit(500 + Math.random() * 300, 2, .12, Math.min(.3, im.v * .03) * vc); if (wood) auTone(150 + Math.random() * 60, 110, .12, Math.min(.12, im.v * .015) * vc); }
   /* the tailgate rattle on rough ground */
   if (Math.abs(T.body.v[1]) > 1.2 && Math.random() < .15) auNoiseHit(2600, 8, .05, .03 * vc); }
+/* pause: everything goes quiet (the engine, the effects and the radio), and comes back where it was on unpause; no frozen drone looping */
+{ let mine = false, radioWas = false;
+  setInterval(() => { const p = !!S.pause && S.pauseQuiet !== false, ctx = AU.ctx, el = typeof RADIO !== 'undefined' && RADIO.el;
+    if (p && !mine) { mine = true; if (ctx && ctx.state === 'running') ctx.suspend(); radioWas = !!(el && !el.paused); if (radioWas) el.pause(); }
+    else if (!p && mine) { mine = false; if (ctx && ctx.state === 'suspended') ctx.resume(); if (radioWas && el) el.play().catch(() => { }); radioWas = false; } }, 120); }

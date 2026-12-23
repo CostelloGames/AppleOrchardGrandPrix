@@ -289,7 +289,7 @@ function setCargo(c) { const B = c.body; B.setMass(c.kg, c.size); const h = c.si
 /* ---------- the step ---------- */
 const PHYS = { dt: 1 / 180, acc: 0, slow: 1, contactsLast: 0, impacts: [] };
 function physicsStep(dt) {
-  GRAV = 9.81 * sv('gravity');
+  GRAV = 9.81 * sv('gravity') * (typeof moonGravK === 'function' ? moonGravK() : 1);
   /* low-spec mode: the plane and the backhoe only move while you are in them, and cargo lying on the ground holds still */
   const lite = S.lite === true, planeOn = PLANE.body && !(lite && !DRIVE.plane), hoeOn = HOE.body && !(lite && !DRIVE.hoe);
   /* lighter physics for the AI trucks (the racing game, Settings): they are stepped on every other physics step, each of their steps twice as long, so they cost half.

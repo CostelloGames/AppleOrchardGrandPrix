@@ -58,6 +58,7 @@ if (ISLAND) { const bg = buildGround; buildGround = function () { bg.apply(this,
     GF[o + 3] = f * 255; if (vr < 155) GSL[k] = Math.max(GSL[k], 255 * smooth(clamp((155 - vr) / 30, 0, 1)));   /* the volcano is bare rock and ash */ if (d < 30) { GF[o + 1] = 0; GF[o + 2] = 0; } if (GT[k] === 4 && f < .5) GT[k] = 0; if (f > .5 && GT[k] === 0) GT[k] = 4; if (GT[k] === 2 || GT[k] === 3) { if (d < 30) GT[k] = 0; } } }; }
 
 /* island roads: a dirt road that stands out from the sand, the lava and the heather (switch isleWideRoads) */
-function isleRoadPal(K) { if (!(typeof ISLAND !== 'undefined' && ISLAND) || S.isleWideRoads === false || !K || !K.pal) return K.pal; if (K._ip) return K._ip;
+function isleRoadPal(K) { if (typeof MOON !== 'undefined' && MOON && K && K.pal) { if (K._mp) return K._mp; const p = K.pal.slice(), r = [.27, .26, .27]; p[9] = r[0]; p[10] = r[1]; p[11] = r[2]; p[12] = r[0] * .75; p[13] = r[1] * .75; p[14] = r[2] * .75; return (K._mp = p); }   /* the Moon: a dark, churned track through the pale dust */
+  if (!(typeof ISLAND !== 'undefined' && ISLAND) || S.isleWideRoads === false || !K || !K.pal) return K.pal; if (K._ip) return K._ip;
   const p = K.pal.slice(), g = p[0] + p[1] + p[2], road = K.isle === 'lava' ? [.50, .26, .17] : K.isle === 'scot' ? [.55, .42, .28] : g > 2.2 ? [.66, .48, .30] : [.58, .44, .30];
   p[9] = road[0]; p[10] = road[1]; p[11] = road[2]; p[12] = road[0] * .8; p[13] = road[1] * .8; p[14] = road[2] * .8; return (K._ip = p); }

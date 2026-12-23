@@ -26,7 +26,7 @@ function gpCourseLen0(name) { const i = COURSES.findIndex(c => c.name === name);
 /* the time to beat: the lap at the cup's target average speed, plus a little for the standing start */
 function gpTarget(ci, k) { const s = gpState(), key = GP_CUPS[ci].id + '_' + k; if (s.cups[GP_CUPS[ci].id].tt['t' + k]) return s.cups[GP_CUPS[ci].id].tt['t' + k];
   const L = gpCourseLen(GP_CUPS[ci].races[k][0]); if (!L) return 0; const t = Math.round((L / GP_CUPS[ci].speed + 4) * 10) / 10; s.cups[GP_CUPS[ci].id].tt['t' + k] = t; gpSave(s); return t; }
-function gpWorldOK(C) { const isl = typeof ISLAND !== 'undefined' && ISLAND; return (C.world === 'island') === isl; }
+function gpWorldOK(C) { return (C.world || 'farm') === worldNow(); }
 function gpGo() { const s = gpState(), C = GP_CUPS[GP.cup], c = s.cups[C.id]; if (c.step >= C.races.length * 2) return; gpStart(GP.cup, c.step); }
 function gpStart(ci, step) { const C = GP_CUPS[ci];
   if (!gpWorldOK(C)) { store.set('gpResume', { ci }); try { localStorage.setItem('aogpWorld', C.world); } catch (e) { } location.reload(); return; }

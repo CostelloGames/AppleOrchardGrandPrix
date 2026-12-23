@@ -121,7 +121,7 @@ function rallyProfile(path) { const M = path.length, L = RALLY.L, base = new Flo
   /* jumps go where the course is straightest (away from the bridge), at least 150 m apart */
   const cand = path.filter(p => !br || (rallyDs(p.s, 0) > 140 && rallyDs(p.s, RALLY.sLow) > 140)).sort((a, b) => Math.abs(a.k) - Math.abs(b.k)), jumps = [];
   for (const p of cand) { if (jumps.length >= C.jumpsN) break; if (jumps.every(J => rallyDs(J.s, p.s) > 150)) jumps.push({ s: p.s, h: .75 + (jumps.length % 3) * .15, len: 22 }); }
-  for (let i = 0; i < M; i++) { const s = path[i].s, dUp = br ? rallyDs(s, 0) : 1e9, dLo = br ? rallyDs(s, RALLY.sLow) : 1e9, wB = br ? clamp((Math.min(dUp, dLo) - 70) / 40, 0, 1) : .6;
+  for (let i = 0; i < M; i++) { const s = path[i].s, dUp = br ? rallyDs(s, 0) : 1e9, dLo = br ? rallyDs(s, RALLY.sLow) : 1e9, wB = br ? clamp((Math.min(dUp, dLo) - 70) / 40, 0, 1) : (C.bumpK ?? .6);
     let b = C.flat || C.slick ? 0 : .09 * Math.sin(s * Math.PI * 2 / 13) + .05 * Math.sin(s * Math.PI * 2 / 7.3 + 1) + .22 * Math.sin(s * Math.PI * 2 / 31 + 2);
     for (const J of jumps) { const u = s - J.s; if (u > -J.len / 2 && u < J.len / 2) b += J.h * .5 * (1 + Math.cos(u / J.len * Math.PI * 2)); }
     let dip = 0; for (const Dp of C.dips || []) { const dd = Math.hypot(path[i].x - Dp.at[0], path[i].z - Dp.at[1]); if (dd < Dp.len) dip += Dp.h * .5 * (1 + Math.cos(dd / Dp.len * Math.PI)); }
