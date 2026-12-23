@@ -25,7 +25,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   /* in the air: throttle lifts the nose (the spinning back wheel), the brake drops it, the stick tips it either way; a little damping */
   if (!grounded) { const pr = V.dot(B.w, right), stick = bikeStickY(); const k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.6 - (T.brake || 0) * 3.2 - stick * 3.4) * k2 * dt - pr * .8 * dt)); }
   T.bikeAir = grounded ? Math.max(0, (T.bikeAir || 0) - dt * 3) : Math.min(1, (T.bikeAir || 0) + dt * 4); }
-function bikeStickY() { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p); let y = gp ? gp.axes[1] || 0 : 0; if (Math.abs(y) < .2) y = 0; if (BIKE_KEYS.KeyW) y -= 1; if (BIKE_KEYS.KeyS) y += 1; return clamp(-y, -1, 1); }   /* + = forward (nose down) */
+function bikeStickY() { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p); let y = gp ? gp.axes[1] || 0 : 0; if (Math.abs(y) < .2) y = 0; return clamp(-y, -1, 1); }   /* + = forward (nose down) */
 const BIKE_KEYS = {}; addEventListener('keydown', e => { BIKE_KEYS[e.code] = true; }); addEventListener('keyup', e => { BIKE_KEYS[e.code] = false; });
 function bikeWheels() { const mk = (front, x) => ({ front, side: 1, x, z: 0, w: 0, ang: 0, comp: 0, prevComp: 0, contact: false, load: 0, slip: 0, slide: 0, mud: 0, snow: 0, gt: 0, steer: 0 });
   return [mk(true, BIKE_BASE.wheelX[0]), mk(false, BIKE_BASE.wheelX[1])]; }
@@ -35,35 +35,60 @@ function bikeSet(on) { const T = TRUCK, B = T.body; if (!B) return; const mp = t
   else { T.base = null; T.bike = false; T.topMul = 1; T.wheels = []; for (const [ix, ax] of TRUCK_BASE.wheelX.entries()) for (const s of [1, -1]) T.wheels.push({ ax: ix, front: ix === 0, side: s, x: ax, z: s * TRUCK_BASE.track, w: 0, ang: 0, comp: 0, prevComp: 0, contact: false, load: 0, slip: 0, slide: 0, mud: 0, snow: 0, gt: 0, steer: 0 });
     B.com = TRUCK_BASE.com.slice(); B.x = V.add(mp, Q.rot(B.q, truckCom())); B._raise = undefined; applyTruckShape(); } }
 frameStep('pre', 'bike swap', () => { const want = S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike()); if (TRUCK.body && want !== !!TRUCK.bike) bikeSet(want); if (TRUCK.bike && TRUCK.base !== BIKE_BASE) { TRUCK.base = BIKE_BASE; TRUCK.wheels = bikeWheels(); } });
-/* ---- the picture: a dirt bike and its rider, built from boxes and tubes ---- */
-function bikeMeshes() { if (MESH.bike) return MESH.bike;
-  const P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], DK = [30, 30, 34], MT = [150, 150, 158], SEAT = [24, 24, 26], b = MB();
-  /* frame, tank, seat, side plates, fenders, exhaust, bars, forks, headlight */
-  mbBox(b, [.1, .72, 0], [.42, .14, .2], P, 11); mbBox(b, [.28, .9, 0], [.26, .12, .17], P, 11); mbBox(b, [-.28, .94, 0], [.42, .05, .14], SEAT, 11);
-  mbBox(b, [-.42, .76, 0], [.26, .12, .2], P, 11); mbBox(b, [-.78, .74, 0], [.3, .03, .1], P, 11); mbBox(b, [.86, .62, 0], [.22, .03, .09], P, 11);
-  mbPrism(b, [0, .5, .17], [-.86, .7, .2], .05, .05, MT, 11, 8); mbBox(b, [-.05, .48, 0], [.24, .16, .13], DK, 11);
-  mbPrism(b, [.52, 1.12, 0], [.74, .36, 0], .04, .04, MT, 11, 8); mbBox(b, [.5, 1.16, 0], [.03, .03, .38], DK, 11); mbBox(b, [.62, 1.02, 0], [.05, .1, .12], P, 11); mbBox(b, [.66, 1.0, 0], [.02, .06, .08], [255, 250, 220], 39);
-  mbPrism(b, [-.1, .5, 0], [-.72, .34, 0], .05, .05, MT, 11, 8);
-  /* the rider is drawn separately, posed every frame (bikeRiderDraw); with the switch off he's the old fixed figure */
-  const rb = MB(); { const b = rb;
-  /* the rider: boots on the pegs, knees bent, leaning over the bars, helmet with a visor */
-    const SUIT = [40, 44, 60], ACC = P, HEL = [235, 235, 235];
-  for (const z of [-.2, .2]) { mbPrism(b, [-.15, .5, z], [.08, .78, z * .9], .07, .07, SUIT, 11, 8); mbPrism(b, [.08, .78, z * .9], [-.2, 1.0, z * .7], .08, .08, SUIT, 11, 8); mbBox(b, [-.13, .46, z], [.12, .06, .06], DK, 11); }
-  mbBox(b, [-.12, 1.28, 0], [.16, .28, .2], ACC, 11, null, p => Q.rot(Q.axis([0, 0, 1], -.55), p)); mbBox(b, [-.08, 1.3, 0], [.17, .2, .21], SUIT, 11, null, p => Q.rot(Q.axis([0, 0, 1], -.55), p));
-  for (const z of [-.26, .26]) mbPrism(b, [.02, 1.44, z * .8], [.48, 1.17, z * 1.3], .055, .05, SUIT, 11, 8);
-  mbBox(b, [.12, 1.62, 0], [.15, .15, .14], HEL, 11); mbBox(b, [.25, 1.6, 0], [.03, .06, .11], [20, 24, 30], 11); mbBox(b, [.21, 1.52, 0], [.07, .03, .08], ACC, 11);
-  } const riderFixed = mbFinish(rb);
+/* ---- the bike's shape: every part adjustable on the BIKE SETUP page (wheel size, forks, rake, swingarm, ride height, bars),
+   and the physics follows the shape (wheelbase, wheel size, height), plus power, grip, tyres, suspension and weight ---- */
+function bikeGeo() { const n = (k, d) => { const v = +S[k]; return Number.isFinite(v) ? v : d; };
+  const wsz = n('bikeWheel', 100) / 100, fork = n('bikeFork', 100) / 100, rake = n('bikeRake', 25) * Math.PI / 180, arm = n('bikeArm', 100) / 100, ride = n('bikeRide', 0) / 100, reach = n('bikeReach', 0) / 100, bw = n('bikeBarW', 100) / 100;
+  const R = .34 * wsz, FL = .78 * fork, axY = R, rx = -.72 * arm, piv = [-.06, .52 + ride], head = [0, 0], fx0 = .74;
+  /* the head sits above and behind the front axle along the rake; the front axle sits forward of the head */
+  const headY = Math.max(axY + FL * Math.cos(rake), .95 + ride), fax = .5 + FL * Math.sin(rake) * (headY - axY) / (FL * Math.cos(rake) || 1) * .0 + (headY - axY) * Math.tan(rake), H = [.52 + ride * .2, headY];
+  const fa = [H[0] + (headY - axY) * Math.tan(rake), axY];
+  const seat = [-.28 - .15 * (arm - 1), .94 + ride + (R - .34) * .6], bars = [H[0] + .02 - reach, H[1] + .1], hw = .38 * bw;
+  return { wsz, fork, rake, arm, ride, reach, bw, R, rx, fa, H, piv, seat, bars, hw, peg: [-.15, .5 + ride * .7 + (R - .34) * .4],
+    power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
+    key: ['bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
+/* the physics follows the shape and the tuning */
+function bikeApply(T) { const G = bikeGeo(); if (T._geoKey === G.key && T.base === BIKE_BASE) return; T._geoKey = G.key; const B = T.body;
+  BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mountY = G.R + .4 + G.ride; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power; BIKE_BASE.kMul = .22 * G.stiff * G.weight; BIKE_BASE.dMul = .2 * Math.sqrt(G.stiff * G.weight);
+  BIKE_BASE.iMul = .22 * G.wsz * G.wsz; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
+  if (T.wheels && T.wheels.length === 2) { T.wheels[0].x = G.fa[0]; T.wheels[1].x = G.rx; }
+  if (B) { const mp = truckModelPos(); B.com = [(G.fa[0] + G.rx) / 2 * .3, .58 + G.ride + (G.R - .34) * .6, 0]; B.setMass(BIKE_BASE.mass, [G.fa[0] - G.rx + .6, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com));
+    B.obbs = [{ c: V.sub([(G.fa[0] + G.rx) / 2, .62 + G.ride, 0], B.com), h: [(G.fa[0] - G.rx) / 2 + .2, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([G.seat[0] + .1, G.seat[1] + .5, 0], B.com), r: .3 }, { c: V.sub([G.fa[0], G.R, 0], B.com), r: G.R }, { c: V.sub([G.rx, G.R, 0], B.com), r: G.R }]; } }
+frameStep('pre', 'bike shape', () => { if (TRUCK.bike) bikeApply(TRUCK); });
+function bikeMeshes() { const G = bikeGeo(), C = MESH.bikeG || (MESH.bikeG = {}); if (C.key === G.key && C.m) return C.m;
+  const P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], DK = [30, 30, 34], MT = [150, 150, 158], SEAT = [24, 24, 26], b = MB(), H = [G.H[0], G.H[1], 0], piv = [G.piv[0], G.piv[1], 0];
+  /* frame: the main tube from the head down to the swingarm pivot, the tank on it, the seat, side plates, engine, exhaust, rear fender */
+  mbPrism(b, H, piv, .045, .045, P, 11, 8); mbPrism(b, [H[0] - .05, H[1] - .08, 0], [G.seat[0] + .1, G.seat[1] - .08, 0], .04, .04, P, 11, 8);
+  mbBox(b, [(H[0] + G.seat[0]) / 2 + .12, (H[1] + G.seat[1]) / 2 + .02, 0], [.24, .1, .16], P, 11); mbBox(b, [G.seat[0], G.seat[1], 0], [.36, .05, .14], SEAT, 11);
+  mbBox(b, [G.seat[0] - .12, G.seat[1] - .16, 0], [.24, .12, .18], P, 11); mbBox(b, [piv[0], piv[1] - .04, 0], [.24, .16, .13], DK, 11);
+  /* the swingarm back to the rear axle, the rear fender over the tyre */
+  for (const z of [-.08, .08]) mbPrism(b, [piv[0], piv[1] - .02, z], [G.rx, G.R, z], .03, .03, MT, 11, 6);
+  mbBox(b, [G.rx + .05, G.R + G.R * 1.15, 0], [G.R * .9, .03, .1], P, 11);
+  mbPrism(b, [piv[0] - .05, piv[1] - .05, .17], [G.rx - .1, G.R + .25, .2], .05, .05, MT, 11, 8);
   const body = mbFinish(b);
-  /* a wheel: knobbly tyre, rim, hub, spokes (axle along z) */
-  const w = MB(), R = BIKE_BASE.wheelR; mbPrism(w, [0, 0, -.07], [0, 0, .07], R, R, [26, 26, 28], 11, 16); mbPrism(w, [0, 0, -.075], [0, 0, .075], R * .72, R * .72, MT, 11, 16); mbPrism(w, [0, 0, -.09], [0, 0, .09], .06, .06, [90, 90, 96], 11, 8);
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; mbBox(w, [Math.cos(a) * R * .38, Math.sin(a) * R * .38, 0], [R * .36, .008, .008], MT, 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); }
-  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; mbBox(w, [Math.cos(a) * R, Math.sin(a) * R, 0], [.03, .025, .075], [18, 18, 20], 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); }
-  return (MESH.bike = { body, wheel: mbFinish(w), riderFixed }); }
-function bikeDraw(gl, U, draw) { const T = TRUCK, B = T.body, M = bikeMeshes(), mp = truckModelPos(), qd = T.bikeCrash > 0 ? B.q : Q.mul(B.q, Q.axis([1, 0, 0], T.bikeLean || 0)), qi = Q.inv(B.q);
+  /* the front end (turns with the steering): forks from the head to the axle, the triple clamp, risers, bars, front fender, headlight, number plate */
+  const f = MB(), fa = [G.fa[0] - H[0], G.fa[1] - H[1], 0], bars = [G.bars[0] - H[0], G.bars[1] - H[1], 0];
+  for (const z of [-.07, .07]) mbPrism(f, [0, .04, z], [fa[0], fa[1], z], .035, .03, MT, 11, 6);
+  mbBox(f, [0, .02, 0], [.05, .03, .1], DK, 11); mbPrism(f, [0, .04, 0], bars, .02, .02, MT, 11, 5); mbBox(f, bars, [.025, .025, G.hw], DK, 11);
+  for (const s of [-1, 1]) mbBox(f, [bars[0], bars[1], s * (G.hw - .04)], [.035, .035, .05], [20, 20, 22], 11);
+  mbBox(f, [fa[0] + .04, fa[1] + G.R * 1.15, 0], [G.R * .7, .025, .09], P, 11); mbBox(f, [.1, -.08, 0], [.05, .1, .12], P, 11); mbBox(f, [.14, -.1, 0], [.02, .06, .08], [255, 250, 220], 39);
+  const front = mbFinish(f);
+  /* a wheel at unit size (axle along z), scaled to the wheel size when drawn: solid black sides, rim, hub, spokes, knobbly tread */
+  const w = MB(), R = .34, disc = (z, r, col) => { for (let k = 0; k < 20; k++) { const a0 = k / 20 * Math.PI * 2, a1 = (k + 1) / 20 * Math.PI * 2; rTri2(w, [0, 0, z], [Math.cos(a0) * r, Math.sin(a0) * r, z], [Math.cos(a1) * r, Math.sin(a1) * r, z], col); } };
+  mbPrism(w, [0, 0, -.07], [0, 0, .07], R, R, [26, 26, 28], 11, 20); disc(-.071, R, [18, 18, 20]); disc(.071, R, [18, 18, 20]);
+  disc(-.074, R * .7, [70, 70, 76]); disc(.074, R * .7, [70, 70, 76]); mbPrism(w, [0, 0, -.09], [0, 0, .09], .06, .06, [150, 150, 158], 11, 8);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; for (const z of [-.078, .078]) mbBox(w, [Math.cos(a) * R * .38, Math.sin(a) * R * .38, z], [R * .34, .008, .004], MT, 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); }
+  if (G.tyre === 'knobby') for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; mbBox(w, [Math.cos(a) * R, Math.sin(a) * R, 0], [.028, .022, .075], [14, 14, 16], 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); }
+  C.key = G.key; return (C.m = { body, front, wheel: mbFinish(w), G }); }
+function rTri2(b, p0, p1, p2, col) { const n = b.p.length / 3; mbVert(b, p0, col, 11); mbVert(b, p1, col, 11); mbVert(b, p2, col, 11); b.i.push(n, n + 1, n + 2, n, n + 2, n + 1); }
+function bikeDraw(gl, U, draw) { const T = TRUCK, B = T.body, M = bikeMeshes(), G = M.G, mp = truckModelPos(), qd = T.bikeCrash > 0 ? B.q : Q.mul(B.q, Q.axis([1, 0, 0], T.bikeLean || 0)), qi = Q.inv(B.q);
   if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0);
-  draw(M.body, U, M4.trs(mp, qd)); if (S.bikeRiderPose === false) draw(M.riderFixed, U, M4.trs(mp, qd)); else bikeRiderDraw(draw, U, T, mp, qd);
-  for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, BIKE_BASE.wheelR, 0], B.com)), hl = Q.rot(qi, V.sub(h0, mp)), hub = V.add(mp, Q.rot(qd, hl)), q = Q.mul(Q.mul(qd, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang)); draw(M.wheel, U, M4.trs(hub, q)); } }
-
+  draw(M.body, U, M4.trs(mp, qd));
+  /* the front end turns about the steering axis (along the forks) by the front wheel's steering angle */
+  const fw = T.wheels.find(w => w.front), st = fw ? fw.steer || 0 : 0, ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
+  draw(M.front, U, M4.trs(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), qf)); T._barQ = qf;
+  if (S.bikeRiderPose === false) { } else bikeRiderDraw(draw, U, T, mp, qd);
+  const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hl = Q.rot(qi, V.sub(h0, mp)), hub = V.add(mp, Q.rot(qd, hl)), q = Q.mul(Q.mul(w.front ? qf : qd, Q.axis([0, 0, 1], -w.ang)), [0, 0, 0, 1]); draw(M.wheel, U, M4.trs(hub, q, [sc, sc, 1])); } }
 /* helmets and the cape on your rider (career unlocks, or Settings outside the career) */
 function bikeHelmetMesh(kind) { const C = MESH.bikeHelm || (MESH.bikeHelm = {}); if (C[kind] !== undefined) return C[kind]; const b = MB(), hx = .12, hy = 1.62;
   if (kind === 'mx') { mbBox(b, [hx + .17, hy + .1, 0], [.1, .015, .13], [230, 110, 20], 11); mbBox(b, [hx + .2, hy - .08, 0], [.05, .05, .08], [230, 110, 20], 11); }
@@ -89,11 +114,11 @@ function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.add(mp, Q.rot(qd, 
   const air = T.bikeAir || 0, stick = bikeStickY(), lean = T.bikeLean || 0, side = Math.sign(lean) || 1, legOut = clamp((Math.abs(lean) - .17) / .35, 0, 1) * (1 - air);
   T._rp = T._rp || { lean: 0, fwd: 0 }; T._rp.fwd += (stick - T._rp.fwd) * .15;
   /* hips: on the seat, up and back off it in the air (knees soak up the landing); body shifts to the inside of a turn */
-  const hip = [-.22 - .08 * air - .06 * T._rp.fwd * -1, .98 + .26 * air, side * .08 * legOut];
+  const G = bikeGeo(); const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd, G.seat[1] + .04 + .26 * air, side * .08 * legOut];
   const tAng = .55 + .35 * T._rp.fwd + .15 * air, spine = [Math.sin(tAng) * .5, Math.cos(tAng) * .5, side * .04 * legOut], chest = V.add(hip, spine), neck = V.add(hip, V.mul(spine, 1.18));
   bikeSeg(draw, U, W(hip), W(chest), .3, P, 'torso'); bikeSeg(draw, U, W(V.add(hip, V.mul(spine, .2))), W(V.add(hip, V.mul(spine, .75))), .33, SUIT, 'waist');
   const head = V.add(neck, [.06, .13, 0]); T._headL = head; T._chestL = chest; bikeSeg(draw, U, W(V.add(head, [0, -.13, 0])), W(V.add(head, [0, .15, 0])), .29, HEL, 'helm'); bikeSeg(draw, U, W(V.add(head, [.13, -.02, 0])), W(V.add(head, [.13, .06, 0])), .2, [20, 24, 30], 'visor');
-  for (const s of [-1, 1]) { const sh = V.add(chest, [0, -.02, s * .2]), hand = [.5, 1.16, s * .36], el = ik2(sh, hand, .3, .3, [-.4, -.3, s * .8]);
+  for (const s of [-1, 1]) { const qf = T._barQ ? Q.mul(Q.inv(qd), T._barQ) : [0, 0, 0, 1], hand = V.add([G.H[0], G.H[1], 0], Q.rot(qf, [G.bars[0] - G.H[0], G.bars[1] - G.H[1], s * (G.hw - .05)])), sh = V.add(chest, [0, -.02, s * .2]), armL = Math.max(.3, V.len(V.sub(hand, sh)) * .56), el = ik2(sh, hand, armL, armL, [-.4, -.3, s * .8]);
     bikeSeg(draw, U, W(sh), W(el), .1, SUIT, 'arm'); bikeSeg(draw, U, W(el), W(hand), .09, SUIT, 'arm'); bikeSeg(draw, U, W(V.add(hand, [-.02, 0, 0])), W(V.add(hand, [.03, 0, 0])), .1, BOOT, 'glove');
-    const out = s === side ? legOut : 0, hp = V.add(hip, [0, -.05, s * .12]), foot = out > 0 ? V.add(V.mul([-.12, .48, s * .2], 1 - out), V.mul([.42, .3, s * .62], out)) : [-.12 + .04 * air, .48, s * .2];
-    const kn = ik2(hp, foot, .44, .46, [1, .2, s * .5]); bikeSeg(draw, U, W(hp), W(kn), .14, SUIT, 'thigh'); bikeSeg(draw, U, W(kn), W(foot), .12, SUIT, 'shin'); bikeSeg(draw, U, W(V.add(foot, [-.05, -.03, 0])), W(V.add(foot, [.12, -.03, 0])), .12, BOOT, 'boot'); } }
+    const out = s === side ? legOut : 0, hp = V.add(hip, [0, -.05, s * .12]), foot = out > 0 ? V.add(V.mul([G.peg[0], G.peg[1], s * .2], 1 - out), V.mul([G.peg[0] + .55, .3, s * .62], out)) : [G.peg[0] + .04 * air, G.peg[1], s * .2], legL = Math.max(.44, V.len(V.sub(foot, hp)) * .55);
+    const kn = ik2(hp, foot, legL, legL, [1, .2, s * .5]); bikeSeg(draw, U, W(hp), W(kn), .14, SUIT, 'thigh'); bikeSeg(draw, U, W(kn), W(foot), .12, SUIT, 'shin'); bikeSeg(draw, U, W(V.add(foot, [-.05, -.03, 0])), W(V.add(foot, [.12, -.03, 0])), .12, BOOT, 'boot'); } }

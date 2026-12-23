@@ -15,6 +15,7 @@ function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up 
     st('COURSE', up((COURSES[MENU.i] || {}).name || ''), fmCourse),
     st('LOOK', up((rtMap() || {}).name || ''), d => gmLook(d)),
     st('RIDE', (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'MOTORCYCLE' : 'TRUCK', d => { setS('raceBike', !(S.raceBike === true)); gmDraw(); }),
+    ...((S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? [{ t: '🏍 BIKE SETUP ▶', sm: 1, f: () => gmPage('bike') }] : []),
     st('LAPS', MENU.laps, d => { MENU.laps = String(fmCycle([1, 2, 3, 5, 10], MENU.laps, d)); gmDraw(); }),
     st('OPPONENTS', MENU.ai, d => { MENU.ai = String(fmCycle([0, 1, 2, 3, 4, 5, 6, 7], MENU.ai, d)); setS('aiCount', +MENU.ai); gmDraw(); }),
     st('AI SKILL', Math.round(+(S.aiSkill ?? 550)), d => { const v = [250, 400, 550, 700, 850, 1000], c = +(S.aiSkill ?? 550), i = Math.max(0, v.findIndex(x => x >= c)); setS('aiSkill', v[(i + d + v.length) % v.length]); gmDraw(); }),
@@ -34,12 +35,25 @@ function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up 
     if (typeof careerOn === 'function' && careerOn() && typeof svcParts === 'function' && !it.some(x => /SERVICE BAY/.test(x.t))) { const k = it.findIndex(x => x.t === 'GARAGE'); const bad = svcParts().length; it.splice(k >= 0 ? k + 1 : it.length, 0, { t: '🔧 SERVICE BAY' + (bad ? ' (' + bad + ')' : ''), sm: 1, f: () => svcOpen('menu') }); } }
   return it; }; }
 /* drawing: a stepper line shows ◀ VALUE ▶, and clicking either end steps that way */
-{ const o = gmDraw; gmDraw = function () { o.apply(this, arguments); if (!GM.el || GM.page !== 'main' || S.frontMenu === false) return; const it = gmItems(), btns = [...GM.el.querySelectorAll('.gp button')];
+{ const o = gmDraw; gmDraw = function () { o.apply(this, arguments); if (!GM.el || (GM.page !== 'main' && GM.page !== 'bike') || S.frontMenu === false) return; const it = gmItems(), btns = [...GM.el.querySelectorAll('.gp button')];
     const im = GM.el.querySelector('img.ti'); if (im) im.style.maxHeight = '13vh'; const pn = GM.el.querySelector('.gp'); if (pn) { pn.style.overflowY = 'auto'; pn.style.pointerEvents = 'auto'; } const on = GM.el.querySelector('.gp button.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
     btns.forEach((b, i) => { const x = it[i]; if (!x || !x.step) return; const [lab, ...rest] = x.t.split(': '); b.innerHTML = `<span style="opacity:.7">${lab}</span> <span class="fa" style="padding:0 6px">◀</span><b>${rest.join(': ')}</b><span class="fa" style="padding:0 6px">▶</span>`;
       b.style.display = 'flex'; b.style.alignItems = 'center'; b.style.gap = '2px'; b.style.padding = 'clamp(3px,.8vh,7px) 12px'; b.style.fontSize = 'clamp(11px,1.9vh,15px)';
       b.onclick = e => { GM.sel = i; const r = b.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; const arr = e.target.closest && e.target.closest('.fa'); const left = arr ? arr.textContent === '◀' : fx < .4 && fx > .0 && false; x.step(arr ? (left ? -1 : 1) : 1); }; }); } }
 /* left / right on a stepper line, from the keyboard or the d-pad */
-addEventListener('keydown', e => { if (!GM.show || GM.page !== 'main' || S.frontMenu === false) return; const x = gmItems()[GM.sel]; if (!x || !x.step) return; if (e.code === 'ArrowLeft') { x.step(-1); e.stopImmediatePropagation(); } else if (e.code === 'ArrowRight') { x.step(1); e.stopImmediatePropagation(); } }, true);
-{ let was = {}; setInterval(() => { if (!GM.show || GM.page !== 'main' || S.frontMenu === false) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return; const ax = gp.axes[0] || 0, now = { l: !!(gp.buttons[14] && gp.buttons[14].pressed) || ax < -.6, r: !!(gp.buttons[15] && gp.buttons[15].pressed) || ax > .6 };
+addEventListener('keydown', e => { if (!GM.show || (GM.page !== 'main' && GM.page !== 'bike') || S.frontMenu === false) return; const x = gmItems()[GM.sel]; if (!x || !x.step) return; if (e.code === 'ArrowLeft') { x.step(-1); e.stopImmediatePropagation(); } else if (e.code === 'ArrowRight') { x.step(1); e.stopImmediatePropagation(); } }, true);
+{ let was = {}; setInterval(() => { if (!GM.show || (GM.page !== 'main' && GM.page !== 'bike') || S.frontMenu === false) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return; const ax = gp.axes[0] || 0, now = { l: !!(gp.buttons[14] && gp.buttons[14].pressed) || ax < -.6, r: !!(gp.buttons[15] && gp.buttons[15].pressed) || ax > .6 };
     const x = gmItems()[GM.sel]; if (x && x.step) { if (now.l && !was.l) x.step(-1); if (now.r && !was.r) x.step(1); } was = now; }, 60); }
+
+/* ---- BIKE SETUP: the motorcycle's own page (shape and tuning); every line ◀ ▶ ---- */
+const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 70, 160, 10, '%'], ['FORK LENGTH', 'bikeFork', 100, 70, 220, 10, '%'], ['FORK RAKE', 'bikeRake', 25, 10, 50, 5, '°'], ['SWINGARM (REAR LENGTH)', 'bikeArm', 100, 70, 200, 10, '%'],
+  ['RIDE HEIGHT', 'bikeRide', 0, -10, 40, 5, ' CM'], ['BAR REACH (− FORWARD, + BACK)', 'bikeReach', 0, -30, 40, 5, ' CM'], ['BAR WIDTH', 'bikeBarW', 100, 60, 150, 10, '%'],
+  ['POWER', 'bikePower', 100, 50, 250, 10, '%'], ['GRIP', 'bikeGrip', 100, 60, 160, 10, '%'], ['SUSPENSION (STIFFNESS)', 'bikeSusp', 100, 50, 200, 10, '%'], ['WEIGHT', 'bikeWeight', 100, 60, 200, 10, '%']];
+function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });
+  const out = BK_STEPS.map(([lab, k, def, lo, hi, inc, u]) => { const v = Number.isFinite(+S[k]) && S[k] !== undefined && S[k] !== '' ? +S[k] : def; return st(lab, v + u, d => { setS(k, clamp(v + d * inc, lo, hi)); gmDraw(); }); });
+  out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
+  out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
+  out.push(st('HELMET', String(S.bikeHelmet || 'none').toUpperCase(), d => { setS('bikeHelmet', fmCycle(['none', 'mx', 'visor', 'devil', 'skull', 'crown'], S.bikeHelmet || 'none', d)); gmDraw(); }));
+  out.push({ t: 'BACK TO STOCK', sm: 1, f: () => { for (const [, k, def] of BK_STEPS) setS(k, def); setS('bikeTyre', 'knobby'); gmDraw(); } });
+  out.unshift({ t: '▶ START RACE', f: () => { raceMenuGo(); } }); out.push({ t: '◀ BACK', sm: 1, f: () => gmPage('main') }); return out; }
+{ const o = gmItems; gmItems = function () { if (GM.page === 'bike') return bikeItems(); return o(); }; }
