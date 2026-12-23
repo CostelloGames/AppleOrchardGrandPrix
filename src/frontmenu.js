@@ -46,7 +46,7 @@ addEventListener('keydown', e => { if (!GM.show || (GM.page !== 'main' && GM.pag
     const x = gmItems()[GM.sel]; if (x && x.step) { if (now.l && !was.l) x.step(-1); if (now.r && !was.r) x.step(1); } was = now; }, 60); }
 
 /* ---- BIKE SETUP: the motorcycle's own page (shape and tuning); every line ◀ ▶ ---- */
-const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 70, 160, 10, '%'], ['FORK LENGTH', 'bikeFork', 100, 70, 220, 10, '%'], ['FORK RAKE', 'bikeRake', 25, 10, 50, 5, '°'], ['SWINGARM (REAR LENGTH)', 'bikeArm', 100, 70, 200, 10, '%'],
+const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 70, 160, 10, '%'], ['TYRE WIDTH', 'bikeTyreW', 100, 60, 300, 20, '%'], ['FORK LENGTH', 'bikeFork', 100, 70, 220, 10, '%'], ['FORK RAKE', 'bikeRake', 25, 10, 50, 5, '°'], ['SWINGARM (REAR LENGTH)', 'bikeArm', 100, 70, 200, 10, '%'],
   ['RIDE HEIGHT', 'bikeRide', 0, -10, 40, 5, ' CM'], ['BAR REACH (− FORWARD, + BACK)', 'bikeReach', 0, -30, 40, 5, ' CM'], ['BAR WIDTH', 'bikeBarW', 100, 60, 150, 10, '%'],
   ['POWER', 'bikePower', 100, 50, 250, 10, '%'], ['GRIP', 'bikeGrip', 100, 60, 160, 10, '%'], ['SUSPENSION (STIFFNESS)', 'bikeSusp', 100, 50, 200, 10, '%'], ['WEIGHT', 'bikeWeight', 100, 60, 200, 10, '%']];
 function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });

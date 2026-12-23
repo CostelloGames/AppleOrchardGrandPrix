@@ -48,12 +48,12 @@ function bikeGeo() { const n = (k, d) => { const v = +S[k]; return Number.isFini
   const fa = [H[0] + (headY - axY) * Math.tan(rake), axY];
   const seat = [-.28 - .15 * (arm - 1), .94 + ride + (R - .34) * .6], bars = [H[0] + .02 - reach, H[1] + .1], hw = .38 * bw;
   return { wsz, fork, rake, arm, ride, reach, bw, R, rx, fa, H, piv, seat, bars, hw, peg: [-.15, .5 + ride * .7 + (R - .34) * .4],
-    power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
-    key: ['bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
+    tw: n('bikeTyreW', 100) / 100, power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
+    key: ['bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
 /* the physics follows the shape and the tuning */
 function bikeApply(T) { const G = bikeGeo(); if (T._geoKey === G.key && T.base === BIKE_BASE) return; T._geoKey = G.key; const B = T.body;
   BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mountY = G.R + .4 + G.ride; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power; BIKE_BASE.kMul = .22 * G.stiff * G.weight; BIKE_BASE.dMul = .2 * Math.sqrt(G.stiff * G.weight);
-  BIKE_BASE.iMul = .22 * G.wsz * G.wsz; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
+  BIKE_BASE.iMul = .22 * G.wsz * G.wsz; BIKE_BASE.tyreW = .07 * G.tw; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
   if (T.wheels && T.wheels.length === 2) { T.wheels[0].x = G.fa[0]; T.wheels[1].x = G.rx; }
   if (B) { const mp = truckModelPos(); B.com = [(G.fa[0] + G.rx) / 2 * .3, .58 + G.ride + (G.R - .34) * .6, 0]; B.setMass(BIKE_BASE.mass, [G.fa[0] - G.rx + .6, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com));
     B.obbs = [{ c: V.sub([(G.fa[0] + G.rx) / 2, .62 + G.ride, 0], B.com), h: [(G.fa[0] - G.rx) / 2 + .2, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([G.seat[0] + .1, G.seat[1] + .5, 0], B.com), r: .3 }, { c: V.sub([G.fa[0], G.R, 0], B.com), r: G.R }, { c: V.sub([G.rx, G.R, 0], B.com), r: G.R }]; } }
@@ -91,7 +91,7 @@ function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bike
   const fw = T.wheels.find(w => w.front), st = fw ? fw.steer || 0 : 0, ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
   draw(M.front, U, M4.trs(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), qf)); T._barQ = qf;
   if (S.bikeRiderPose === false) { } else bikeRiderDraw(draw, U, T, mp, qd);
-  const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hl = Q.rot(qi, V.sub(h0, mp)), hub = V.add(mp, Q.rot(qd, hl)), q = Q.mul(Q.mul(w.front ? qf : qd, Q.axis([0, 0, 1], -w.ang)), [0, 0, 0, 1]); draw(M.wheel, U, M4.trs(hub, q, [sc, sc, 1])); } }
+  const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hl = Q.rot(qi, V.sub(h0, mp)), hub = V.add(mp, Q.rot(qd, hl)), q = Q.mul(Q.mul(w.front ? qf : qd, Q.axis([0, 0, 1], -w.ang)), [0, 0, 0, 1]); draw(M.wheel, U, M4.trs(hub, q, [sc, sc, G.tw])); } }
 /* helmets and the cape on your rider (career unlocks, or Settings outside the career) */
 function bikeHelmetMesh(kind) { const C = MESH.bikeHelm || (MESH.bikeHelm = {}); if (C[kind] !== undefined) return C[kind]; const b = MB(), hx = .12, hy = 1.62;
   if (kind === 'mx') { mbBox(b, [hx + .17, hy + .1, 0], [.1, .015, .13], [230, 110, 20], 11); mbBox(b, [hx + .2, hy - .08, 0], [.05, .05, .08], [230, 110, 20], 11); }
