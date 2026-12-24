@@ -19,7 +19,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv0 = T._bv; T._bv = B.v.slice();
   if (T.bikeCrash > 0) { T.bikeCrash -= dt; T.bikeLean *= Math.max(0, 1 - dt * 2); return; }
   { const jump = T._bx ? V.len(V.sub(B.x, T._bx)) : 0; T._bx = B.x.slice(); if (jump > 3) T.bikeGrace = .8; if (T.bikeGrace > 0) T.bikeGrace -= dt; }
-  if (S.bikeFalls !== false && !(T.bikeGrace > 0) && (up[1] < .45 * Math.min(1.6, +(S.bikeCrashSens ?? 100) / 100) || dv > 9 * 100 / Math.max(10, +(S.bikeCrashSens ?? 100)))) { T.bikeCrash = 2.5; if (T === TRUCK) { if (typeof say === 'function') say('Off the bike! (' + (up[1] < .45 ? 'tipped over' : Math.abs(B.v[1] - (T._bv0 || [0, 0, 0])[1]) > dv * .7 ? 'hard landing' : 'hit something') + ')', 1.6);
+  if (S.bikeFalls === true && !(T.bikeGrace > 0) && (up[1] < .45 * Math.min(1.6, +(S.bikeCrashSens ?? 100) / 100) || dv > 9 * 100 / Math.max(10, +(S.bikeCrashSens ?? 100)))) { T.bikeCrash = 2.5; if (T === TRUCK) { if (typeof say === 'function') say('Off the bike! (' + (up[1] < .45 ? 'tipped over' : Math.abs(B.v[1] - (T._bv0 || [0, 0, 0])[1]) > dv * .7 ? 'hard landing' : 'hit something') + ')', 1.6);
       /* thrown off: the same flight and ragdoll as a truck ejection (he's put back on the bike when it's done) */
       if (S.bikeEject !== false && typeof ejStart === 'function' && typeof ejOn === 'function' && ejOn() && typeof EJ !== 'undefined' && !EJ.cur && !(typeof REPLAY !== 'undefined' && REPLAY.on)) try { ejStart(0, TRUCK); } catch (e) { console.warn('bike eject', e); } } return; }
   /* hold it upright (and, in the air, damp the pitch a little so landings are on both wheels) */
@@ -96,7 +96,7 @@ function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bike
   if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0);
   draw(M.body, U, M4.trs(mp, qd));
   /* the front end turns about the steering axis (along the forks) by the front wheel's steering angle */
-  const fw = T.wheels.find(w => w.front), st = fw ? fw.steer || 0 : 0, ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
+  const fw = T.wheels.find(w => w.front), st = fw ? Math.max(-.9, Math.min(.9, (fw.steer || 0) * (+(S.bikeBarAnim ?? 250) / 100))) : 0,   /* drawn only: the bars and front wheel show the steering this many times bigger (BIKE SETUP · HANDLEBAR TURN LOOK) */ ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
   draw(M.front, U, M4.trs(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), qf)); T._barQ = qf;
   if (S.bikeRiderPose === false) { } else bikeRiderDraw(draw, U, T, mp, qd);
   const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hy = clamp(Q.rot(qi, V.sub(h0, mp))[1], G.R - .25, G.R + .25);
@@ -158,3 +158,6 @@ const BIKE_NEUTRAL = ['steerLock', 'steerSpeed', 'steerReturn', 'steerSpeedSens'
 /* a computer rider on your bike setup (used by the race tests and the TESTED setup) */
 function bikeAiMake(A) { const B = A.body, mp = V.sub(B.x, Q.rot(B.q, B.com)); A.special = A.special || 'testbike'; A.base = BIKE_BASE; A.wheels = bikeWheels(); A.mode = '2WD'; A.topMul = TRUCK.topMul || 1.35; A.gripMul = TRUCK.gripMul || 1; A.bikeTC = TRUCK.bikeTC || 'medium'; A.bikeStab = TRUCK.bikeStab ?? 1;
   B.com = BIKE_BASE.com.slice(); B.setMass(BIKE_BASE.mass, [1.8, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com)); B.x[1] += .1; B.obbs = [{ c: V.sub([0, .62, 0], B.com), h: [.95, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([-.15, 1.45, 0], B.com), r: .3 }]; A.bikeCrash = 0; A.bikeGrace = 1; A._bv = null; }
+
+/* one time: falling off is switched off for everyone until the crash rules are worked out (the owner can turn it back on in BIKE SETUP) */
+try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } } catch (e) {}
