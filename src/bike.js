@@ -20,7 +20,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
     if (sk > 0) B.w = V.sub(B.w, V.mul(right, sk * 2.2 * dt)); } else { T.bikeWhl = 0; T.bikeAS = 0; } }   /* stick forward: his weight goes over the bars, nose down */
   /* the drawn lean: tan(lean) = speed x yaw rate / g, smoothed */
   /* in the air the bars still lean the bike: steer before you land and it's already tipped into the next turn (he torques it over with his body) */
-  const tgt = !grounded ? clamp((T.steerIn || 0) * .75 * (S.bikeAirLean ?? 1), -.9, .9) : Math.abs(v) < 1.5 ? 0 : clamp(Math.atan(v * v * Math.tan((T.wheels.find(w => w.front) || {}).steer || 0) / (1.46 * g)), -.9, .9);   /* drawn from where he's steering, so he always leans INTO the turn (not from the yaw, which flips sign when the back steps out) */
+  const tgt = !grounded ? clamp((T.steerIn || 0) * .75 * (S.bikeAirLean ?? 1), -.9, .9) : Math.abs(v) < 1.5 ? 0 : clamp(S.bikeArcade !== false && T.bikeLatA !== undefined ? Math.atan(-T.bikeLatA / g) : Math.atan(v * v * Math.tan((T.wheels.find(w => w.front) || {}).steer || 0) / (1.46 * g)), -1, 1);   /* drawn from where he's steering, so he always leans INTO the turn (not from the yaw, which flips sign when the back steps out) */
   T.bikeLean = (T.bikeLean || 0) + (tgt - (T.bikeLean || 0)) * Math.min(1, dt * (grounded ? 5 : 3.5));   /* the bars turn first, the lean follows a moment later */
   /* falling off: a hard knock (a sudden change of speed), or tipped well past upright by something else */
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv0 = T._bv; T._bv = B.v.slice();
@@ -207,11 +207,14 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
       vf = Math.sign(vf || 1) * Math.min(want, Math.max(Math.abs(vf), Math.min(room, vmax))); } }   /* coming out of a slide carries most of the speed on forward
   /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
   const L = Math.max(1, ((T.base.wheelX || BIKE_BASE.wheelX)[0] - (T.base.wheelX || BIKE_BASE.wheelX)[1]) || 1.46), st = T.steer || 0;
-  let yaw = -vf * Math.tan(st) / L; const latMax = 9.81 * 1.25 * G.grip; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
+  /* at speed the bars barely turn, so the turn comes from the lean: full stick asks for a full-lean turn (about 55°), held back only by the grip */
+  const latMax = 9.81 * 2.4 * G.grip, sIn = clamp(T.steerIn || 0, -1, 1), yawGeo = -vf * Math.tan(st) / L, yawLean = -Math.sign(vf) * sIn * 9.81 * 2.0 * (+(S.bikeTurn ?? 100) / 100) / Math.max(4, Math.abs(vf));
+  let yaw = Math.abs(yawLean) > Math.abs(yawGeo) && Math.abs(vf) > 4 ? yawLean : yawGeo; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
   if (!(fw && fw.contact)) yaw *= .5;   /* front up (a wheelie, or bouncing): less steering */
   if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
   /* landing already leaned into a turn: it bites straight away (the lean you set in the air carries into the corner) */
   if (Math.abs(T.bikeLean || 0) > .2 && Math.sign(T.bikeLean) === Math.sign(st || T.bikeLean) && Math.abs(yaw) < Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6) yaw = -Math.sign(vf) * Math.sign(T.bikeLean) * Math.min(latMax / Math.max(4, Math.abs(vf)), Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6);
+  T.bikeLatA = vf * yaw;   /* the drawn lean follows the turn it is actually making */
   const wn = V.dot(B.w, n); B.w = V.add(B.w, V.mul(n, (yaw - wn) * Math.min(1, dt * 6)));   /* the bike follows the bars a beat behind, not instantly */
   /* the normal-direction velocity is the springs' business; only the along-ground part is set */
   const vn = V.dot(B.v, n); B.v = V.add(V.add(V.mul(f, vf), V.mul(s, vs)), V.mul(n, vn));
