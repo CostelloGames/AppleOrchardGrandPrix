@@ -199,7 +199,11 @@ function updateCamera(dt) { const FC = camFocus(), B = FC.B, mp = FC.mp, f = FC.
   /* onboard: a camera on the dash in the middle, looking back at the driver (and the passenger), moving with the truck */
   if (mode === 'onboard' && FC.B && !FC.hoe && !FC.foot && !FC.plane) { const Bo = FC.B, W = lp => Bo.toW(V.sub(lp, Bo.com)), up = Bo.dirW([0, 1, 0]), yaw = CAM.oyaw;
     const tgt = [-.15 + Math.cos(yaw) * 0, 1.66, -.12 - Math.sin(yaw) * .9]; CAM.pos = W([.6, 1.82, .1]); CAM.at = V.add(W(tgt), V.mul(up, -CAM.opitch * .8)); CAM.up = up; CAM.fov = 82 * fovs; return; }
-  if (mode === 'cab') { const eye = FC.eye, fw = FC.hoe || FC.foot ? f : B.dirW([1, 0, 0]), up = FC.foot ? [0, 1, 0] : B.dirW([0, 1, 0]); const yaw = CAM.oyaw + (CAM.lookBack ? Math.PI : 0), look = V.add(V.mul(fw, Math.cos(yaw)), V.mul(FC.hoe || FC.foot ? FC.side : B.dirW([0, 0, 1]), -Math.sin(yaw)));
+  if (mode === 'cab') { let eye = FC.eye, fw = FC.hoe || FC.foot ? f : B.dirW([1, 0, 0]), up = FC.foot ? [0, 1, 0] : B.dirW([0, 1, 0]), sideA = FC.hoe || FC.foot ? FC.side : B.dirW([0, 0, 1]);
+    /* on the motorcycle the helmet view leans with the bike (and rides with his head when he stands up) */
+    if (TRUCK.bike && B === TRUCK.body && !FC.hoe && !FC.foot && !FC.plane && !(TRUCK.bikeCrash > 0)) { const lk = +(S.bikeCamLean ?? 1), qd = Q.mul(B.q, Q.axis([1, 0, 0], (TRUCK.bikeLean || 0) * lk)), mp2 = truckModelPos();
+      const hl = V.add(Q.rot(Q.inv(B.q), V.sub(eye, mp2)), [.15 * (TRUCK.bikePush || 0), .38 * (TRUCK.bikePush || 0), 0]);   /* the same eye spot as before (your camera tuning kept), leaned, and up when he stands */ eye = V.add(mp2, Q.rot(qd, hl)); up = Q.rot(qd, [0, 1, 0]); sideA = Q.rot(qd, [0, 0, 1]); fw = Q.rot(qd, [1, 0, 0]); }
+    const yaw = CAM.oyaw + (CAM.lookBack ? Math.PI : 0), look = V.add(V.mul(fw, Math.cos(yaw)), V.mul(sideA, -Math.sin(yaw)));
     CAM.pos = eye; CAM.at = V.add(V.add(eye, V.mul(look, 10)), V.mul(up, -CAM.opitch * 6 - (FC.pitch || 0) * 10 + Math.tan((+(S.camTiltDeg || 0)) * Math.PI / 180) * -10)); CAM.up = up; CAM.fov = 70 * fovs; return; }
   const yaw = (mode === 'free' ? 0 : CAM.yaw) + CAM.oyaw + (mode === 'free' ? CAM.freeYaw || 0 : 0) + (CAM.lookBack ? Math.PI : 0) + (+(S.camYawOff || 0)) * Math.PI / 180, pitch = Math.atan2(hgt, dist) + CAM.opitch;
   let pos = V.add(at, [Math.sin(yaw) * Math.cos(pitch) * Math.hypot(dist, hgt), Math.sin(pitch) * Math.hypot(dist, hgt), Math.cos(yaw) * Math.cos(pitch) * Math.hypot(dist, hgt)]);
