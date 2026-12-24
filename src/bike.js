@@ -31,6 +31,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   /* hold it upright (and, in the air, damp the pitch a little so landings are on both wheels) */
   const wr = V.dot(B.w, fwd), k = grounded ? 240 : 60, c = grounded ? 30 : 12;
   B.w = V.add(B.w, V.mul(fwd, (-roll * k - wr * c) * dt));
+  if (BIKE_BASE.arcade) { bikeArcade(T, B, dt, up, fwd, right, grounded); T.bikeAir = grounded ? Math.max(0, (T.bikeAir || 0) - dt * 3) : Math.min(1, (T.bikeAir || 0) + dt * 4); return; }
   /* wheelie control: back wheel down, front up and the nose climbing past ~25° under power: ease off so it can't loop over */
   if (S.bikeWheelie !== false) { const fwW = T.wheels.find(w => w.front), rwW = T.wheels.find(w => !w.front), pitch = Math.asin(clamp(fwd[1], -1, 1)); if (rwW && rwW.contact && fwW && !fwW.contact && pitch > .42) { T.throttle = (T.throttle || 0) * .25; B.w = V.sub(B.w, V.mul(right, Math.min(V.dot(B.w, right), 0) * 0 + Math.max(0, V.dot(B.w, right)) * 4 * dt)); } }
   /* stability: on the ground the bike turns as much as the steering asks and no more (a landing in a whoop can't swing it round) */
@@ -60,14 +61,14 @@ function bikeGeo() { const n = (k, d) => { const v = +S[k]; return Number.isFini
   const fa = [H[0] + (headY - axY) * Math.tan(rake), axY];
   const seat = [-.28 - .15 * (arm - 1), .94 + ride + (R - .34) * .6], bars = [H[0] + .02 - reach, H[1] + .1], hw = .38 * bw;
   return { wsz, fork, rake, arm, ride, reach, bw, R, rx, fa, H, piv, seat, bars, hw, peg: [-.15, .5 + ride * .7 + (R - .34) * .4],
-    slide: n('bikeSlide', 100) / 100, dg: n('bikeDriveGrip', 250) / 100, stab: n('bikeStab', 100) / 100, top: n('bikeTop', 100) / 100, tc: S.bikeTC || 'medium', tw: n('bikeTyreW', 100) / 100, power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100,
-    key: ['bikeDriveGrip', 'bikeStab', 'bikeSlide', 'bikeTop', 'bikeTC', 'bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight'].map(k => S[k]).join('|') }; }
+    slide: n('bikeSlide', 100) / 100, dg: n('bikeDriveGrip', 250) / 100, stab: n('bikeStab', 100) / 100, top: n('bikeTop', 100) / 100, tc: S.bikeTC || 'medium', tw: n('bikeTyreW', 100) / 100, power: n('bikePower', 100) / 100, grip: n('bikeGrip', 100) / 100, tyre: S.bikeTyre || 'knobby', stiff: n('bikeSusp', 100) / 100, weight: n('bikeWeight', 100) / 100, damp: n('bikeDamp', 100) / 100, arcade: S.bikeArcade !== false,
+    key: ['bikeDriveGrip', 'bikeStab', 'bikeSlide', 'bikeTop', 'bikeTC', 'bikeTyreW', 'bikeWheel', 'bikeFork', 'bikeRake', 'bikeArm', 'bikeRide', 'bikeReach', 'bikeBarW', 'bikePower', 'bikeGrip', 'bikeTyre', 'bikeSusp', 'bikeWeight', 'bikeDamp', 'bikeArcade'].map(k => S[k]).join('|') }; }
 /* the physics follows the shape and the tuning */
 function bikeApply(T) { const G = bikeGeo(); if (T._geoKey === G.key && T.base === BIKE_BASE) return; T._geoKey = G.key; const B = T.body; T.bikeGrace = 1.2; T._bv = null;
   BIKE_BASE.wheelR = G.R; BIKE_BASE.wheelX = [G.fa[0], G.rx]; BIKE_BASE.mass = 230 * G.weight; BIKE_BASE.pMul = .17 * G.power * G.wsz; BIKE_BASE.kMul = .22 * (.35 + .65 * Math.sqrt(G.stiff)) * G.weight;   /* stiffness 1 = very soft, 100 = stock, 1000 = rock hard */
   /* the suspension mount stays where the wheels can always reach the ground (ride height lifts the frame and the weight, drawn above the wheels);
      softer springs sag more, so the mount is raised by the extra sag and the bike sits at the same height whatever the stiffness */
-  { const sag = (BIKE_BASE.mass * 9.81 / 2) / (62000 * BIKE_BASE.kMul), sag0 = (230 * 9.81 / 2) / (62000 * .22); BIKE_BASE.mountY = G.R + .4 + clamp(sag - sag0, 0, .3); } BIKE_BASE.dMul = .2 * Math.sqrt((.35 + .65 * Math.sqrt(G.stiff)) * G.weight);
+  { const sag = (BIKE_BASE.mass * 9.81 / 2) / (62000 * BIKE_BASE.kMul), sag0 = (230 * 9.81 / 2) / (62000 * .22); BIKE_BASE.mountY = G.R + .4 + clamp(sag - sag0, 0, .3); } BIKE_BASE.dMul = .2 * Math.sqrt((.35 + .65 * Math.sqrt(G.stiff)) * G.weight) * G.damp * (G.arcade ? 1.6 : 1); BIKE_BASE.arcade = G.arcade; T.bkG = G;
   BIKE_BASE.iMul = .22 * G.wsz * G.wsz; BIKE_BASE.kinMul = G.slide; BIKE_BASE.driveCap = G.tc === 'off' ? 0 : ({ low: 1.6, medium: 1.25, high: 1.05 }[G.tc] || 1.25); BIKE_BASE.dg = G.dg; T.bikeStab = G.stab; T.topMul = 1.35 * G.top; T.bikeTC = G.tc; BIKE_BASE.tyreW = .07 * G.tw; T.gripMul = G.grip * (G.tyre === 'road' ? 1.12 : G.tyre === 'slick' ? 1.22 : 1); T.mudMul = G.tyre === 'road' ? .7 : G.tyre === 'slick' ? .5 : 1;
   if (T.wheels && T.wheels.length === 2) { T.wheels[0].x = G.fa[0]; T.wheels[1].x = G.rx; }
   if (B) { const mp = truckModelPos(); B.com = [(G.fa[0] + G.rx) / 2 * .3, .58 + G.ride + (G.R - .34) * .6, 0]; B.setMass(BIKE_BASE.mass, [G.fa[0] - G.rx + .6, 1.2, .7]); B.x = V.add(mp, Q.rot(B.q, B.com));
@@ -167,3 +168,40 @@ function bikeAiMake(A) { const B = A.body, mp = V.sub(B.x, Q.rot(B.q, B.com)); A
 
 /* one time: falling off is switched off for everyone until the crash rules are worked out (the owner can turn it back on in BIKE SETUP) */
 try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } } catch (e) {}
+
+/* ARCADE BIKE (BIKE SETUP · PHYSICS: ARCADE, the default; TYRE SIM is the old tyre-by-tyre physics).
+   Done the way the classic motocross games do it: the springs, the jumps, gravity and the bumps are still real, but the tyres don't
+   wrestle the bike. On the ground it goes where it points: the gas pulls it along the ground up to its top speed, sideways sliding is
+   soaked up by the grip, and it turns as tight as the steering asks (up to what the grip can hold, then it drifts wide). It can't fall over,
+   the lean is drawn, and in the air the stick (and the gas and brake) pitch it so you can set it down on the back wheel. */
+function bikeArcade(T, B, dt, up, fwd, right, grounded) {
+  const G = T.bkG || (T.bkG = bikeGeo()), rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = BIKE_BASE.wheelR || .34;
+  const stick = (T === TRUCK) ? bikeStickY() : 0;
+  if (!grounded) { /* air: pitch with the stick, the gas (nose up) and the brake (nose down); a little yaw from the bars; damped */
+    const pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 3.4) * k2 * dt - pr * 1.2 * dt));
+    B.w[1] += ((-(T.steer || 0) * 1.2) - B.w[1]) * Math.min(1, dt * 2); return; }
+  const n = groundN(B.x[0], B.x[2]); let f = V.sub(fwd, V.mul(n, V.dot(fwd, n))); const fl = V.len(f) || 1; f = V.mul(f, 1 / fl); const s = V.norm(V.cross(n, f));
+  let vf = V.dot(B.v, f), vs = V.dot(B.v, s);
+  /* speed: hard pull from low down, fading toward the top speed; more power than the tyre can take spins the back wheel (a burnout) */
+  const mud = rw && rw.contact && rw.gt >= 2 && rw.gt <= 3 ? .72 * (T.mudMul || 1) + (1 - (T.mudMul || 1)) * .2 : 1;
+  const vmax = 40 * G.top * mud, aPow = 7.5 * Math.pow(G.power, .6), aGrip = 13 * Math.pow(G.dg / 2.5, .5) * G.grip, aMax = Math.min(aPow, aGrip);
+  let spin = 0;
+  if (T.park) { vf *= Math.max(0, 1 - dt * 8); vs *= Math.max(0, 1 - dt * 8); }
+  else if (T.reverse) { if ((T.throttle || 0) > .05) vf += (-6 - vf) * Math.min(1, dt * 1.5) * T.throttle; }
+  else if ((T.throttle || 0) > .02 && rw && rw.contact) { const x = clamp(vf / vmax, -1, 1.2); vf += T.throttle * aMax * Math.max(0, 1 - x * x) * dt; spin = aPow > aGrip ? (aPow - aGrip) / aPow : 0; }
+  if ((T.brake || 0) > .02) { const d = 14 * T.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
+  vf -= Math.sign(vf) * Math.min(Math.abs(vf), (.35 + .0007 * vf * vf + (mud < 1 ? 1.5 : 0)) * dt);   /* rolling and air drag */
+  /* sideways: the grip soaks up a slide; a big slide (or slide grip turned down) lets it drift */
+  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); vs *= Math.exp(-latK * dt);
+  /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
+  const L = Math.max(1, (BIKE_BASE.wheelX[0] - BIKE_BASE.wheelX[1]) || 1.46), st = T.steer || 0;
+  let yaw = -vf * Math.tan(st) / L; const latMax = 9.81 * 1.25 * G.grip; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
+  if (!(fw && fw.contact)) yaw *= .5;   /* front up (a wheelie, or bouncing): less steering */
+  const wn = V.dot(B.w, n); B.w = V.add(B.w, V.mul(n, (yaw - wn) * Math.min(1, dt * 10)));
+  /* the normal-direction velocity is the springs' business; only the along-ground part is set */
+  const vn = V.dot(B.v, n); B.v = V.add(V.add(V.mul(f, vf), V.mul(s, vs)), V.mul(n, vn));
+  /* pitch on the ground: the springs follow the bumps; the stick shifts his weight (forward holds the nose down, back lifts it) */
+  if (stick) B.w = V.sub(B.w, V.mul(right, stick * 2.6 * dt));
+  /* the wheels roll at road speed (the back spins faster in a burnout) so the engine note, spin and dust all follow */
+  for (const w of T.wheels) if (w.contact) { w.w = vf / wR * (w.front ? 1 : 1 + spin * 1.5 * (T.throttle || 0)); w.slip = w.front ? 0 : spin * 10 * (T.throttle || 0); }
+  T.bikeSpin = spin; }

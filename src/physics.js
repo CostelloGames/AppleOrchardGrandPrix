@@ -184,6 +184,7 @@ function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body
     if (T.bikeWhl > 0 && !w.front && Jx > 0) Jx = Math.min(Jx, T.bikeWhl * B.m * GRAV * dt);
     /* rolling resistance, more in mud */
     Jx -= Math.sign(vx) * Math.min(Math.abs(vx) * kx, F * dt * (.012 + (w.gt >= 2 && w.gt <= 3 ? .05 : 0) * sv('mudDrag')));
+    if (TBs.arcade) { Jx = 0; Jy = 0; }   /* arcade bike: the tyres don't push; bikeArcade drives it */
     B.imp(V.add(V.mul(fw, Jx), V.mul(sd, Jy)), cp);
     /* anti-squat (bikes): the swingarm and chain carry the back tyre's push into the frame, so driving hard doesn't fold the soft springs and
        tip the nose up. The pitch-up from the drive is taken back out while the front wheel is down; once it's up, a wheelie is real physics */
