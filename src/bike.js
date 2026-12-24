@@ -19,8 +19,9 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
     const fwW = T.wheels.find(w => w.front); T.bikeAS = fwW && fwW.contact ? clamp(+(S.bikeWheelieK ?? 100) / 100, 0, 1.5) * (1 - Math.max(0, -sk)) : 0;
     if (sk > 0) B.w = V.sub(B.w, V.mul(right, sk * 2.2 * dt)); } else { T.bikeWhl = 0; T.bikeAS = 0; } }   /* stick forward: his weight goes over the bars, nose down */
   /* the drawn lean: tan(lean) = speed x yaw rate / g, smoothed */
-  const tgt = Math.abs(v) < 1.5 || !grounded ? (grounded ? 0 : T.bikeLean || 0) : clamp(Math.atan(v * v * Math.tan((T.wheels.find(w => w.front) || {}).steer || 0) / (1.46 * g)), -.9, .9);   /* drawn from where he's steering, so he always leans INTO the turn (not from the yaw, which flips sign when the back steps out) */
-  T.bikeLean = (T.bikeLean || 0) + (tgt - (T.bikeLean || 0)) * Math.min(1, dt * 6);
+  /* in the air the bars still lean the bike: steer before you land and it's already tipped into the next turn (he torques it over with his body) */
+  const tgt = !grounded ? clamp((T.steerIn || 0) * .75 * (S.bikeAirLean ?? 1), -.9, .9) : Math.abs(v) < 1.5 ? 0 : clamp(Math.atan(v * v * Math.tan((T.wheels.find(w => w.front) || {}).steer || 0) / (1.46 * g)), -.9, .9);   /* drawn from where he's steering, so he always leans INTO the turn (not from the yaw, which flips sign when the back steps out) */
+  T.bikeLean = (T.bikeLean || 0) + (tgt - (T.bikeLean || 0)) * Math.min(1, dt * (grounded ? 5 : 3.5));   /* the bars turn first, the lean follows a moment later */
   /* falling off: a hard knock (a sudden change of speed), or tipped well past upright by something else */
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv0 = T._bv; T._bv = B.v.slice();
   if (T.bikeCrash > 0) { T.bikeCrash -= dt; T.bikeLean *= Math.max(0, 1 - dt * 2); return; }
@@ -136,10 +137,10 @@ function ik2(a, t, l1, l2, pole) { const d = V.sub(t, a), D = clamp(V.len(d), .0
   const pv = V.norm(V.sub(pole, V.mul(dn, V.dot(pole, dn)))); return V.add(a, V.add(V.mul(dn, ca * l1), V.mul(pv, sa * l1))); }
 let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.add(mp, Q.rot(qd, p)), WD = v => Q.rot(qd, v), P = (S.bikeCol && S.bikeCol.length === 3) ? S.bikeCol : [220, 40, 30], SUIT = [40, 44, 60], BOOT = [30, 30, 34], HEL = [235, 235, 235];
   if (T.bikeCrash > 0) { T._headL = null; return; }   /* thrown off: he's not on the bike */
-  const air = T.bikeAir || 0, stick = bikeStickY(), lean = T.bikeLean || 0, side = Math.sign(lean) || 1, legOut = clamp((Math.abs(lean) - .17) / .35, 0, 1) * (1 - air);
+  const air = T.bikeAir || 0, stick = bikeStickY(), lean = T.bikeLean || 0, side = Math.sign(lean) || 1, legOut = Math.max(clamp((Math.abs(lean) - .17) / .35, 0, 1), T.bikeDrift || 0) * (1 - air);
   T._rp = T._rp || { lean: 0, fwd: 0 }; T._rp.fwd += (stick - T._rp.fwd) * .15;
   /* hips: on the seat, up and back off it in the air (knees soak up the landing); body shifts to the inside of a turn */
-  const G = bikeGeo(); const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd, G.seat[1] + .04 + .26 * air, side * .08 * legOut];
+  const G = bikeGeo(); const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd, G.seat[1] + .04 + .26 * air + .16 * (T.bikePush || 0), side * .08 * legOut];
   const tAng = .55 + .35 * T._rp.fwd + .15 * air, spine = [Math.sin(tAng) * .5, Math.cos(tAng) * .5, side * .04 * legOut], chest = V.add(hip, spine), neck = V.add(hip, V.mul(spine, 1.18));
   const sprite = S.bikeRiderLook === 'sprite' && typeof drvDraw === 'function' && typeof drvOn === 'function' && drvOn();
   if (sprite) { const pv = [-.12, 1.43, -.36], want = W(V.add(hip, [.02, .02, 0])); try { drvDraw(gl_ || R.gl, U, draw, T, 0, V.sub(want, Q.rot(qd, pv)), qd, false); } catch (e) { } }
@@ -177,8 +178,11 @@ try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } 
 function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   const G = T.bkG || (T.bkG = bikeGeo()), rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = BIKE_BASE.wheelR || .34;
   const stick = (T === TRUCK) ? bikeStickY() : 0;
+  if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 2.5);   /* still standing as the wheel touches, then sits back down */
   if (!grounded) { /* air: pitch with the stick, the gas (nose up) and the brake (nose down); a little yaw from the bars; damped */
-    const pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 3.4) * k2 * dt - pr * 1.2 * dt));
+    const back = Math.max(0, -stick), pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 3.4 - stick * back * 3.2) * k2 * dt - pr * (1.2 - .5 * back) * dt));
+    /* leaning back in the air: he stands up and shoves the bike down with his feet, so the back wheel reaches the ground sooner and bites */
+    T.bikePush = (T.bikePush || 0) + (back - (T.bikePush || 0)) * Math.min(1, dt * 8); if (back > 0 && B.v[1] < 6) B.v[1] -= back * 5.5 * (S.bikePushDown ?? 1) * dt;
     B.w[1] += ((-(T.steer || 0) * 1.2) - B.w[1]) * Math.min(1, dt * 2); return; }
   const n = groundN(B.x[0], B.x[2]); let f = V.sub(fwd, V.mul(n, V.dot(fwd, n))); const fl = V.len(f) || 1; f = V.mul(f, 1 / fl); const s = V.norm(V.cross(n, f));
   let vf = V.dot(B.v, f), vs = V.dot(B.v, s);
@@ -192,12 +196,19 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   if ((T.brake || 0) > .02) { const d = 14 * T.brake * dt; vf = Math.abs(vf) <= d ? 0 : vf - Math.sign(vf) * d; }
   vf -= Math.sign(vf) * Math.min(Math.abs(vf), (.35 + .0007 * vf * vf + (mud < 1 ? 1.5 : 0)) * dt);   /* rolling and air drag */
   /* sideways: the grip soaks up a slide; a big slide (or slide grip turned down) lets it drift */
-  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); vs *= Math.exp(-latK * dt);
+  /* tap the handbrake (X, as on the truck): the back tyre lets go for a moment and the tail whips out into the turn; he sticks his leg out.
+     A tap gives a short slide that grips back up by itself; holding it keeps the back loose (BIKE SETUP · REAR SLIDE sets how much) */
+  const whipK = +(S.bikeWhip ?? 100) / 100; T.bikeDrift = (T.hand || 0) > .1 && whipK > 0 ? 1 : Math.max(0, (T.bikeDrift || 0) - dt * 2.2); const dr = T.bikeDrift * Math.min(1, whipK);
+  if ((T.hand || 0) > .1) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * dt);   /* a little scrub off the locked rear */
+  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); { const vs0 = vs; vs *= Math.exp(-latK * (1 - .85 * dr) * dt); if (dr > 0 || (T.bikeDrift || 0) > 0) vf += Math.sign(vf || 1) * Math.abs(vs0 - vs) * .6; }   /* coming out of a slide carries most of the speed on forward
   /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
   const L = Math.max(1, (BIKE_BASE.wheelX[0] - BIKE_BASE.wheelX[1]) || 1.46), st = T.steer || 0;
   let yaw = -vf * Math.tan(st) / L; const latMax = 9.81 * 1.25 * G.grip; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
   if (!(fw && fw.contact)) yaw *= .5;   /* front up (a wheelie, or bouncing): less steering */
-  const wn = V.dot(B.w, n); B.w = V.add(B.w, V.mul(n, (yaw - wn) * Math.min(1, dt * 10)));
+  if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
+  /* landing already leaned into a turn: it bites straight away (the lean you set in the air carries into the corner) */
+  if (Math.abs(T.bikeLean || 0) > .2 && Math.sign(T.bikeLean) === Math.sign(st || T.bikeLean) && Math.abs(yaw) < Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6) yaw = -Math.sign(vf) * Math.sign(T.bikeLean) * Math.min(latMax / Math.max(4, Math.abs(vf)), Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6);
+  const wn = V.dot(B.w, n); B.w = V.add(B.w, V.mul(n, (yaw - wn) * Math.min(1, dt * 6)));   /* the bike follows the bars a beat behind, not instantly */
   /* the normal-direction velocity is the springs' business; only the along-ground part is set */
   const vn = V.dot(B.v, n); B.v = V.add(V.add(V.mul(f, vf), V.mul(s, vs)), V.mul(n, vn));
   /* pitch on the ground: the springs follow the bumps; the stick shifts his weight (forward holds the nose down, back lifts it) */
