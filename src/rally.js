@@ -157,7 +157,7 @@ function rallySmoothLand(Cdef, i0, i1, j0, j1) { const N = MAP.n, W = i1 - i0 + 
     for (let i = 0; i < W; i++) { let acc = 0, n = 0; for (let j = -r; j < Hh + r; j++) { if (j + r < Hh) { acc += T[Math.min(Hh - 1, j + r) * W + i]; n++; } if (j - r - 1 >= 0) { acc -= T[(j - r - 1) * W + i]; n--; } if (j >= 0 && j < Hh) A[j * W + i] = acc / n; } } }
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const k = (j + j0) * (N + 1) + i + i0, e = Math.min(i, j, W - 1 - i, Hh - 1 - j) / 10, w = keep[j * W + i] ? 0 : clamp(e, 0, 1); HG[k] = lerp(orig[j * W + i], A[j * W + i], w); } }
 function rallyGround() { RALLY.decks.length = 0; for (const C of COURSES) { rallyUse(C); RALLY.bridge = C.bridge; RALLY.mudS = C.mudS; RALLY.walls = []; rallyGroundOne(C); rallyStore(); } rallyPick(); }
-function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cdef.build(), M = path.length, hw = RALLY.hw, hwS = hw + 1, kS = Cdef.flat ? .22 : .75;
+function rallyGroundOne(Cdef) { Cdef.aiPlan = null; const path = RALLY.path = Cdef.build(), M = path.length, hw = RALLY.hw, hwS = hw + 1, kS = Cdef.kS ?? (Cdef.flat ? .22 : .75);
   RALLY.sLow = NaN; if (Cdef.bridge) { let best = 1e9; for (const p of path) if (p.s > RALLY.L * .3 && p.s < RALLY.L * .7) { const d = Math.hypot(p.x - RALLY.O[0], p.z - RALLY.O[1]); if (d < best) { best = d; RALLY.sLow = p.s; } } }
   /* where the start line is */
   { const st = Cdef.start; if (st.frac !== undefined) RALLY.startIdx = Math.round(RALLY.L * st.frac / 2) % M; else { let b = 1e9; path.forEach((p, i) => { const d = Math.hypot(p.x - st.at[0], p.z - st.at[1]); if (d < b) { b = d; RALLY.startIdx = i; } }); } }

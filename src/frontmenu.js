@@ -3,7 +3,7 @@
    time of day, graphics, the Devil and the Reaper, the imps. Left/right arrows (or the d-pad, or clicking the ◀ / ▶ ends of a line)
    step either way; clicking the middle of a line steps forward. Below them: Grand Prix, garage, service bay, my driver, more options, dev.
    Switch: Settings > "Everything on the front menu" (frontMenu, on). */
-const FM_WORLDS = ['farm', 'island', 'moon', 'baja'], FM_WNAME = { farm: 'THE FARM', island: 'THE ISLAND', moon: 'THE MOON', baja: 'THE BAJA' }, FM_WLOOK = { island: 'Paradise island', moon: 'The Moon', baja: 'Desert', farm: 'Orchard (original)' };
+const FM_WORLDS = ['farm', 'island', 'moon', 'baja', 'hell'], FM_WNAME = { farm: 'THE FARM', island: 'THE ISLAND', moon: 'THE MOON', baja: 'THE BAJA', hell: 'HELL' }, FM_WLOOK = { island: 'Paradise island', moon: 'The Moon', baja: 'Desert', farm: 'Orchard (original)', hell: 'Hell' };
 function fmWorld(d) { const i = FM_WORLDS.indexOf(worldNow()), nx = FM_WORLDS[(i + d + FM_WORLDS.length) % FM_WORLDS.length]; try { localStorage.setItem('aogpWorld', nx); } catch (e) { } const k = RT_MAPS.findIndex(K => K.name === FM_WLOOK[nx]); if (k >= 0) setS('raceMap', k); location.reload(); }
 function fmCourse(d) { const n = COURSES.length; raceMenuPick(((MENU.i + d) % n + n) % n); gmDraw(); }
 function fmCycle(list, cur, d) { const i = Math.max(0, list.findIndex(v => String(v) === String(cur))); return list[(i + d + list.length) % list.length]; }

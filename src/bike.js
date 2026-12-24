@@ -15,7 +15,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   /* no wheelie past what the bike's shape allows: the back tyre can only push as hard as the weight ahead of it holds the front down
      (weight x distance from the rear axle to the centre of mass / its height). Push harder and the tyre spins up (a burnout) instead of the
      front lifting, so a longer swingarm wheelies less. The rider can shift his weight: stick forward holds the front down more, stick back lets it come up */
-  { const rwW = T.wheels.find(w => !w.front); if (S.bikeWheelie !== false && rwW && grounded) { const rp = B.toW(V.sub([rwW.x, 0, 0], B.com)), gy = groundH(rp[0], rp[2], rp[1]), dx = Math.max(0, (B.x[0] - rp[0]) * fh[0] + (B.x[2] - rp[2]) * fh[2]), h = Math.max(.35, B.x[1] - gy), sk = bikeStickY(); T.bikeWhl = dx / h * (.92 + .8 * Math.max(0, -sk));
+  { const rwW = T.wheels.find(w => !w.front); if (S.bikeWheelie !== false && S.bikeArcade === false && rwW && grounded) { const rp = B.toW(V.sub([rwW.x, 0, 0], B.com)), gy = groundH(rp[0], rp[2], rp[1]), dx = Math.max(0, (B.x[0] - rp[0]) * fh[0] + (B.x[2] - rp[2]) * fh[2]), h = Math.max(.35, B.x[1] - gy), sk = bikeStickY(); T.bikeWhl = dx / h * (.92 + .8 * Math.max(0, -sk));
     const fwW = T.wheels.find(w => w.front); T.bikeAS = fwW && fwW.contact ? clamp(+(S.bikeWheelieK ?? 100) / 100, 0, 1.5) * (1 - Math.max(0, -sk)) : 0;
     if (sk > 0) B.w = V.sub(B.w, V.mul(right, sk * 2.2 * dt)); } else { T.bikeWhl = 0; T.bikeAS = 0; } }   /* stick forward: his weight goes over the bars, nose down */
   /* the drawn lean: tan(lean) = speed x yaw rate / g, smoothed */
@@ -32,7 +32,7 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
   /* hold it upright (and, in the air, damp the pitch a little so landings are on both wheels) */
   const wr = V.dot(B.w, fwd), k = grounded ? 240 : 60, c = grounded ? 30 : 12;
   B.w = V.add(B.w, V.mul(fwd, (-roll * k - wr * c) * dt));
-  if (BIKE_BASE.arcade) { bikeArcade(T, B, dt, up, fwd, right, grounded); T.bikeAir = grounded ? Math.max(0, (T.bikeAir || 0) - dt * 3) : Math.min(1, (T.bikeAir || 0) + dt * 4); return; }
+  if (S.bikeArcade !== false) { bikeArcade(T, B, dt, up, fwd, right, grounded); T.bikeAir = grounded ? Math.max(0, (T.bikeAir || 0) - dt * 3) : Math.min(1, (T.bikeAir || 0) + dt * 4); return; }
   /* wheelie control: back wheel down, front up and the nose climbing past ~25° under power: ease off so it can't loop over */
   if (S.bikeWheelie !== false) { const fwW = T.wheels.find(w => w.front), rwW = T.wheels.find(w => !w.front), pitch = Math.asin(clamp(fwd[1], -1, 1)); if (rwW && rwW.contact && fwW && !fwW.contact && pitch > .42) { T.throttle = (T.throttle || 0) * .25; B.w = V.sub(B.w, V.mul(right, Math.min(V.dot(B.w, right), 0) * 0 + Math.max(0, V.dot(B.w, right)) * 4 * dt)); } }
   /* stability: on the ground the bike turns as much as the steering asks and no more (a landing in a whoop can't swing it round) */
@@ -178,14 +178,14 @@ try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } 
    soaked up by the grip, and it turns as tight as the steering asks (up to what the grip can hold, then it drifts wide). It can't fall over,
    the lean is drawn, and in the air the stick (and the gas and brake) pitch it so you can set it down on the back wheel. */
 function bikeArcade(T, B, dt, up, fwd, right, grounded) {
-  const G = T.bkG || (T.bkG = bikeGeo()), rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = BIKE_BASE.wheelR || .34;
+  const G = (T === TRUCK || T.special === 'testbike') ? (T.bkG || (T.bkG = bikeGeo())) : BIKE_STOCK_G, rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = T.base.wheelR || BIKE_BASE.wheelR || .34;
   const stick = (T === TRUCK) ? bikeStickY() : 0;
   if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 3.5);   /* still standing as the wheel touches, then sits back down */
   if (!grounded) { /* air: pitch with the stick, the gas (nose up) and the brake (nose down); a little yaw from the bars; damped */
     const back = Math.max(0, -stick), pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 6.5 - stick * back * 7) * k2 * dt - pr * (stick ? .25 : 1.2) * dt));   /* the longer you hold the stick, the further it pitches */
     /* leaning back in the air: he stands up and shoves the bike down with his feet, so the back wheel reaches the ground sooner and bites */
     T.bikePush = (T.bikePush || 0) + (back - (T.bikePush || 0)) * Math.min(1, dt * 16); if (back > 0 && B.v[1] < 6) B.v[1] -= back * 8 * (S.bikePushDown ?? 1) * dt;
-    B.w[1] += ((-(T.steer || 0) * 1.2) - B.w[1]) * Math.min(1, dt * 2); return; }
+    B.w[1] += ((-(T.steer || 0) * (T === TRUCK ? 1.2 : 0)) - B.w[1]) * Math.min(1, dt * 2); return; }   /* computer riders keep their heading in the air */
   const n = groundN(B.x[0], B.x[2]); let f = V.sub(fwd, V.mul(n, V.dot(fwd, n))); const fl = V.len(f) || 1; f = V.mul(f, 1 / fl); const s = V.norm(V.cross(n, f));
   let vf = V.dot(B.v, f), vs = V.dot(B.v, s);
   /* speed: hard pull from low down, fading toward the top speed; more power than the tyre can take spins the back wheel (a burnout) */
@@ -206,7 +206,7 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
       const sp0 = Math.hypot(vf, vs0), room = Math.sqrt(Math.max(0, sp0 * sp0 * .995 - vs * vs)), want = Math.abs(vf) + Math.abs(vs0 - vs) * .6;
       vf = Math.sign(vf || 1) * Math.min(want, Math.max(Math.abs(vf), Math.min(room, vmax))); } }   /* coming out of a slide carries most of the speed on forward
   /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
-  const L = Math.max(1, (BIKE_BASE.wheelX[0] - BIKE_BASE.wheelX[1]) || 1.46), st = T.steer || 0;
+  const L = Math.max(1, ((T.base.wheelX || BIKE_BASE.wheelX)[0] - (T.base.wheelX || BIKE_BASE.wheelX)[1]) || 1.46), st = T.steer || 0;
   let yaw = -vf * Math.tan(st) / L; const latMax = 9.81 * 1.25 * G.grip; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
   if (!(fw && fw.contact)) yaw *= .5;   /* front up (a wheelie, or bouncing): less steering */
   if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
@@ -220,3 +220,6 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   /* the wheels roll at road speed (the back spins faster in a burnout) so the engine note, spin and dust all follow */
   for (const w of T.wheels) if (w.contact) { w.w = vf / wR * (w.front ? 1 : 1 + spin * 1.5 * (T.throttle || 0)); w.slip = w.front ? 0 : spin * 10 * (T.throttle || 0); }
   T.bikeSpin = spin; }
+
+/* the computer's own bikes (imps) ride on stock arcade tuning, whatever the player has set on his */
+const BIKE_STOCK_G = { top: .97, power: 1, dg: 2.5, grip: 1, slide: 1 };

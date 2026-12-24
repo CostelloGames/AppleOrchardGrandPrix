@@ -7,7 +7,7 @@
    Picked from the game menu (WORLD); the page reloads into it. Stored in localStorage 'aogpWorld' = 'moon'. */
 const MOON = (() => { try { return localStorage.getItem('aogpWorld') === 'moon'; } catch (e) { return false; } })();
 const MOON_BASE = 34;
-function worldNow() { return MOON ? 'moon' : (typeof BAJA !== 'undefined' && BAJA) ? 'baja' : (typeof ISLAND !== 'undefined' && ISLAND) ? 'island' : 'farm'; }
+function worldNow() { return MOON ? 'moon' : (typeof HELL !== 'undefined' && HELL) ? 'hell' : (typeof BAJA !== 'undefined' && BAJA) ? 'baja' : (typeof ISLAND !== 'undefined' && ISLAND) ? 'island' : 'farm'; }
 const MOON_MOUNDS = [   /* x, z, radius, height, how much of the radius is slope (1 = a round hill, less = a flat-topped plateau) */
   [-330, 330, 115, 22, .55], [-60, 400, 85, 14, .6], [390, 385, 105, 30, .95], [385, -380, 90, 16, .7], [-400, -60, 90, 18, .65], [60, -400, 100, 12, .5]];
 const MOON_CRATERS = [   /* x, z, radius, depth, rim height */

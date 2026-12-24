@@ -90,6 +90,7 @@ frameStep('pre', 'reaper coffin', (dt) => { dt = Math.min(dt || 1 / 60, 1 / 20);
   if (c.t > (S.coffinBack ?? 30) || (A.flipT === 0 && c.t > 4 && up[1] > .9 && A._reset)) { c.st = 'bed'; A._reset = false; } } });
 if (typeof aiReset === 'function') { const o = aiReset; aiReset = function (A) { const r = o.apply(this, arguments);
   /* a reset rebuilds the racer as a stock truck: make it what it was again (the Devil's big truck, an imp's bike, a test bike) */
+  if (A && A.tfOut !== undefined && !(typeof TF !== 'undefined' && TF.now)) return r;   /* the reset was only put off (the fade-out): nothing was rebuilt yet, so nothing to put back */
   try { if (A && A.special === 'reaper' && A.coffin) { A.coffin.st = 'bed'; }
     if (A && A.special === 'devil') { const red = A.devilRed; A.special = null; specialMake(A, 'devil'); A.devilRed = red; }
     if (A && A.special === 'imp' && A.imp && typeof impMake === 'function') { A.special = null; impMake(A, IMPS.indexOf(A.imp)); }

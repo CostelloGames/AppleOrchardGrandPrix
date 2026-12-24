@@ -7,7 +7,7 @@
 const LOOP = { key: '', at: null, ride: null, R: 8, side: 4.6 };
 function loopFind() { const P = RALLY.path, M = P.length, L = RALLY.L, st = P[RALLY.startIdx || 0].s; let best = null, bk = 1e9;
   for (let i = 0; i < M; i += 2) { const p = P[i]; if (rallyDs(p.s, 0) < 130 || (!isNaN(RALLY.sLow) && rallyDs(p.s, RALLY.sLow) < 130) || rallyDs(p.s, st) < 90) continue;
-    if ((RALLY.jumps || []).some(J => rallyDs(J.s, p.s) < 70)) continue; let k = 0; for (let j = -10; j <= 10; j++) k += Math.abs(P[(i + j + M) % M].k || 0); if (k < bk) { bk = k; best = i; } }
+    if ((RALLY.jumps || []).some(J => rallyDs(J.s, p.s) < 70)) continue; const av = RALLY.course && RALLY.course.loopAvoid; if (av && Math.hypot(p.x - av[0], p.z - av[1]) < 80) continue; let k = 0; for (let j = -10; j <= 10; j++) k += Math.abs(P[(i + j + M) % M].k || 0); if (k < bk) { bk = k; best = i; } }
   return best; }
 function loopBuild() { const P = RALLY.path, M = P.length, i = loopFind(); if (i === null) return null; const d = rallyDir(), p = P[i], q = P[(i + 3 * d + M) % M];
   let u = [q.x - p.x, q.z - p.z]; const l = Math.hypot(u[0], u[1]) || 1; u = [u[0] / l, u[1] / l]; const n = [-u[1], u[0]], yaw = Math.atan2(u[0], u[1]), y = Math.min(p.y, groundH(p.x, p.z));
@@ -23,7 +23,7 @@ function loopBuild() { const P = RALLY.path, M = P.length, i = loopFind(); if (i
     const ax = [dv[2] * 0 - 0, 0, 0], pitch = Math.atan2(Math.hypot(dv[0], dv[2]), dv[1]), qa = Q.mul(Q.axis([0, 1, 0], Math.atan2(dv[0], dv[2])), Q.axis([1, 0, 0], pitch));
     mbBox(b, mid, [.25, len / 2, .25], [60, 64, 72], 11, null, v => Q.rot(qa, v)); }
   A.mesh = mbFinish(b); return A; }
-frameStep('pre', 'loop the loop', (dt) => { const on = S.loopExperiment === true && RALLY.course && RALLY.course.id === 'eight' && RALLY.path;
+frameStep('pre', 'loop the loop', (dt) => { const on = RALLY.course && RALLY.path && ((S.loopExperiment === true && RALLY.course.id === 'eight') || (RALLY.course.loop && S.hellLoop !== false));
   const key = on ? RALLY.course.id + '|' + rallyDir() + '|' + RALLY.L : ''; if (key !== LOOP.key) { LOOP.key = key; LOOP.ride = null; MESH.loop = null; LOOP.at = null; if (on) try { LOOP.at = loopBuild(); MESH.loop = LOOP.at && LOOP.at.mesh; } catch (e) { console.warn('loop', e); } }
   const A = LOOP.at, B = TRUCK.body; if (!on || !A || !B || REPLAY.on) return; const R = LOOP.R;
   if (!LOOP.ride) { const dx = B.x[0] - A.E[0], dz = B.x[2] - A.E[2], al = dx * A.u[0] + dz * A.u[1], la = dx * A.n[0] + dz * A.n[1], v = B.v[0] * A.u[0] + B.v[2] * A.u[1];
