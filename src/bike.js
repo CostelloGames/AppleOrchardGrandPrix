@@ -140,8 +140,10 @@ let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.ad
   const air = T.bikeAir || 0, stick = bikeStickY(), lean = T.bikeLean || 0, side = Math.sign(lean) || 1, legOut = Math.max(clamp((Math.abs(lean) - .17) / .35, 0, 1), T.bikeDrift || 0) * (1 - air);
   T._rp = T._rp || { lean: 0, fwd: 0 }; T._rp.fwd += (stick - T._rp.fwd) * .15;
   /* hips: on the seat, up and back off it in the air (knees soak up the landing); body shifts to the inside of a turn */
-  const G = bikeGeo(); const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd, G.seat[1] + .04 + .26 * air + .16 * (T.bikePush || 0), side * .08 * legOut];
-  const tAng = .55 + .35 * T._rp.fwd + .15 * air, spine = [Math.sin(tAng) * .5, Math.cos(tAng) * .5, side * .04 * legOut], chest = V.add(hip, spine), neck = V.add(hip, V.mul(spine, 1.18));
+  const G = bikeGeo(); /* standing up and shoving the bike down: he stays upright in the world while the bike tips away under him (up to ~45°), legs and arms stretched out */
+  const push = T.bikePush || 0, bp = Math.asin(clamp(T.body.dirW([1, 0, 0])[1], -1, 1)), keep = push * clamp(bp, -.9, .9);
+  const hip = [G.seat[0] + .06 - .08 * air + .06 * T._rp.fwd + .26 * push + .35 * Math.max(0, keep), G.seat[1] + .04 + .26 * air + .38 * push, side * .08 * legOut];
+  const tAng = .55 + .35 * T._rp.fwd + .15 * air - .3 * push + keep, spine = [Math.sin(tAng) * .5, Math.cos(tAng) * .5, side * .04 * legOut], chest = V.add(hip, spine), neck = V.add(hip, V.mul(spine, 1.18));
   const sprite = S.bikeRiderLook === 'sprite' && typeof drvDraw === 'function' && typeof drvOn === 'function' && drvOn();
   if (sprite) { const pv = [-.12, 1.43, -.36], want = W(V.add(hip, [.02, .02, 0])); try { drvDraw(gl_ || R.gl, U, draw, T, 0, V.sub(want, Q.rot(qd, pv)), qd, false); } catch (e) { } }
   if (!sprite) bikeSeg(draw, U, W(hip), W(chest), .3, P, 'torso'); if (!sprite) bikeSeg(draw, U, W(V.add(hip, V.mul(spine, .2))), W(V.add(hip, V.mul(spine, .75))), .33, SUIT, 'waist');
@@ -178,11 +180,11 @@ try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } 
 function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   const G = T.bkG || (T.bkG = bikeGeo()), rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = BIKE_BASE.wheelR || .34;
   const stick = (T === TRUCK) ? bikeStickY() : 0;
-  if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 2.5);   /* still standing as the wheel touches, then sits back down */
+  if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 3.5);   /* still standing as the wheel touches, then sits back down */
   if (!grounded) { /* air: pitch with the stick, the gas (nose up) and the brake (nose down); a little yaw from the bars; damped */
-    const back = Math.max(0, -stick), pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 3.4 - stick * back * 3.2) * k2 * dt - pr * (1.2 - .5 * back) * dt));
+    const back = Math.max(0, -stick), pr = V.dot(B.w, right), k2 = S.bikeAirPitch ?? 1; B.w = V.add(B.w, V.mul(right, ((T.throttle || 0) * 2.2 - (T.brake || 0) * 2.8 - stick * 6.5 - stick * back * 7) * k2 * dt - pr * (stick ? .25 : 1.2) * dt));   /* the longer you hold the stick, the further it pitches */
     /* leaning back in the air: he stands up and shoves the bike down with his feet, so the back wheel reaches the ground sooner and bites */
-    T.bikePush = (T.bikePush || 0) + (back - (T.bikePush || 0)) * Math.min(1, dt * 8); if (back > 0 && B.v[1] < 6) B.v[1] -= back * 5.5 * (S.bikePushDown ?? 1) * dt;
+    T.bikePush = (T.bikePush || 0) + (back - (T.bikePush || 0)) * Math.min(1, dt * 16); if (back > 0 && B.v[1] < 6) B.v[1] -= back * 8 * (S.bikePushDown ?? 1) * dt;
     B.w[1] += ((-(T.steer || 0) * 1.2) - B.w[1]) * Math.min(1, dt * 2); return; }
   const n = groundN(B.x[0], B.x[2]); let f = V.sub(fwd, V.mul(n, V.dot(fwd, n))); const fl = V.len(f) || 1; f = V.mul(f, 1 / fl); const s = V.norm(V.cross(n, f));
   let vf = V.dot(B.v, f), vs = V.dot(B.v, s);
@@ -200,7 +202,9 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
      A tap gives a short slide that grips back up by itself; holding it keeps the back loose (BIKE SETUP · REAR SLIDE sets how much) */
   const whipK = +(S.bikeWhip ?? 100) / 100; T.bikeDrift = (T.hand || 0) > .1 && whipK > 0 ? 1 : Math.max(0, (T.bikeDrift || 0) - dt * 2.2); const dr = T.bikeDrift * Math.min(1, whipK);
   if ((T.hand || 0) > .1) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * dt);   /* a little scrub off the locked rear */
-  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); { const vs0 = vs; vs *= Math.exp(-latK * (1 - .85 * dr) * dt); if (dr > 0 || (T.bikeDrift || 0) > 0) vf += Math.sign(vf || 1) * Math.abs(vs0 - vs) * .6; }   /* coming out of a slide carries most of the speed on forward
+  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); { const vs0 = vs; vs *= Math.exp(-latK * (1 - .85 * dr) * dt); if (dr > 0 || (T.bikeDrift || 0) > 0) { /* never more than the speed it had going in (a slide can't make it faster), and never past top speed */
+      const sp0 = Math.hypot(vf, vs0), room = Math.sqrt(Math.max(0, sp0 * sp0 * .995 - vs * vs)), want = Math.abs(vf) + Math.abs(vs0 - vs) * .6;
+      vf = Math.sign(vf || 1) * Math.min(want, Math.max(Math.abs(vf), Math.min(room, vmax))); } }   /* coming out of a slide carries most of the speed on forward
   /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
   const L = Math.max(1, (BIKE_BASE.wheelX[0] - BIKE_BASE.wheelX[1]) || 1.46), st = T.steer || 0;
   let yaw = -vf * Math.tan(st) / L; const latMax = 9.81 * 1.25 * G.grip; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
