@@ -12,8 +12,14 @@ function bikeBalance(T, B, dt, up, fwd, right) { if (T.frozen) return;
      A big hit, a bad landing or getting rolled lets go: the bike falls over */
   const fl = Math.hypot(fwd[0], fwd[2]) || 1, fh = [fwd[0] / fl, 0, fwd[2] / fl], rh = [-fh[2], 0, fh[0]], grounded = T.wheels.some(w => w.contact), g = Math.max(GRAV, .5);
   const roll = Math.asin(clamp(V.dot(up, rh), -1, 1)), v = V.dot(B.v, fh);
+  /* no wheelie past what the bike's shape allows: the back tyre can only push as hard as the weight ahead of it holds the front down
+     (weight x distance from the rear axle to the centre of mass / its height). Push harder and the tyre spins up (a burnout) instead of the
+     front lifting, so a longer swingarm wheelies less. The rider can shift his weight: stick forward holds the front down more, stick back lets it come up */
+  { const rwW = T.wheels.find(w => !w.front); if (S.bikeWheelie !== false && rwW && grounded) { const rp = B.toW(V.sub([rwW.x, 0, 0], B.com)), gy = groundH(rp[0], rp[2], rp[1]), dx = Math.max(0, (B.x[0] - rp[0]) * fh[0] + (B.x[2] - rp[2]) * fh[2]), h = Math.max(.35, B.x[1] - gy), sk = bikeStickY(); T.bikeWhl = dx / h * (.92 + .8 * Math.max(0, -sk));
+    const fwW = T.wheels.find(w => w.front); T.bikeAS = fwW && fwW.contact ? clamp(+(S.bikeWheelieK ?? 100) / 100, 0, 1.5) * (1 - Math.max(0, -sk)) : 0;
+    if (sk > 0) B.w = V.sub(B.w, V.mul(right, sk * 2.2 * dt)); } else { T.bikeWhl = 0; T.bikeAS = 0; } }   /* stick forward: his weight goes over the bars, nose down */
   /* the drawn lean: tan(lean) = speed x yaw rate / g, smoothed */
-  const tgt = Math.abs(v) < 1.5 || !grounded ? (grounded ? 0 : T.bikeLean || 0) : clamp(Math.atan(-v * B.w[1] / g), -.9, .9);
+  const tgt = Math.abs(v) < 1.5 || !grounded ? (grounded ? 0 : T.bikeLean || 0) : clamp(Math.atan(v * v * Math.tan((T.wheels.find(w => w.front) || {}).steer || 0) / (1.46 * g)), -.9, .9);   /* drawn from where he's steering, so he always leans INTO the turn (not from the yaw, which flips sign when the back steps out) */
   T.bikeLean = (T.bikeLean || 0) + (tgt - (T.bikeLean || 0)) * Math.min(1, dt * 6);
   /* falling off: a hard knock (a sudden change of speed), or tipped well past upright by something else */
   const dv = T._bv ? V.len(V.sub(B.v, T._bv)) : 0; T._bv0 = T._bv; T._bv = B.v.slice();

@@ -179,9 +179,15 @@ function stepTruck(dt, T = TRUCK) { const TBs = T.base || TRUCK_BASE, B = T.body
       const sx = w.w * wR - vx, sy = -vy, sl = Math.hypot(sx, sy) || 1, wantX = Jx / Jl, wantY = Jy / Jl, k = clamp(sl * 1.5, 0, 1);   /* barely slipping: keep the old direction */
       let dx = (sx / sl) * k + wantX * (1 - k), dy = (sy / sl) * k + wantY * (1 - k); const dl = Math.hypot(dx, dy) || 1;
       Jx = Jmax * kin * dx / dl * axG; Jy = Jmax * kin * dy / dl; w.slide = Jl / Math.max(Jmax, 1) - 1; w.sliding = true; } else w.sliding = false;
+    /* bikes: the back tyre can't push harder than the weight ahead of it holds the front down; past that it spins (a burnout), no wheelie.
+       Only the forward push is capped, so the tyre's grip for turning is untouched */
+    if (T.bikeWhl > 0 && !w.front && Jx > 0) Jx = Math.min(Jx, T.bikeWhl * B.m * GRAV * dt);
     /* rolling resistance, more in mud */
     Jx -= Math.sign(vx) * Math.min(Math.abs(vx) * kx, F * dt * (.012 + (w.gt >= 2 && w.gt <= 3 ? .05 : 0) * sv('mudDrag')));
     B.imp(V.add(V.mul(fw, Jx), V.mul(sd, Jy)), cp);
+    /* anti-squat (bikes): the swingarm and chain carry the back tyre's push into the frame, so driving hard doesn't fold the soft springs and
+       tip the nose up. The pitch-up from the drive is taken back out while the front wheel is down; once it's up, a wheelie is real physics */
+    if (T.bikeAS > 0 && !w.front && Jx > 0) { const pz = B.dirW([0, 0, 1]), Lp = V.dot(V.cross(V.sub(cp, B.x), V.mul(fw, Jx)), pz) * T.bikeAS; B.w = V.sub(B.w, B.invIw(V.mul(pz, Lp))); }
     if (!held) w.w -= Jx * wR / I; w.slip = w.w * wR - vx; w.vx = vx; w.vy = vy; }
   /* locked differentials: the locked wheels turn together */
   const lockPair = (a, b) => { const m = (a.w + b.w) / 2; a.w = b.w = m; };
