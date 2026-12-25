@@ -395,8 +395,15 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
     el.innerHTML = ban + `AI practice · ${A.name} lap ${A.lap}/${R.laps} · ${fmtT(R.clock)}${A.bestLap ? ` · best lap ${fmtT(A.bestLap)}` : ''}` + rallyBoard(R); return; }
   /* progress along the course, following the nearest point from where we were (so the crossing can't confuse it) */
   const x = B.x[0], z = B.x[2]; let [i, dist] = rallyNearest(x, z, R.idx, 12);
-  if (dist > RALLY.hw + (S.lite === true ? 8 : 18)) { R.off = true; } else if (R.off) { const [gi, gd] = rallyNearest(x, z); if (gd < RALLY.hw + 4) { let sk = P[gi].s - P[R.idx].s; if (sk < -L / 2) sk += L; if (sk > L / 2) sk -= L; if (sk * d > 0 && sk * d < L * .3 && S.raceOffCredit !== false) R.prog += sk * d;   /* back on the road further along (a corner cut across open sand): the stretch skipped still counts, so the lap can finish */
-      R.idx = gi; R.off = false; } i = R.idx; }
+  /* going off: rejoin anywhere and carry on, as long as you didn't gain a place by it. If cutting across put you ahead of anyone, you have to
+     go back to where you left the road (switch: raceOffFair) */
+  const placeAt = p => 1 + AIS.filter(A => A.done || A.prog > p).length;
+  if (R.off && dist > RALLY.hw + 4) { const g = rallyNearest(x, z); if (g[1] < dist) dist = g[1]; }   /* off course, look along the whole road for where you come back on */
+  if (dist > RALLY.hw + (S.lite === true ? 8 : 24)) { if (!R.off) { R.offPlace = placeAt(R.prog); R.offGain = false; } R.off = true; } else if (R.off) { const [gi, gd] = rallyNearest(x, z); if (gd < RALLY.hw + 4) { let sk = P[gi].s - P[R.idx].s; if (sk < -L / 2) sk += L; if (sk > L / 2) sk -= L;
+      const gained = S.raceOffFair !== false && sk * d > 25 && placeAt(R.prog + sk * d) < (R.offPlace ?? 99);
+      if (gained) { if (!R.offGain && typeof say === 'function') say('You gained a place off the course: go back to where you left the road', 2.5); R.offGain = true; i = R.idx; }
+      else { R.offGain = false; if (sk * d > 0 && sk * d < L * .3 && S.raceOffCredit !== false) R.prog += sk * d;   /* back on the road further along (a corner cut across open sand): the stretch skipped still counts, so the lap can finish */
+      R.idx = gi; R.off = false; } } i = R.idx; }
   if (!R.off) { let ds = P[i].s - P[R.idx].s; if (ds < -L / 2) ds += L; if (ds > L / 2) ds -= L; R.prog += ds * d; R.idx = i;
     if (ds * d < -.05 && Math.abs(TRUCK.speed) > 3) R.wrongT += dt; else if (ds * d > .05) R.wrongT = 0; }
   /* sectors: the lap in thirds, each split against your best for that sector */
@@ -415,7 +422,7 @@ function rallyTick(dt) { const R = RALLY.race; let el = document.getElementById(
   const best = store.get(key, 0);
   el.innerHTML = ban + (R.ai ? `<span style="font-size:26px;color:${pos === 1 ? '#7ef07a' : '#ffb04a'}">${ORDS(pos)}</span><span style="opacity:.7;font-size:13px">/${R.n}</span> · ` : '') + `Lap ${R.lap}/${R.laps} · ${fmtT(R.clock - R.lapStart)}${best ? ` <span style="opacity:.7">· your best ${fmtT(best)}</span>` : ''}${R.ai && store.get('aiBest_' + RALLY.course.id + '_' + d, 0) ? ` <span style="opacity:.7">· AI best ${fmtT(store.get('aiBest_' + RALLY.course.id + '_' + d, 0))}</span>` : ''}`
     + (R.split && R.split.show > 0 ? `<div style="font-size:13px">Sector ${R.split.n} ${fmtT(R.split.t)}${R.split.d === null ? '' : ` <span style="color:${R.split.d <= 0 ? '#7ef07a' : '#ff7a5a'}">${R.split.d <= 0 ? '−' : '+'}${Math.abs(R.split.d).toFixed(2)}</span>`}</div>` : '')
-    + (R.off ? (S.lite === true ? '<div style="color:#ff6a4a;font-size:28px">OFF COURSE</div><div style="color:#ffd070">Press the touchpad button (or R) to go back to the track</div>' : '<div style="color:#ffd070">Back to the course</div>') : R.wrongT > 1.2 ? '<div style="color:#ff6a4a;font-size:28px">WRONG WAY</div>' : '') + rallyBoard(R); }
+    + (R.off && R.offGain ? '<div style="color:#ff6a4a;font-size:24px">GO BACK</div><div style="color:#ffd070">You gained a place off the course. Rejoin where you left the road</div>' : R.off ? (S.lite === true ? '<div style="color:#ff6a4a;font-size:28px">OFF COURSE</div><div style="color:#ffd070">Press the touchpad button (or R) to go back to the track</div>' : '<div style="color:#ffd070">Back to the course</div>') : R.wrongT > 1.2 ? '<div style="color:#ff6a4a;font-size:28px">WRONG WAY</div>' : '') + rallyBoard(R); }
 /* the running order down the side */
 function rallyBoard(R) { let bd = document.getElementById('rallyboard'); if (!bd) { bd = document.createElement('div'); bd.id = 'rallyboard'; bd.style.cssText = 'position:fixed;left:14px;top:90px;pointer-events:none;z-index:6'; document.body.append(bd); }
   if (!R || !R.ai) { if (bd._h !== '') { bd.innerHTML = ''; bd._h = ''; } return ''; } const st = rallyStandings(R);
