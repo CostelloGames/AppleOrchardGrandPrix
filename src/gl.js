@@ -660,7 +660,7 @@ const OBJ_FS = `
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
-  uniform float uRuts; uniform float uRoadTop; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
+  uniform float uRuts; uniform sampler2D uWear; uniform float uWearOn; uniform float uRoadTop; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
   vec3 hue3(float h){ return clamp(abs(fract(h + vec3(0., 2./3., 1./3.)) * 6. - 3.) - 1., 0., 1.); }
@@ -735,6 +735,8 @@ const GROUND_FS = `
           int li = int(L + .5); vec2 p = vW.xz / sz; vec4 tx = texture(uGTA, vec3(p, L)); float hb = texture(uGTA, vec3(p + vec2(.004, -.004), L)).a;
           vec3 det = clamp(tx.rgb / max(uGTm[li], vec3(.05)), .45, 1.7) * clamp(1. + (tx.a - hb) * 4., .7, 1.3); sc *= mix(vec3(1.), det, fa); } }
       c = sc; }
+    /* the track wears in as the field goes by: a darker, churned line where the wheels run, deeper lap by lap */
+    if (uWearOn > .5) { float wv = texture(uWear, vW.xz / (2. * uHalf) + .5).r; if (wv > .004) { float ch = .75 + .5 * vn(vW.xz * 1.7); c = mix(c, c * vec3(.6, .56, .52) * ch + vec3(.03, .022, .012), clamp(wv * 1.4, 0., .62)); } }
     { float fp = smoothstep(220., 520., dist); c = mix(c, uSkin > .5 ? uSk[7] : vec3(.36,.39,.23), fp); if (fp > .5) m = 20.; }   /* far hills: one plain colour, left for the haze to tint */
     o = vec4(c, m / 255.); }`;
 
