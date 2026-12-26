@@ -38,26 +38,39 @@ function rWheel(R, RIM) { const w = MB(); mbPrism(w, [0, 0, -.17], [0, 0, .17], 
   for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; mbBox(w, [Math.cos(a) * R, Math.sin(a) * R, 0], [.05, .04, .17], [14, 14, 16], 11, null, p => Q.rot(Q.axis([0, 0, 1], a), p)); } return mbFinish(w); }
 function devilMesh(red) { const MAIN = red ? [150, 16, 14] : [22, 20, 24], ACC = red ? [24, 20, 22] : [170, 16, 14], GLOW = [255, 60, 20], b = MB();
   rTruckBase(b, MAIN, ACC, [20, 6, 6], true);
-  /* the mouth: a black maw across the grille with teeth top and bottom */
-  mbBox(b, [2.7, .98, 0], [.04, .2, .78], [8, 4, 4], 11);
-  for (let k = 0; k < 9; k++) { const z = -.7 + k * .175; rTri(b, [2.73, 1.18, z - .07], [2.73, 1.18, z + .07], [2.74, 1.03, z], [240, 232, 210], 11); rTri(b, [2.73, .78, z], [2.73, .78, z + .14], [2.74, .92, z + .07], [240, 232, 210], 11); }
-  /* eyes: slanted glowing slits */
-  for (const s of [-1, 1]) mbBox(b, [2.62, 1.26, s * .55], [.05, .06, .22], GLOW, 39, null, p => Q.rot(Q.axis([1, 0, 0], s * .35), p));
-  /* gills: three red slits down each front wing */
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) mbBox(b, [1.55 - k * .26, 1.0, s * .99], [.03, .16, .02], GLOW, 39, null, p => Q.rot(Q.axis([0, 0, 1], .35), p));
-  /* horns off the cab roof, curling up and back */
-  for (const s of [-1, 1]) { let p0 = [.7, 1.98, s * .55]; const segs = [[.55, 2.35, s * .78], [.3, 2.62, s * .92], [0, 2.78, s * .9], [-.28, 2.8, s * .78]]; let r = .16;
-    for (const p1 of segs) { mbPrism(b, p0, p1, r, r * .78, [236, 226, 200], 11, 6); p0 = p1; r *= .78; } }
-  /* spikes along the bed rails */
-  for (const s of [-1, 1]) for (let k = 0; k < 5; k++) mbPrism(b, [-.8 - k * .42, 1.32, s * .95], [-.85 - k * .42, 1.62, s * 1.02], .07, .01, ACC, 11, 4);
-  /* bat wings: a black bone frame and a dark membrane, sweeping back and out off the cab like flags */
-  const MEM = red ? [60, 8, 10] : [110, 12, 14], BONE = [16, 14, 16];
-  for (const s of [-1, 1]) { const sh = [-.05, 1.9, s * .9], tips = [[-2.8, 3.0, s * 2.1], [-3.3, 2.15, s * 2.35], [-2.9, 1.4, s * 1.9], [-1.9, 1.2, s * 1.35]];
-    for (const t of tips) mbPrism(b, sh, t, .06, .025, BONE, 11, 5);
-    for (let k = 0; k < tips.length - 1; k++) { const a = tips[k], c = tips[k + 1], mid = [(a[0] + c[0]) / 2 + .35, (a[1] + c[1]) / 2 - .05, (a[2] + c[2]) / 2 - s * .15]; rTri(b, sh, a, mid, MEM, 11); rTri(b, sh, mid, c, MEM, 11); }
-    mbPrism(b, [.1, 1.85, s * .9], [-.05, 2.15, s * .95], .07, .01, BONE, 11, 4); }
-  /* a little devil-tail aerial at the back */
-  mbPrism(b, [-2.6, 1.3, .6], [-2.75, 2.4, .7], .03, .02, ACC, 11, 4); rTri(b, [-2.8, 2.5, .7], [-2.66, 2.35, .7], [-2.95, 2.3, .7], ACC, 11);
+  const BONEC = [236, 226, 200], TOOTH = [240, 232, 210], DARK = [8, 4, 4];
+  /* the mouth: a black maw across the grille, lips, a full row of teeth top and bottom and two long fangs */
+  mbBox(b, [2.7, .98, 0], [.04, .2, .8], DARK, 11); mbBox(b, [2.71, 1.2, 0], [.03, .025, .82], ACC, 11); mbBox(b, [2.71, .76, 0], [.03, .025, .82], ACC, 11);
+  for (let k = 0; k < 15; k++) { const z = -.74 + k * .106, w = .045; rTri(b, [2.73, 1.18, z - w], [2.73, 1.18, z + w], [2.745, 1.05 - .02 * Math.sin(k * 1.7), z], TOOTH, 11); rTri(b, [2.73, .78, z - w], [2.73, .78, z + w], [2.745, .9 + .02 * Math.cos(k * 1.3), z], TOOTH, 11); }
+  for (const s of [-1, 1]) { mbPrism(b, [2.735, 1.19, s * .42], [2.75, .86, s * .4], .045, .006, TOOTH, 11, 6); mbPrism(b, [2.735, .77, s * .2], [2.75, .98, s * .21], .035, .005, TOOTH, 11, 6); }
+  /* eyes: slanted glowing slits under heavy brow ridges */
+  for (const s of [-1, 1]) { mbBox(b, [2.62, 1.26, s * .55], [.05, .06, .22], GLOW, 39, null, p => Q.rot(Q.axis([1, 0, 0], s * .35), p)); mbBox(b, [2.6, 1.31, s * .55], [.07, .03, .26], ACC, 11, null, p => Q.rot(Q.axis([1, 0, 0], s * .35), p)); mbBox(b, [2.645, 1.255, s * .55], [.012, .025, .1], [255, 230, 120], 39, null, p => Q.rot(Q.axis([1, 0, 0], s * .35), p)); }
+  /* gills: four curved red slits down each front wing, with raised edges */
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = 1.62 - k * .22, tilt = p => Q.rot(Q.axis([0, 0, 1], .35), p); mbBox(b, [x, 1.0, s * .99], [.025, .17 - k * .015, .02], GLOW, 39, null, tilt); mbBox(b, [x + .04, 1.0, s * 1.0], [.012, .18 - k * .015, .025], ACC, 11, null, tilt); }
+  /* horns off the cab roof: thick ribbed bases curling up, out and back to sharp tips (smooth, many segments) */
+  for (const s of [-1, 1]) { const C = [[.72, 1.96, .55], [.66, 2.16, .66], [.56, 2.36, .77], [.42, 2.53, .86], [.25, 2.66, .91], [.06, 2.75, .91], [-.12, 2.8, .86], [-.28, 2.81, .78], [-.4, 2.78, .7]]; let r = .17;
+    for (let k = 0; k < C.length - 1; k++) { const p0 = [C[k][0], C[k][1], s * C[k][2]], p1 = [C[k + 1][0], C[k + 1][1], s * C[k + 1][2]], r1 = r * .8;
+      mbPrism(b, p0, p1, r, r1, k % 2 ? BONEC : [222, 210, 182], 11, 10); if (k < 4) mbPrism(b, p0, V.add(p0, V.mul(V.sub(p1, p0), .18)), r * 1.06, r * 1.04, [190, 176, 150], 11, 10); r = r1; } }
+  /* spikes: a row along each bed rail, a ridge of them down the hood and over the cab roof */
+  for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { const x = -.7 - k * .3, h = .26 + .08 * Math.sin(k * 2.1); mbPrism(b, [x, 1.32, s * .95], [x - .06, 1.32 + h, s * 1.03], .075, .008, ACC, 11, 8); }
+  for (let k = 0; k < 5; k++) mbPrism(b, [2.2 - k * .3, 1.38 + k * .02, 0], [2.14 - k * .3, 1.56 + k * .02, 0], .06, .006, ACC, 11, 8);
+  for (let k = 0; k < 4; k++) mbPrism(b, [.55 - k * .3, 1.97, 0], [.48 - k * .3, 2.18 - k * .02, 0], .065, .006, ACC, 11, 8);
+  /* exhaust stacks behind the cab, glowing at the top */
+  for (const s of [-1, 1]) { mbPrism(b, [-.35, 1.2, s * .8], [-.35, 2.35, s * .8], .07, .07, [40, 36, 40], 11, 10); mbPrism(b, [-.35, 2.35, s * .8], [-.35, 2.42, s * .8], .085, .085, ACC, 11, 10); mbPrism(b, [-.35, 2.42, s * .8], [-.35, 2.62, s * .8], .06, .01, GLOW, 39, 8, [255, 200, 60]); }
+  /* bat wings: jointed finger bones, a scalloped membrane between them, a clawed thumb; sweeping back and out off the cab like flags */
+  const MEM = red ? [60, 8, 10] : [110, 12, 14], MEM2 = red ? [44, 6, 8] : [84, 8, 10], BONE = [16, 14, 16];
+  for (const s of [-1, 1]) { const sh = [-.05, 1.9, s * .9], el = [-.9, 2.55, s * 1.4], tips = [[-2.8, 3.0, s * 2.1], [-3.3, 2.15, s * 2.35], [-2.9, 1.4, s * 1.9], [-1.9, 1.2, s * 1.35]];
+    mbPrism(b, sh, el, .085, .065, BONE, 11, 8); mbPrism(b, el, V.add(el, [.15, .32, s * .05]), .05, .008, BONEC, 11, 6);   /* arm and thumb claw */
+    const knuck = []; for (const t of tips) { const mid = V.add(el, V.mul(V.sub(t, el), .5)), bend = V.add(mid, [0, .12, 0]); mbPrism(b, el, bend, .05, .04, BONE, 11, 7); mbPrism(b, bend, t, .04, .015, BONE, 11, 7); knuck.push(bend); }
+    /* membrane: each panel between two fingers is a fan of thin slices, its trailing edge scalloped inward */
+    const anchor = [sh, ...tips];
+    for (let k = 0; k < anchor.length - 1; k++) { const a = anchor[k], c = anchor[k + 1], N = 6;
+      for (let n = 0; n < N; n++) { const t0 = n / N, t1 = (n + 1) / N, sc = t => .38 * Math.sin(t * Math.PI), edge = t => { const p = V.add(a, V.mul(V.sub(c, a), t)); return [p[0] + sc(t), p[1] - .04 * sc(t), p[2] - s * .18 * sc(t)]; };
+        rTri(b, el, edge(t0), edge(t1), (n + k) % 2 ? MEM : MEM2, 11); } } }
+  /* the tail: a curling segmented devil's tail off the back with a spade tip */
+  { let p0 = [-2.62, 1.2, .62]; const T = [[-2.75, 1.55, .66], [-2.82, 1.9, .7], [-2.8, 2.2, .72], [-2.7, 2.42, .72], [-2.56, 2.55, .7]]; let r = .045;
+    for (const p1 of T) { mbPrism(b, p0, p1, r, r * .88, ACC, 11, 8); p0 = p1; r *= .88; }
+    const t = p0; rTri(b, [t[0] + .02, t[1] + .26, t[2]], [t[0] - .16, t[1] + .02, t[2]], [t[0] + .2, t[1] + .02, t[2]], ACC, 11); rTri(b, [t[0] - .16, t[1] + .02, t[2]], [t[0], t[1] - .06, t[2]], [t[0] + .2, t[1] + .02, t[2]], ACC, 11); }
   return mbFinish(b); }
 function hearseMesh() { const MAIN = [14, 14, 16], TRIM = [200, 200, 206], b = MB(); rTruckBase(b, MAIN, TRIM, [30, 26, 40], true);
   /* violet curtains, chrome hearse landau bars on the cab sides, a skull on the grille */

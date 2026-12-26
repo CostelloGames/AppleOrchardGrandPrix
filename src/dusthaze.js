@@ -26,7 +26,7 @@ function hazeDraw(gl, VP) { if (!hazeOn()) { HZ.n = 0; return; }
     HZ.vao = gl.createVertexArray(); gl.bindVertexArray(HZ.vao); HZ.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, HZ.buf); gl.bufferData(gl.ARRAY_BUFFER, HZ.out.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16); gl.bindVertexArray(null); }
   const lit = typeof LIGHT !== 'undefined' && LIGHT.sun ? 1 : .85;
-  for (let i = 0; i < HZ.n; i++) { const o = i * 12, q = i * 8, t = HZ.d[o + 6] / HZ.d[o + 7], sz = .8 + (HZ.d[o + 8] - .8) * Math.sqrt(t), a = (S.hazeAlpha ?? .3) * Math.min(1, t * 6) * (1 - t);
+  for (let i = 0; i < HZ.n; i++) { const o = i * 12, q = i * 8, t = HZ.d[o + 6] / HZ.d[o + 7], sz = .8 + (HZ.d[o + 8] - .8) * Math.sqrt(t), a = (S.hazeAlpha ?? ({ 'very see-through': .07, 'see-through': .13, medium: .2, thick: .3 })[S.dustSee || 'see-through'] ?? .13) * Math.min(1, t * 6) * (1 - t);
     HZ.out[q] = HZ.d[o]; HZ.out[q + 1] = HZ.d[o + 1] + sz * .3; HZ.out[q + 2] = HZ.d[o + 2]; HZ.out[q + 3] = sz; HZ.out[q + 4] = HZ.d[o + 9] * lit; HZ.out[q + 5] = HZ.d[o + 10] * lit; HZ.out[q + 6] = HZ.d[o + 11] * lit; HZ.out[q + 7] = a; }
   gl.useProgram(HZ.prog.p); gl.uniformMatrix4fv(HZ.prog.U.uVP, false, VP); gl.uniform1f(HZ.prog.U.uPx, gl.drawingBufferHeight * 1.2);
   gl.bindVertexArray(HZ.vao); gl.bindBuffer(gl.ARRAY_BUFFER, HZ.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, HZ.out, 0, HZ.n * 8);
