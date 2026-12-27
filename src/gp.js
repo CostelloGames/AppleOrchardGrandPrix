@@ -4,7 +4,7 @@
 const GP_POINTS = [0, 10, 8, 6, 5, 4, 3, 2, 1];
 const GP_CUPS = [
   { id: 'gp1', name: 'THE FIRST GRAND PRIX', world: 'farm', twist: 'Rookie cup. Two laps a race, and the last-placed truck goes home after every race.',
-    races: [['Speedway', 'Orchard (original)', 13], ['Figure eight', 'Autumn', 15.5], ['Ridge sprint', 'Desert', 17.4]], ai: 5, skill: [300, 380, 460], laps: 2, need: 18, speed: 16, wx: ['dry', 'dry', 'dry'] },
+    races: [['Speedway', 'Beach', 13], ['Figure eight', 'Autumn', 15.5], ['Ridge sprint', 'Desert', 17.4]], ai: 5, skill: [300, 380, 460], laps: 2, need: 18, speed: 16, wx: ['dry', 'dry', 'dry'] },
   { id: 'gp2', name: 'THE SECOND GRAND PRIX', world: 'farm', twist: 'Storm cup. The rain gets heavier every race, and the final runs at sundown.',
     races: [['Big oval', 'Snow', 12.5], ['Whoopsie Daisy', 'Arizona', 15.5], ['Big Air', 'Candy land', 17.8]], ai: 6, skill: [500, 580, 660], laps: 3, need: 20, speed: 17.5, wx: ['light', 'rain', 'downpour'] },
   { id: 'gp3', name: 'THE APPLE ORCHARD GRAND PRIX', world: 'island', twist: 'Island hopping. A new island every race, ending with the Grand tour: one huge lap of the whole island.',
@@ -84,3 +84,8 @@ function gpTargetQuiet(ci, k) { const c = gpState().cups[GP_CUPS[ci].id]; return
     const d = document.createElement('div'); d.innerHTML = gpInfoHtml(); (h || p.firstChild).after(d.firstChild); }; }
 /* back from a world switch (the island cup and back): open the cup page */
 { const r = store.get('gpResume', null); if (r) { store.set('gpResume', null); GP.cup = r.ci; GM.page = 'gpcup'; GP.msg = 'Ready. Press GO.'; } }
+
+/* a cup's races always run in their own look, whatever look you've picked (and whatever restart got you there) */
+{ const o = raceMenuGo; raceMenuGo = function () { if (GP.ev) { const i = RT_MAPS.findIndex(m => m.name === GP.ev.look); if (i >= 0 && +(S.raceMap ?? 0) !== i) setS('raceMap', i); } return o.apply(this, arguments); }; }
+/* one time: the original Orchard look stops coming back on the farm: the Beach instead */
+try { if (!store.get('looksV3', 0)) { store.set('looksV3', 1); const o = RT_MAPS.findIndex(m => m.name === 'Orchard (original)'), bch = RT_MAPS.findIndex(m => m.name === 'Beach'); if (bch >= 0 && +(S.raceMap ?? 0) === o && worldNow() === 'farm') setS('raceMap', bch); } } catch (e) { }
