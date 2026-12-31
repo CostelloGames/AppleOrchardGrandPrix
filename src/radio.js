@@ -17,3 +17,7 @@ function radioNext(d = 1) { const a = radioAudio(); RADIO.i = (RADIO.i + d + RAD
 addEventListener('keydown', e => { if (e.code === 'KeyN' && RADIO.btn && RADIO.btn.style.display !== 'none') radioNext(1); });
 setInterval(() => { const b = RADIO.btn; if (!b) return; let n = RADIO.nb; if (!n) { n = RADIO.nb = document.createElement('button'); n.textContent = '\u23ED'; n.title = 'Next song (N)'; n.style.cssText = b.style.cssText; n.style.left = ''; n.onclick = e => { e.stopPropagation(); radioNext(1); }; document.body.append(n); }
   const r = b.getBoundingClientRect(); n.style.left = (r.right + 6) + 'px'; n.style.display = b.style.display; }, 300);
+/* a different song, picked at random, at the start of every race (never the one that just played) */
+setInterval(() => { const R = typeof RALLY !== 'undefined' && RALLY.race; const st = R && R.st, fresh = R && (R !== RADIO.lastR || (st === 'count' && RADIO.lastSt !== 'count')); RADIO.lastSt = st; if (!fresh || (typeof REPLAY !== 'undefined' && REPLAY.on)) return; RADIO.lastR = R;
+  const n = RADIO.songs.length; if (n < 2) return; let j = RADIO.i; while (j === RADIO.i) j = Math.floor(Math.random() * n); RADIO.i = j;
+  const a = radioAudio(), was = !a.paused; radioLoad(); try { a.currentTime = 0; } catch (e) { } RADIO.shown = ''; if (was) a.play().catch(() => { }); }, 250);
