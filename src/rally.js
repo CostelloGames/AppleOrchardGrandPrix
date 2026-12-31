@@ -326,7 +326,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
           const qy = Q.axis([0, 1, 0], Math.atan2(p.n[1] * sd, -p.n[0] * sd)), L = (lp, h2, col) => mbBox(b, V.add([fx, fy, fz], Q.rot(qy, lp)), h2, col, 10, null, pp => Q.rot(qy, pp));
           L([0, stand ? .4 : .2, 0], [.09, stand ? .4 : .2, .17], [52, 58, 80]); const by = stand ? 1.05 : .75; L([0, by, 0], [.1, .27, .19], shirt); L([0, by + .42, 0], [.11, .13, .1], skin);
           if (stand) for (const s2 of [-1, 1]) L([0, by + .5, s2 * .26], [.05, .24, .05], shirt); } }
-      if (i % 4 === 0) { const o = hw + 9.5, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o; addObst({ x, z, y: groundH(x, z), r: 3, h: 3 }); } } }
+      if (i % 4 === 0 && typeof RACE === 'undefined') { const o = hw + 9.5, x = p.x + p.n[0] * sd * o, z = p.z + p.n[1] * sd * o; addObst({ x, z, y: groundH(x, z), r: 3, h: 3 }); } } }   /* (an unseen post behind the crowd: not in the racing game, where it was an invisible wall off the course) */
   }
 
 /* --- racing it: start line, countdown, laps, best times, wrong-way warning --- */

@@ -134,6 +134,8 @@ function raceMenuPad() { if (!MENU.open || (typeof GM !== 'undefined' && GM.show
 /* left out of the racing game altogether: the farm buildings, the test lot, the people standing at the farms, the cargo models and the tree models */
 buildPlaces = function () { return null; }; buildLotMesh = function () { return null; }; addPeople = function () {}; buildCargoMeshes = function () { return {}; };
 { const t = buildTrees; buildTrees = function () { return RACE.trees ? t() : null; }; }
+/* trees and clutter this build doesn't draw can't be hit either (they were invisible walls off the course) */
+{ const tn = treesNear; treesNear = function (x, z) { return RACE.trees ? tn(x, z) : []; }; }
 /* The speed test: how long this computer's graphics chip really takes to draw one frame, and how much of that each part is.
    It draws the view behind the menu over and over, waiting for the chip to finish each time, first whole and then with one part left out.
    Nothing here runs during a race. */

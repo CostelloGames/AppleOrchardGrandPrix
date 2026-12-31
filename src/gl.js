@@ -748,7 +748,7 @@ const POST_FS = `
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
   uniform float uPaintGl; uniform float uMaxL; uniform float uAOon; uniform sampler2D uAOtex; uniform mat4 uAOvp; uniform vec2 uAOrange; uniform float uAOtx; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
-  uniform float uCab; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
+  uniform float uCab; uniform float uSatG; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
   vec3 wpos(vec2 uv, float d){ vec4 p = uIVP * vec4(uv*2.-1., d*2.-1., 1.); return p.xyz/p.w; }
@@ -1033,4 +1033,5 @@ const POST_FS = `
     if (uRays > 0. && uSunUV.z > 0.) { vec2 dv = uSunUV.xy - vUV; float gr = 0., jj = h2(gl_FragCoord.xy + fract(uTime) * 7.);
       for (int s = 0; s < 28; s++) { vec2 q = vUV + dv * ((float(s) + jj) / 28.); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue; gr += texture(uD, q).r >= 1. ? 1. : 0.; }
       float fall = exp(-length((vUV - uSunUV.xy) * vec2(uRes.x / uRes.y, 1.)) * 1.25); col += uSunGlowC * 1.4 * (gr / 28.) * fall * uRays * uSunUV.z * (1. - .7 * uCloud); }
+    { float lum = dot(col, vec3(.299, .587, .114)); col = max(vec3(0.), mix(vec3(lum), col, uSatG)); }   /* the colour setting: 1 = as drawn, more = richer */
     o = vec4(col * uDark, 1.); }`;
