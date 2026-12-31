@@ -58,11 +58,11 @@ function gmDraw() { const el = GM.el; if (!el) return; const it = gmItems(); GM.
 function gmMove(d) { const it = gmItems(); GM.sel = (GM.sel + d + it.length) % it.length; const x = it[GM.sel]; if (GM.page === 'tracks' && !x.look && !x.sm) x.f(); else gmDraw(); }
 function gmPick() { const x = gmItems()[GM.sel]; if (x) (x.go || x.f)(); }
 function gmBack() { if (GM.page !== 'main') gmPage('main'); }
-addEventListener('keydown', e => { if (!GM.show) return; const k = e.code; if (k === 'ArrowDown') gmMove(1); else if (k === 'ArrowUp') gmMove(-1); else if (k === 'Enter' || k === 'Space') gmPick(); else if (k === 'Escape' || k === 'Backspace') gmBack(); else return; e.preventDefault(); e.stopPropagation(); }, true);
+addEventListener('keydown', e => { if ((typeof LU !== 'undefined' && LU.on) || (typeof SCENE !== 'undefined' && SCENE.on) || !GM.show) return; const k = e.code; if (k === 'ArrowDown') gmMove(1); else if (k === 'ArrowUp') gmMove(-1); else if (k === 'Enter' || k === 'Space') gmPick(); else if (k === 'Escape' || k === 'Backspace') gmBack(); else return; e.preventDefault(); e.stopPropagation(); }, true);
 function gmPad() { const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return; const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ay = gp.axes[1] || 0,
     now = { up: b(12) || ay < -.6, down: b(13) || ay > .6, go: b(0), back: b(1) }, was = GM.pad; GM.pad = now;
   if (now.down && !was.down) gmMove(1); if (now.up && !was.up) gmMove(-1); if (now.go && !was.go) gmPick(); if (now.back && !was.back) gmBack(); }
 
 /* the map look, right on the game menu: ◀ ▶ (or left/right on it) steps through every look */
 function gmLook(d) { const n = RT_MAPS.length; let i = +(S.raceMap ?? 0); for (let k = 0; k < n; k++) { i = ((i + d) % n + n) % n; if (!RT_MAPS[i].hidden) break; } setS('raceMap', i); gmDraw(); }
-addEventListener('keydown', e => { if (!GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(-1); else if (e.code === 'ArrowRight') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(1); else return; e.preventDefault(); e.stopPropagation(); }, true);
+addEventListener('keydown', e => { if ((typeof LU !== 'undefined' && LU.on) || (typeof SCENE !== 'undefined' && SCENE.on) || !GM.show) return; const x = gmItems()[GM.sel]; if (!x || !x.look) return; if (e.code === 'ArrowLeft') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(-1); else if (e.code === 'ArrowRight') (x.gfx ? gmGfx : x.sun ? gmSun : x.wx ? gmWx : gmLook)(1); else return; e.preventDefault(); e.stopPropagation(); }, true);

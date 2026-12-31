@@ -310,7 +310,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
     for (let n = -1; n <= 1; n++) { const o = hw + 1.4, x = p.x + p.n[0] * sd * o + p.t[0] * n * 1.3, z = p.z + p.n[1] * sd * o + p.t[1] * n * 1.3, y = groundH(x, z); const bale = { kind: 'bale', x, z, y, yaw: yawOf(p.t) }; if (typeof brkTake === 'function' && brkTake(bale)) continue; rallyBale(b, bale); addObst({ x, z, y, r: .7, h: .9 }); } }
   /* the crowd: little blocky people facing the road, some cheering */
   RALLY.props = (RALLY.props || []);   /* where the spectators and boards stand, so a camera can be put where none of them is in its way */
-  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
+  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]) + (RALLY.crowd = RALLY.crowd || []).push([x, z, 1.4, RALLY.course && RALLY.course.id]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
     const shirt = pal[Math.floor(R() * pal.length)], pants = R() < .5 ? [52, 58, 80] : [70, 62, 52], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], sc = .9 + R() * .2, pose = R();
     const q = Q.axis([0, 1, 0], face), L = (lp, hh, col) => mbBox(b, V.add([x, y, z], Q.rot(q, lp.map(v => v * sc))), hh.map(v => v * sc), col, 10, null, pp => Q.rot(q, pp));
     L([0, .42, -.11], [.07, .42, .07], pants); L([0, .42, .11], [.07, .42, .07], pants); L([0, 1.12, 0], [.1, .3, .19], shirt); L([0, 1.58, 0], [.11, .13, .1], skin);
@@ -320,7 +320,7 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
   if (RALLY.course.stands) { let cx = 0, cz = 0; for (const p of P) { cx += p.x; cz += p.z; } cx /= M; cz /= M; const SG = [[176, 172, 164], [156, 152, 146]];
     for (let i = 0; i < M; i += 2) { const p = P[i], q = P[(i + 2) % M], sd = Math.hypot(p.x + p.n[0] - cx, p.z + p.n[1] - cz) > Math.hypot(p.x - p.n[0] - cx, p.z - p.n[1] - cz) ? 1 : -1, yaw = yawOf(p.t);
       if (rallyDs(p.s, P[RALLY.startIdx].s) < 8) continue;   /* a gap at the start line */
-      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28;
+      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28; (RALLY.crowd = RALLY.crowd || []).push([x, z, 2.4, RALLY.course && RALLY.course.id]);
         box([x, g + hh, z], [2.15, hh, .56], SG[t % 2], 10, yaw);
         for (let f = -1; f <= 1; f += 2) if (R() < .72) { const fx = x + p.t[0] * f * .9, fz = z + p.t[1] * f * .9, fy = g + hh * 2, shirt = pal[Math.floor(R() * pal.length)], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], stand = R() < .35;
           const qy = Q.axis([0, 1, 0], Math.atan2(p.n[1] * sd, -p.n[0] * sd)), L = (lp, h2, col) => mbBox(b, V.add([fx, fy, fz], Q.rot(qy, lp)), h2, col, 10, null, pp => Q.rot(qy, pp));
