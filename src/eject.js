@@ -354,3 +354,7 @@ function ejCutCam() { const C = EJ.cut; if (!C || REPLAY.on) return false; if (T
   if (!C.p || TIME - C.t0 < .05) { C.p = tp; C.a = ta; } else { C.p = V.add(V.mul(C.p, k), V.mul(tp, 1 - k)); C.a = V.add(V.mul(C.a, k), V.mul(ta, 1 - k)); }
   CAM.pos = C.p; CAM.at = C.a; CAM.up = up; CAM.fov = 50;   /* out on the bonnet, looking in through the windscreen */ return true; }
 frameStep('post', 'eject cutaway', () => { try { ejCutCam(); } catch (e) { EJ.cut = null; } });
+
+/* during a reaction shot (the cut to another driver), any other truck right up against the camera is faded out of the picture instead of
+   filling it as a big blank block; trucks a few metres off are drawn as normal */
+function ejCutBlock(B) { if (typeof EJ === 'undefined' || !EJ.cut || !B || !CAM.pos) return 0; const d = V.len(V.sub(B.x, CAM.pos)); return clamp((4.6 - d) / 1.6, 0, 1); }
