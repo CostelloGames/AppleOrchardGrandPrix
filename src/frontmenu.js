@@ -76,14 +76,16 @@ function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val
   out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
   out.push(st('RIDER', S.bikeRiderLook === 'sprite' ? 'MY DRIVER (FACE)' : 'HELMET', d => { setS('bikeRiderLook', S.bikeRiderLook === 'sprite' ? 'helmet' : 'sprite'); gmDraw(); }));
   const physics=S.bikeArcade===false ? 'TYRE SIM' : S.bikeFlat ? 'FLAT TRACK' : 'ARCADE (MX STYLE)';
-  out.push(st('PHYSICS', physics, d => {
-    const mode=fmCycle(['ARCADE (MX STYLE)','FLAT TRACK','TYRE SIM'],physics,d);
+  const modes=['FLAT TRACK','ARCADE (MX STYLE)','TYRE SIM'];
+  const selectMode=mode=>{
     TRUCK.flatBars=undefined; TRUCK.flatTurn=TRUCK.flatSlip=0;
     setS('bikeFlat',mode==='FLAT TRACK'); setS('bikeArcade',mode!=='TYRE SIM'); gmDraw();
-  }));
-  if(physics==='FLAT TRACK') out.push({...st('COUNTERSTEER',Math.round(counterGain()*100)+'%',d=>{
+  };
+  const handling=modes.map(mode=>({t:(physics===mode?'✓ ':'')+mode,sm:1,f:()=>selectMode(mode)}));
+  if(physics==='FLAT TRACK') handling.splice(1,0,{...st('COUNTERSTEER',Math.round(counterGain()*100)+'%',d=>{
     setS('bikeCounter',clamp(Math.round(counterGain()*100)+5*d,0,200)); gmDraw();
   }),counter:true});
+  out.unshift(...handling);
   out.push(st('CAN FALL OFF THE BIKE', S.bikeFalls === true ? 'YES' : 'NO', d => { setS('bikeFalls', S.bikeFalls !== true); gmDraw(); }));
   out.push(st('FLIES THROUGH THE AIR WHEN HE FALLS', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
@@ -99,7 +101,7 @@ function bikeTuneDraw() { let el = BT.el; if (!el) { el = BT.el = document.creat
   for (const x of bikeItems()) { if (/START RACE|◀ BACK/.test(x.t)) continue; const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0';
     const [lab, ...rest] = x.t.split(': '), mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:bold 13px ui-monospace,monospace;background:#26283c;color:#ffd23a;border:1px solid #555;border-radius:6px;padding:3px 9px;cursor:pointer'; b.onclick = e => { e.stopPropagation(); f(); bikeTuneDraw(); }; return b; };
     const l = document.createElement('span'); l.textContent = lab; l.style.cssText = 'flex:1;opacity:.8'; r.append(l);
-    if (x.step) { r.append(mk('◀', () => x.step(-1))); const v = document.createElement('span'); v.textContent = rest.join(': '); v.style.cssText = 'min-width:90px;text-align:center'; r.append(v); r.append(mk('▶', () => x.step(1))); } else r.append(mk('DO IT', () => x.f()));
+    if (x.step) { r.append(mk('◀', () => x.step(-1))); const v = document.createElement('span'); v.textContent = rest.join(': '); v.style.cssText = 'min-width:90px;text-align:center'; r.append(v); r.append(mk('▶', () => x.step(1))); } else r.append(mk(x.t.startsWith('✓') ? 'ACTIVE' : 'SELECT', () => x.f()));
     el.append(r); if(x.counter) el.append(counterSlider(r.querySelectorAll("span")[1])); }
   const c = document.createElement('div'); c.style.cssText = 'opacity:.5;font-size:11px;margin-top:6px'; c.textContent = 'U or 🏍 TUNE to close'; el.append(c); }
 function bikeTuneToggle(v) { BT.on = v === undefined ? !BT.on : v; bikeTuneDraw(); }
