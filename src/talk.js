@@ -35,29 +35,10 @@ frameStep('post', 'truck talk', dt => { if (TALK.codec) { TALK.codec.t += dt; if
   for (const A of AIS) if (place[A.n] !== undefined) TALK.lastPlace[A.n] = place[A.n];
   if (!TALK.cur && cand.length && Math.random() < .004) talkSay(cand[Math.floor(Math.random() * cand.length)], 'chat'); });
 /* drawing: the bubble at the projected spot, in its shape, popping in and out */
-function talkDraw() { let cv = TALK.cv; const c = TALK.cur; if (!c && !TALK.codec) { if (cv) cv.style.display = 'none'; return; }
+function talkDraw() { let cv = TALK.cv; if (!TALK.codec) { if (cv) cv.style.display = 'none'; return; }
   if (!cv) { cv = TALK.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:13;pointer-events:none'; document.body.append(cv); }
   const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
-  cv.style.display = 'block'; talkCodec(g, W, H); if (!c) return;
-  const B = c.A.body; if (!B || !CAM.vp) return; const p = c.pin ? c.p0 : [B.x[0], B.x[1] + 2.6, B.x[2]], q = M4.xform(CAM.vp, p); if (q[3] <= .1) return; const sx = (q[0] * .5 + .5) * W, sy = (.5 - q[1] * .5) * H, dist = V.len(V.sub(p, CAM.pos)), k = clamp(30 / Math.max(8, dist), .55, 1.35);
-  /* pop: overshoot in, shrink out */
-  const t = c.t, inK = t < .25 ? 1.25 * Math.sin(t / .25 * Math.PI / 2) - .25 * Math.sin(t / .25 * Math.PI) : 1, outK = t > c.dur - .2 ? Math.max(0, (c.dur - t) / .2) : 1, sc = k * inK * outK; if (sc <= .01) return;
-  const big = c.style === 'spiky' || c.style === 'jagged', fs = Math.round((big ? 22 : c.style === 'small' ? 14 : 17) * sc * Math.min(1.4, H / 700));
-  g.font = big ? `900 ${fs}px Impact, 'Arial Black', sans-serif` : c.style === 'cloud' ? `italic 700 ${fs}px 'Trebuchet MS', 'Comic Sans MS', sans-serif` : `800 ${fs}px 'Trebuchet MS', 'Comic Sans MS', sans-serif`;
-  const tw = g.measureText(c.text).width, bw = tw + fs * (big ? 1.6 : 1.1), bh = fs * (big ? 2.2 : 1.8);
-  let cx = sx + (c.pin ? 0 : bw * .15), cy = sy - bh * .9; if (c.style === 'spiky') { cx += Math.sin(t * 60) * 2.5; cy += Math.cos(t * 53) * 2; }
-  if (c.style === 'jagged') { cx += Math.sin(t * 30) * 4; }
-  g.lineWidth = Math.max(2, 3 * sc); g.strokeStyle = '#111'; g.lineJoin = 'round';
-  const fill = { spiky: '#fff36a', jagged: '#ffffff', cloud: '#d9dde4', round: '#ffffff', small: 'rgba(255,255,255,.92)' }[c.style];
-  g.beginPath();
-  if (c.style === 'spiky' || c.style === 'jagged') { const N = c.style === 'spiky' ? 16 : 22; for (let i = 0; i <= N * 2; i++) { const a = i / (N * 2) * 6.283, r = i % 2 ? 1 : (c.style === 'spiky' ? 1.32 : 1.16 + .1 * Math.sin(i * 7.3)); g.lineTo(cx + Math.cos(a) * bw * .55 * r, cy + Math.sin(a) * bh * .55 * r); } }
-  else if (c.style === 'cloud') { const N = 9; for (let i = 0; i < N; i++) { const a = i / N * 6.283, x = cx + Math.cos(a) * bw * .46, y = cy + Math.sin(a) * bh * .42; g.moveTo(x + bh * .32, y); g.arc(x, y, bh * .32, 0, 6.283); } g.moveTo(cx + bw * .46, cy); g.ellipse(cx, cy, bw * .46, bh * .42, 0, 0, 6.283); }
-  else { g.ellipse(cx, cy, bw * .55, bh * .55, 0, 0, 6.283); }
-  g.fillStyle = fill; g.fill(); g.stroke();
-  /* the tail: a pointer for speech, little puffs for a thought */
-  if (c.style === 'cloud') { for (let i = 1; i <= 2; i++) { const f = i / 3; g.beginPath(); g.arc(cx + (sx - cx) * f, cy + bh * .45 + (sy - cy - bh * .45) * f, bh * (.14 - i * .035), 0, 6.283); g.fillStyle = fill; g.fill(); g.stroke(); } }
-  else { const bx = cx - bw * .12, by = cy + bh * .42; g.beginPath(); g.moveTo(bx - fs * .4, by - 2); g.lineTo(sx, sy); g.lineTo(bx + fs * .4, by - 2); g.fillStyle = fill; g.fill(); g.stroke(); g.beginPath(); g.moveTo(bx - fs * .4 + 2, by - 3); g.lineTo(bx + fs * .4 - 2, by - 3); g.strokeStyle = fill; g.lineWidth = Math.max(3, 4 * sc); g.stroke(); g.strokeStyle = '#111'; }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c.style === 'spiky' ? '#c8140c' : '#111'; if (c.style === 'spiky') { g.save(); g.translate(cx, cy); g.rotate(-.06); g.fillText(c.text, 0, 1); g.restore(); } else g.fillText(c.text, cx, cy + 1); }
+  cv.style.display = 'block'; talkCodec(g, W, H); }
 
 /* the little screen: a framed, scan-lined picture of him in his cab, mouth going, his nickname and the grudge count under it */
 /* his race number and his truck's paint, for the corner of the rivalry window, so you know which truck it was */

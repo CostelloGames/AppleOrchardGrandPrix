@@ -129,6 +129,8 @@ function raceMenuShow() { MENU.open = true; MENU.el.style.display = 'flex'; MENU
 function raceMenuGo() { if (!MENU.open) return; MENU.open = false; if (MENU.map2) MENU.map2.style.display = 'none'; MENU.busy = true; clearInterval(MENU.timer); MENU.el.style.display = 'none'; MENU.back.style.display = ''; if (CAM.force && CAM.force.menu) CAM.force = null;
   try { audioStart(); } catch (e) {}
   setS('rallyLaps', MENU.laps); setS('aiOn', MENU.ai !== '0'); if (MENU.ai !== '0') setS('aiCount', MENU.ai);
+  if (COURSES[MENU.i]) setS('rallyCourse', COURSES[MENU.i].name);
+  if (!TRUCK.bike) { setS('camMode','cab'); CAM.oyaw = CAM.opitch = 0; }
   try { startRallyRace(); } finally { MENU.busy = false; } }
 /* a controller works the menu: up and down choose, the bottom face button (Cross) starts. Only polled while the menu is open */
 function raceMenuPad() { if (!MENU.open || (typeof GM !== 'undefined' && GM.show)) return; const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p); if (!gp) return;

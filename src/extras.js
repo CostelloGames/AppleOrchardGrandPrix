@@ -191,9 +191,10 @@ function extrasList(K, near) { const nm = RALLY.course.name + '|x|' + (near ? 'n
     return out; })(); return SCEN.lists[nm]; }
 function sceneryExtras(b, K) { if (S.raceExtras === false) return; const kind = K.scen ? K.scen.k : '', icons = XLOOK[K.name] || XKIND[kind]; if (!icons) return; const C = (K.scen && K.scen.c) || {}, near = !!XNEAR[kind];
   const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99;
-  XDESERT.towers.length = 0; for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const R = rng(T.seed), ic = XI[xDesertPick(K, T, icons[Math.floor(R() * icons.length)])], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
+  XDESERT.towers.length = 0; for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const start=b.p.length, R = rng(T.seed), ic = XI[xDesertPick(K, T, icons[Math.floor(R() * icons.length)])], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); ic((pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }, R2, C, 0); }
-    if (T._ranch) { T._ranch = false; for (const [nm, dx, dz] of [['shed', 9, 4], ['rv', -6, 11]]) { const x = T.x + Math.cos(a0) * dx - Math.sin(a0) * dz, z = T.z + Math.sin(a0) * dx + Math.cos(a0) * dz; if (rallyDist(x, z) < 18) continue; const y = groundH(x, z), R3 = rng(T.seed + 7); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; XI[nm]((pts, col, off, mt) => { scPoly(b, x, y - .05, z, a, s * .9, pts, col, off, mt); if (off) scPoly(b, x, y - .05, z, a, s * .9, pts, col, -off, mt); }, rng(T.seed + 7), C, 0); } } } } }
+    brkScenery(b,start,T);
+    if (T._ranch) { T._ranch = false; for (const [nm, dx, dz] of [['shed', 9, 4], ['rv', -6, 11]]) { const x = T.x + Math.cos(a0) * dx - Math.sin(a0) * dz, z = T.z + Math.sin(a0) * dx + Math.cos(a0) * dz; if (rallyDist(x, z) < 18) continue; const y = groundH(x, z), sub=b.p.length; for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; XI[nm]((pts, col, off, mt) => { scPoly(b, x, y - .05, z, a, s * .9, pts, col, off, mt); if (off) scPoly(b, x, y - .05, z, a, s * .9, pts, col, -off, mt); }, rng(T.seed + 7), C, 0); } brkScenery(b,sub,{x,y,z}); } } } }
 
 /* Arizona: saguaros, banded red-rock buttes and hoodoos, low desert scrub */
 SC_KINDS.arizona = function (b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.14;
