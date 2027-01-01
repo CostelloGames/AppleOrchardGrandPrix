@@ -65,8 +65,8 @@ function recapEdit(rec) { if (!store.get('recapTests2', 0)) { store.set('recapTe
   const heads = STUDIO.cams.filter(c => c.group === 'headon' && c.span), onRun = (c, t) => { for (let k = 0; k < N; k++) { const p = pos(k, t), A = RALLY.path[c.span[0]], B = RALLY.path[c.span[1]], ab = [B.x - A.x, B.z - A.z], L2 = ab[0] * ab[0] + ab[1] * ab[1], u = ((p[0] - A.x) * ab[0] + (p[2] - A.z) * ab[1]) / L2; if (u > -.15 && u < .55) return true; } return false; };
   const crowd = STUDIO.cams.filter(c => c.group === 'crowd'), passing = t => crowd.find(c => { for (let k = 0; k < N; k++) { const p = RALLY.path[c.at], q = pos(k, t + .8); if (Math.hypot(q[0] - p.x, q[2] - p.z) < 10) return true; } return false; });
   const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++; if (hash1(n * 5.9 + 2) < .6) { const pc = panNear(L, t); if (pc) return pc.id; }   /* a panning tripod near the leader, nearly half the time */ if (r > .75) { const cr = passing(t); if (cr) return cr.id; }   /* over the spectators' shoulders as a truck blasts past */ if (r < .45) { const h = heads.find(c => onRun(c, t)); if (h) return h.id; }   /* trucks coming up a straight: the head-on long lens */
-    if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
-    if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
+    if (r < .3) return hash1(n * 3.1) < .5 ? cams[L].side.id : cams[L].hood.id; if (r < .68) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
+    if (r < .76) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
   for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1, fixed: true }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
   /* a long lens following "the nearest truck" swings round when a different truck becomes the nearest: never let it. At that moment cut instead,
      to the camera on the side of the truck it would have swung to */
@@ -207,15 +207,17 @@ setInterval(() => { if (!RECAP.on) return; if (!REPLAY.on) { recapEnd('menu'); r
 /* ===== the classic recap: the very first version of the recap's editing, back by request (switch: Settings > "Recap: classic edit", on by default;
    off = the later broadcast-rules edit above). Same cameras and order of moments as the first build: ejections, big hits, jumps, passes,
    filled with the leader's chase cam, trackside cameras, the helicopter and the cabs of drivers fighting each other. ===== */
-function recapCam0(type, name, k, set) { const have = STUDIO.cams.find(c => c.auto && c.name === name); if (have) return have; const c = camDefaults(type); c.car = k; set(c); camAdd(c, name); c.slot = -1; c.auto = true; return c; }
+function recapCam0(type, name, k, set) { const have = STUDIO.cams.find(c => c.auto && c.name === name); if (have) { if (type === 'rigid' && have.type !== 'rigid') { have.type = 'rigid'; have.stab = { mode: 'rigid', amt: .7, resp: .35 }; } return have; } const c = camDefaults(type); c.car = k; set(c); camAdd(c, name); c.slot = -1; c.auto = true; return c; }
 function recapCamsFor0(k) { const dir = (c, d) => { c.yaw = Math.atan2(d[2], d[0]); c.pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])); };
   return {
     chase: recapCam0('chase', 'Classic · chase ' + k, k, c => { }),
     cab: recapCam0('rigid', 'Classic · eyes ' + k, k, c => { c.pos = [.4, 1.6, -.4]; dir(c, [1, -.04, 0]); c.lens.fov = 70; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; }),   /* what the driver sees: his eyes, out through the windscreen */
     cabBack: recapCam0('rigid', 'Classic · eyes looking back ' + k, k, c => { c.pos = [.4, 1.6, -.4]; dir(c, [-1, -.04, .05]); c.lens.fov = 70; c.fx.shake = true; c.fx.shakeAmt = .5; c.fx.blur = false; c.ground.clear = .05; }),   /* the driver turned round (R3) */
-    wheel: recapCam0('gimbal', 'Classic · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
-    rear: recapCam0('gimbal', 'Classic · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
+    wheel: recapCam0('rigid', 'Classic · wheel ' + k, k, c => { c.pos = [.25, .5, -1.45]; c.yaw = .36; c.pitch = -.04; c.lens.fov = 74; c.ground.clear = .22; c.fx.lens = true; c.fx.lensAmt = 1; }),
+    rear: recapCam0('rigid', 'Classic · rear ' + k, k, c => { c.pos = [-1.7, .55, 1.25]; dir(c, [-1, -.02, .06]); c.lens.fov = 78; c.ground.clear = .22; }),
     side: recapCam0('rigid', 'Classic · side ' + k, k, c => { c.pos = [-.9, 1.3, 1.3]; dir(c, [1, -.06, -.13]); c.lens.fov = 70; c.fx.shakeAmt = .6; c.ground.clear = .1; }),
+    /* bolted out on his bonnet, looking back in through the windscreen at his face: his reaction */
+    face: recapCam0('rigid', 'Classic · face ' + k, k, c => { c.pos = [2.7, 2.1, -.3]; dir(c, [-2.82, -.4, .32]); c.lens.fov = 40; c.fx.shake = true; c.fx.shakeAmt = .35; c.fx.blur = false; c.ground.clear = .05; }),
     heli: recapCam0('orbit', 'Classic · helicopter ' + k, k, c => { c.orbit = { r: 55, h: 32, speed: 7, dir: 1, phase: k }; c.lens.fov = 24; c.stab.amt = .9; }) }; }
 /* read the race and cut it */
 function recapEdit0(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cams = []; for (let k = 0; k < N; k++) cams.push(recapCamsFor0(k));
@@ -238,19 +240,25 @@ function recapEdit0(rec) { const D = recDur(rec), N = rec.n, F = rec.frames, cam
   const shots = [], free = (a, b) => a >= 0 && b <= D && shots.every(s => b <= s.a || a >= s.b), put = (a, b, cam, spd) => { a = Math.max(0, a); b = Math.min(D, b); if (b - a > .4 && free(a, b)) { shots.push({ a, b, cam, spd }); return true; } return false; };
   for (const e of ev) { const C = cams[e.k];
     if (e.kind === 'eject') { const w = nearestTo(e.k, e.t, 35), fl = Math.min(3, e.tl + .5);
-      if (free(e.t - 1.3, e.t + fl + 1.6)) { const wc = w >= 0 ? (behindOf(w, e.k, e.t) ? cams[w].cabBack : cams[w].cab) : null; if (w >= 0) put(e.t - 1.3, e.t, wc.id); else put(e.t - 1.3, e.t, C.chase.id); if (ejCam) { put(e.t, e.t + 1.2, ejCam.id, .5); put(e.t + 1.2, e.t + fl, ejCam.id); } if (w >= 0) put(e.t + fl, e.t + fl + 1.6, wc.id); } }
-    else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); if (w >= 0) put(e.t + 1.4, e.t + 2.8, (behindOf(w, e.k, e.t) ? cams[w].cabBack : cams[w].cab).id); } }
+      if (free(e.t - 1.3, e.t + fl + 1.6)) { const wc = w >= 0 ? (behindOf(w, e.k, e.t) ? cams[w].cabBack : cams[w].cab) : null; if (w >= 0) put(e.t - 1.3, e.t, wc.id); else put(e.t - 1.3, e.t, C.chase.id); if (ejCam) { put(e.t, e.t + 1.2, ejCam.id, .5); put(e.t + 1.2, e.t + fl, ejCam.id); } if (w >= 0) put(e.t + fl, e.t + fl + 1.8, cams[w].face.id); } }
+    else if (e.kind === 'hit') { const w = nearestTo(e.k, e.t, 25); if (put(e.t - 1.4, e.t + .2, C.wheel.id)) { put(e.t + .2, e.t + 1.4, C.side.id, .5); put(e.t + 1.4, e.t + 2.8, C.face.id); if (w >= 0) put(e.t + 2.8, e.t + 4, cams[w].face.id); } }
     else if (e.kind === 'air') { const tc = trackNear(pos(e.k, e.t)); put(e.t - .8, e.t + 2.2, tc && V.len(V.sub(tc.pos, pos(e.k, e.t))) < 90 ? tc.id : C.heli.id); }
-    else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) put(e.t - 2.2, e.t + .8, cams[e.b].rear.id); }
+    else if (e.kind === 'pass' && e.b !== undefined && cams[e.b]) { if (put(e.t - 2.2, e.t + .8, cams[e.b].rear.id)) put(e.t + .8, e.t + 2.6, cams[e.b].face.id); } }
   /* the start and the finish */
   put(0, 4, cams[0].heli.id); put(D - 4, D, cams[0].chase.id);
   shots.sort((a, b) => a.a - b.a); const all = []; let t = 0, n = 0;
   const fillCam = t => { const L = leader(t), r = hash1(n * 7.3 + rec.n); n++;
-    if (r < .3) return cams[L].chase.id; if (r < .55) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
-    if (r < .7) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
+    /* mostly faces: the leader's, or a driver with someone right on him */
+    if (r < .4) { if (hash1(n * 3.1) < .5) return cams[L].face.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 15); if (w >= 0 && hash1(k + n * 1.7) < .6) return cams[k].face.id; } return cams[L].face.id; }
+    if (r < .55) return cams[L].chase.id; if (r < .68) { const tc = trackNear(pos(L, t)); if (tc) return tc.id; }
+    if (r < .76) return cams[L].heli.id; for (let k = 0; k < N; k++) { const w = nearestTo(k, t, 12); if (w >= 0 && hash1(k + n) < .7) return cams[k].cab.id; } return cams[L].side.id; };
   for (const s of shots.concat([{ a: D, b: D }])) { while (s.a - t > 1.2) { const len = Math.min(s.a - t, 3 + hash1(t * 1.7) * 2.5); all.push({ t, cam: fillCam(t), sub: -1 }); t += len; if (s.a - t < 1.2) break; } if (s.b > s.a) { const c = { t: s.a, cam: s.cam, sub: -1 }; if (s.spd) { c.spd = s.spd; c.ease = .35; } all.push(c); t = s.b; } }
   return all.filter((c, i, A) => i === 0 || c.cam !== A[i - 1].cam || c.spd !== A[i - 1].spd); }
 { const _re = recapEdit; recapEdit = function (rec) { return S.recapClassic !== false ? recapEdit0(rec) : _re(rec); }; }
 
 /* leaving the replay: first the end-of-race screens (YOU WON! / podium, payout, high scores), then whatever was picked */
 { const _end = recapEnd; recapEnd = function (how) { const R = RECAP.R; if (RECAP.on && R && R.after && !R.afterDone) { R.afterDone = true; RECAP.chain = true; if (RECAP.el) RECAP.el.style.display = 'none'; R.after(() => { RECAP.chain = false; _end(how); }); return; } return _end(how); }; }
+
+/* which truck the replay is looking at his face in right now (its glass is left out so he can be seen) */
+function recapFaceK() { if (typeof REPLAY === 'undefined' || !REPLAY.on || !STUDIO.cuts || STUDIO.mode !== 'program') return -1; let cur = null; for (const c of STUDIO.cuts) { if (c.t <= REPLAY.t) cur = c; else break; }
+  if (!cur) return -1; if (cur._fk === undefined) { const m = STUDIO.cams.find(x => x.id === cur.cam); cur._fk = m && /face/.test(m.name || '') ? m.car : -1; } return cur._fk; }
