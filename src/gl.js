@@ -922,7 +922,7 @@ const POST_FS = `
       // Warm direct sun and blue sky fill. Leave local lights and interiors alone.
       float clearDay = uDay * (1. - ind) * (1. - uStorm);
       base *= 1. + clearDay * mix(vec3(-.08, -.015, .065), vec3(.035, .005, -.045), vis);
-      float heat=0.;
+      float heat=0.; vec3 lavaDir=vec3(0.);
       if(uFire>.5){
         vec3 g=cross(dFdx(P),dFdy(P)), N=g/max(length(g),.00001);
         if(dot(N,V)>0.) N=-N;
@@ -931,6 +931,7 @@ const POST_FS = `
         vec4 mask=vec4(textureLod(uLavaMask,uv+vec2(offset,0.),3.).r,textureLod(uLavaMask,uv-vec2(offset,0.),3.).r,
                        textureLod(uLavaMask,uv+vec2(0.,offset),3.).r,textureLod(uLavaMask,uv-vec2(0.,offset),3.).r);
         vec3 flow=normalize(vec3(mask.x-mask.y,-.72,mask.z-mask.w));
+        lavaDir=flow;
         heat=(.26+.28*dot(mask,vec4(1.)))*(.92+.08*sin(uTime*3.+P.x*.25+P.z*.17))/(1.+ht*.008);
         base=vec3(.31,.285,.36)+vec3(1.4,.36,.065)*heat*(.31+max(0.,dot(N,flow)));
         vec3 rel=P-uNose;
@@ -967,6 +968,34 @@ const POST_FS = `
       if (mat != 50.) col += uRimC * rim * uRim * shine(mat) * (.5 + .5*alb.g/max(.2,alb.g)) * (vis * .7 + .3) * (1. - ind);
       // Directional silhouette for the driver, passengers and airborne sprite bodies.
       bool person=mat>=91. && mat<=95.;
+      // Sprite normals face the camera. Instead use the vehicle axes and
+      // project the incoming ray to the sloping windshield or a side window.
+      if(person){
+        vec3 upCab=cross(uSide,uDrive), rel=P-uNose;
+        vec3 local=vec3(dot(rel,uDrive)+2.45,dot(rel,upCab)+1.04,dot(rel,uSide));
+        vec3 sunCab=vec3(dot(uSun,uDrive),dot(uSun,upCab),dot(uSun,uSide));
+        float frontT=(1.188-local.x-.75*(local.y-1.346))/max(.001,sunCab.x+.75*sunCab.y);
+        float sideT=(.99-sign(sunCab.z)*local.z)/max(.001,abs(sunCab.z));
+        vec3 hit=local+sunCab*max(0.,min(frontT,sideT));
+        float openPane=smoothstep(1.26,1.42,hit.y)*(1.-smoothstep(1.75,1.94,hit.y));
+        float sunHit=openPane*smoothstep(-.04,.12,uSun.y)*(1.-uStorm)*(1.-.7*uCloud)
+          *smoothstep(-.12,.55,sunCab.x+.63*abs(sunCab.z));
+        {
+          float face=smoothstep(1.34,1.56,local.y)*(1.-smoothstep(1.98,2.13,local.y));
+          face*=1.-smoothstep(.38,.65,abs(local.x+.12));
+          face*=1.-smoothstep(.72,.94,abs(local.z));
+          float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
+          float exposure=face*clamp(sunHit+fireHit+lit,0.,1.);
+          // Three stops in linear light, then roll bright skin tones into white.
+          vec3 linear=pow(max(col,vec3(0.)),vec3(2.2));
+          vec3 key=mix(vec3(1.,.56,.28),vec3(1.,.91,.76),smoothstep(.03,.55,uSun.y));
+          vec3 tint=mix(key,vec3(1.,.32,.07),uFire*fireHit);
+          vec3 raised=linear*(1.+7.*tint);
+          vec3 excess=max(raised-.58,vec3(0.));
+          raised=min(raised,vec3(.58))+.42*excess/(.42+excess);
+          col=mix(col,max(col,pow(raised,vec3(1./2.2))),exposure);
+        }
+      }
       bool body=mat==1. || mat==2. || mat==3. || mat==4. || mat==89.;
       if((body || person) && uGoldenRim>0.){
         float facing=smoothstep(-.55,.92,dot(V,uSun));
@@ -995,6 +1024,7 @@ const POST_FS = `
             col+=vec3(1.,.74,.28)*uDay*(.38*spec+.25*contour*facing)*(.24+.76*vis);
           }
         }
+        if(mat==89.) strength*=1.+.32*facing;
         col+=gold*strength*(1.-.54*min(col,vec3(1.)));
         if(strength>.08) rim=max(rim,contour);
       }

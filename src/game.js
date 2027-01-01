@@ -661,6 +661,10 @@ function lightScene(gl,U) {
   gl.uniform1f(U.uGolden,az ? 1 : 0);
   gl.uniform1f(U.uFire,hell ? 1 : 0);
   gl.uniform1f(U.uGoldenRim,sv('rim')*(S.gfxMax?1.22:.8)*(hell?1:SKY.day));
+  const B=TRUCK.body;
+  gl.uniform3fv(U.uNose,B.toW(V.sub([2.45,1.04,0],B.com)));
+  gl.uniform3fv(U.uDrive,B.dirW([1,0,0]));
+  gl.uniform3fv(U.uSide,B.dirW([0,0,1]));
   if(!hell) { gl.uniform1i(U.uLavaMask,0); return; }
   gl.activeTexture(gl.TEXTURE12);
   {
@@ -680,10 +684,7 @@ function lightScene(gl,U) {
     }
     gl.bindTexture(gl.TEXTURE_2D,R.lavaMask);
     gl.uniform2f(U.uFireMap,MAP.size,y);
-    const B=TRUCK.body;
-    gl.uniform3fv(U.uNose,B.toW(V.sub([2.45,1.04,0],B.com)));
-    gl.uniform3fv(U.uDrive,B.dirW([1,0,0]));
-    gl.uniform3fv(U.uSide,B.dirW([0,0,1]));
+
   }
   gl.uniform1i(U.uLavaMask,12);
   gl.activeTexture(gl.TEXTURE0);
