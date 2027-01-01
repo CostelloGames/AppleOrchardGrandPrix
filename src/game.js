@@ -135,7 +135,10 @@ function press(ids) { if (ids.includes('switchVeh')) { switchVehicle(); ids = id
   if (id === 'gearUp' && TRUCK.manual) TRUCK.gear = Math.min(5, TRUCK.gear + 1); if (id === 'gearDown' && TRUCK.manual) TRUCK.gear = Math.max(1, TRUCK.gear - 1);
   if (id === 'load') loadOrUnload(); if (id === 'hitch') toggleHitch(); if (id === 'lights') { if (S.autoLights) setS('autoLights', false); setS('lights', !lightsOn()); }
   if (id === 'camera') { const M = ['near', 'chase', 'far', 'high', 'low', 'cab'], n = M[(M.indexOf(S.camMode) + 1) % M.length]; setS('camMode', n); CAM.oyaw = 0; CAM.opitch = 0; say('Camera: ' + n, 1); }
-  if (id === 'map') { const m = document.getElementById('map'); if (m.style.display === 'block') m.style.display = 'none'; else { drawMap(); m.style.display = 'block'; } }
+  // Consume the press in readPad as usual so holding Down across menu exit
+  // cannot open the map until the button is released and pressed again.
+  if (id === 'map' && !MENU.open && !GM.show && !BT.on && !GAR.on && !RECAP.on &&
+      !CC.on && !INTRO.on && !S.pause && !UI.dev?.offsetWidth) { const m = document.getElementById('map'); if (m.style.display === 'block') m.style.display = 'none'; else { drawMap(); m.style.display = 'block'; } }
   if (id === 'wipers') { const M = ['auto', 'on', 'off'], n = M[(M.indexOf(S.wiperMode || 'auto') + 1) % 3]; setS('wiperMode', n); say('Wipers: ' + n, 1); }
   if (id === 'park') { TRUCK.park = !TRUCK.park; if (TRUCK.park) TRUCK.reverse = false; say(TRUCK.park ? 'Park' : 'Drive', 1); }
   if (id === 'reset') resetTruck(); if (id === 'laneReset') restartLane(); if (id === 'telemetry') toggleTelemetry(); if (id === 'panel') UI.dev.style.display = UI.dev.style.display === 'none' ? '' : 'none'; if (id === 'pause') setS('pause', !S.pause); } }

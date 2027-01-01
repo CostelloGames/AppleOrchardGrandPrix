@@ -110,7 +110,7 @@ function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bike
   if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0);
   draw(M.body, U, M4.trs(mp, qd));
   /* the front end turns about the steering axis (along the forks) by the front wheel's steering angle */
-  const fw = T.wheels.find(w => w.front), st = T===TRUCK && S.bikeFlat && S.bikeArcade!==false && Number.isFinite(T.flatBars) ? T.flatBars : fw ? Math.max(-.9, Math.min(.9, (fw.steer || 0) * (+(S.bikeBarAnim ?? 250) / 100))) : 0,   /* drawn only: the bars and front wheel show the steering this many times bigger (BIKE SETUP · HANDLEBAR TURN LOOK) */ ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
+  const fw = T.wheels.find(w => w.front), st = T===TRUCK && S.bikeArcade!==false && Number.isFinite(T.flatBars) ? T.flatBars : fw ? Math.max(-.9, Math.min(.9, (fw.steer || 0) * (+(S.bikeBarAnim ?? 250) / 100))) : 0,   /* drawn only: the bars and front wheel show the steering this many times bigger (BIKE SETUP · HANDLEBAR TURN LOOK) */ ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
   draw(M.front, U, M4.trs(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), qf)); T._barQ = qf;
   if (S.bikeRiderPose === false) { } else bikeRiderDraw(draw, U, T, mp, qd);
   const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hy = clamp(Q.rot(qi, V.sub(h0, mp))[1], G.R - .25, G.R + .25);
@@ -213,7 +213,7 @@ function flatTrackLoad(T,G,vf,vs,rate,drive,mud,dt) {
 }
 function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   const G = (T === TRUCK || T.special === 'testbike') ? (T.bkG || (T.bkG = bikeGeo())) : BIKE_STOCK_G, rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = T.base.wheelR || BIKE_BASE.wheelR || .34;
-  const flat=T===TRUCK && S.bikeFlat && !T.park && !T.reverse && fw?.contact && rw?.contact && grounded;
+  const flat=T===TRUCK && !T.park && !T.reverse && fw?.contact && rw?.contact && grounded;
   if (T===TRUCK && !flat) { T.flatTurn=0; T.flatSlip=0; T.flatBars=undefined; }
   const stick = (T === TRUCK) ? bikeStickY() : 0;
   if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 3.5);   /* still standing as the wheel touches, then sits back down */

@@ -64,7 +64,7 @@ function counterSlider(value) {
   const range=document.createElement('input');
   range.type='range'; range.min=0; range.max=200; range.step=5;
   range.value=Math.round(counterGain()*100);
-  range.setAttribute('aria-label','Flat Track countersteer intensity');
+  range.setAttribute('aria-label','Countersteer intensity');
   range.style.cssText='display:block;flex:none;width:95%;height:24px;accent-color:#ffd23a;cursor:pointer;align-self:center';
   range.oninput=()=>{setS('bikeCounter',+range.value);value.textContent=range.value+'%';};
   range.onkeydown=e=>e.stopPropagation();
@@ -75,17 +75,9 @@ function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val
   out.push(st('TRACTION CONTROL', String(S.bikeTC || 'medium').toUpperCase(), d => { setS('bikeTC', fmCycle(['off', 'low', 'medium', 'high'], S.bikeTC || 'medium', d)); gmDraw(); }));
   out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
   out.push(st('RIDER', S.bikeRiderLook === 'sprite' ? 'MY DRIVER (FACE)' : 'HELMET', d => { setS('bikeRiderLook', S.bikeRiderLook === 'sprite' ? 'helmet' : 'sprite'); gmDraw(); }));
-  const physics=S.bikeArcade===false ? 'TYRE SIM' : S.bikeFlat ? 'FLAT TRACK' : 'ARCADE (MX STYLE)';
-  const modes=['FLAT TRACK','ARCADE (MX STYLE)','TYRE SIM'];
-  const selectMode=mode=>{
-    TRUCK.flatBars=undefined; TRUCK.flatTurn=TRUCK.flatSlip=0;
-    setS('bikeFlat',mode==='FLAT TRACK'); setS('bikeArcade',mode!=='TYRE SIM'); gmDraw();
-  };
-  const handling=modes.map(mode=>({t:(physics===mode?'✓ ':'')+mode,sm:1,f:()=>selectMode(mode)}));
-  if(physics==='FLAT TRACK') handling.splice(1,0,{...st('COUNTERSTEER',Math.round(counterGain()*100)+'%',d=>{
+  out.unshift({...st('COUNTERSTEER',Math.round(counterGain()*100)+'%',d=>{
     setS('bikeCounter',clamp(Math.round(counterGain()*100)+5*d,0,200)); gmDraw();
   }),counter:true});
-  out.unshift(...handling);
   out.push(st('CAN FALL OFF THE BIKE', S.bikeFalls === true ? 'YES' : 'NO', d => { setS('bikeFalls', S.bikeFalls !== true); gmDraw(); }));
   out.push(st('FLIES THROUGH THE AIR WHEN HE FALLS', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
@@ -116,6 +108,12 @@ try { if (!store.get('bikeStockV2', 0)) { store.set('bikeStockV2', 1); if (typeo
 /* the race-tested bike setup: raced against four computer trucks on the Figure eight (1 lap) until the bike wins about half the time
    (power 400 / top 190 won 2 of 3; this is a notch below). Kept separate from stock so it can be compared and picked apart. */
 const BIKE_TESTED = { bikePower: 350, bikeTop: 185, bikeGrip: 300, bikeDriveGrip: 400, bikeStab: 200, bikeTC: 'medium', bikeTyre: 'knobby' };
+
+// Retire saved riding styles without resetting the rider's individual adjustments.
+if (S.bikeArcade === false || 'bikeFlat' in S) {
+  delete S.bikeFlat;
+  setS('bikeArcade',true,true);
+}
 
 /* what you drive: the truck, the wedge hatchback rally car, or the motorcycle (the car is only a body: same wheels, same handling) */
 function fmRideNow() { return (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'bike' : S.raceBody === 'hatch' ? 'hatch' : 'truck'; }
