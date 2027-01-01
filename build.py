@@ -41,6 +41,7 @@ html='''<!DOCTYPE html>
 const driverView = new URLSearchParams(location.search).get('view') === 'cab';
 const bikePreview = new URLSearchParams(location.search).get('view') === 'bike-setup';
 const carPreview = new URLSearchParams(location.search).get('ride') === 'car';
+const flatPreview = new URLSearchParams(location.search).get('ride') === 'flat-track';
 const ovalPreview = new URLSearchParams(location.search).get('tour') === 'oval';
 const hellPreview = new URLSearchParams(location.search).get('tour') === 'hell';
 const sunsetPreview = hellPreview || new URLSearchParams(location.search).get('tour') === 'arizona';
@@ -60,6 +61,7 @@ if (sunsetPreview) {
 if (ovalPreview) { INTRO.done = true; setS('rallyCourse','Big oval'); setS('raceBreakables',true,true); setS('crowdBoom',false); }
 if (carPreview) { chooseRaceRide('hatch'); setS('raceHigh',true); }
 if (bikePreview) { INTRO.done = true; chooseRaceRide('bike'); const url = new URL(location.href); url.searchParams.delete('view'); history.replaceState(null,'',url); }
+if (flatPreview) { chooseRaceRide('bike'); setS('bikeArcade',true); setS('bikeFlat',true); setS('camMode','chase'); }
 if (driverView) setS('camMode','cab');
 boot().then(raceMenuInit).then(()=>{ if (bikePreview) { gmSync(); gmPage('bike'); } }).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});
 </script></body></html>'''

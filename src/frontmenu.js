@@ -61,7 +61,12 @@ function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val
   out.push(st('TRACTION CONTROL', String(S.bikeTC || 'medium').toUpperCase(), d => { setS('bikeTC', fmCycle(['off', 'low', 'medium', 'high'], S.bikeTC || 'medium', d)); gmDraw(); }));
   out.push(st('TYRES', String(S.bikeTyre || 'knobby').toUpperCase(), d => { setS('bikeTyre', fmCycle(['knobby', 'road', 'slick'], S.bikeTyre || 'knobby', d)); gmDraw(); }));
   out.push(st('RIDER', S.bikeRiderLook === 'sprite' ? 'MY DRIVER (FACE)' : 'HELMET', d => { setS('bikeRiderLook', S.bikeRiderLook === 'sprite' ? 'helmet' : 'sprite'); gmDraw(); }));
-  out.push(st('PHYSICS', S.bikeArcade === false ? 'TYRE SIM' : 'ARCADE (MX STYLE)', d => { setS('bikeArcade', S.bikeArcade === false); gmDraw(); }));
+  const physics=S.bikeArcade===false ? 'TYRE SIM' : S.bikeFlat ? 'FLAT TRACK' : 'ARCADE (MX STYLE)';
+  out.push(st('PHYSICS', physics, d => {
+    const mode=fmCycle(['ARCADE (MX STYLE)','FLAT TRACK','TYRE SIM'],physics,d);
+    TRUCK.flatBars=undefined; TRUCK.flatTurn=TRUCK.flatSlip=0;
+    setS('bikeFlat',mode==='FLAT TRACK'); setS('bikeArcade',mode!=='TYRE SIM'); gmDraw();
+  }));
   out.push(st('CAN FALL OFF THE BIKE', S.bikeFalls === true ? 'YES' : 'NO', d => { setS('bikeFalls', S.bikeFalls !== true); gmDraw(); }));
   out.push(st('FLIES THROUGH THE AIR WHEN HE FALLS', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));

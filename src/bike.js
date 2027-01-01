@@ -46,7 +46,7 @@ function bikeStickY() { const gp = (navigator.getGamepads ? [...navigator.getGam
 const BIKE_KEYS = {}; addEventListener('keydown', e => { BIKE_KEYS[e.code] = true; }); addEventListener('keyup', e => { BIKE_KEYS[e.code] = false; });
 function bikeWheels() { const mk = (front, x) => ({ front, side: 1, x, z: 0, w: 0, ang: 0, comp: 0, prevComp: 0, contact: false, load: 0, slip: 0, slide: 0, mud: 0, snow: 0, gt: 0, steer: 0 });
   return [mk(true, BIKE_BASE.wheelX[0]), mk(false, BIKE_BASE.wheelX[1])]; }
-function bikeSet(on) { const T = TRUCK, B = T.body; if (!B) return; const mp = truckModelPos();
+function bikeSet(on) { const T = TRUCK, B = T.body; T.flatTurn = T.flatSlip = T.flatBars = 0; if (!B) return; const mp = truckModelPos();
   if (on) { T.base = BIKE_BASE; T.bike = true; T.topMul = 1.35; T.wheels = bikeWheels(); B.com = BIKE_BASE.com.slice(); B.setMass(BIKE_BASE.mass, BIKE_BASE.dims);
     B.x = V.add(mp, Q.rot(B.q, B.com)); B.obbs = [{ c: V.sub([0, .62, 0], B.com), h: [.95, .36, .3], mu: .5 }]; B.spheres = [{ c: V.sub([-.15, 1.45, 0], B.com), r: .3 }, { c: V.sub([.74, .49, 0], B.com), r: .19 }, { c: V.sub([-.72, .49, 0], B.com), r: .19 }]; T.bikeCrash = 0; }
   else { T.base = null; T.bike = false; T.topMul = 1; T.wheels = []; for (const [ix, ax] of TRUCK_BASE.wheelX.entries()) for (const s of [1, -1]) T.wheels.push({ ax: ix, front: ix === 0, side: s, x: ax, z: s * TRUCK_BASE.track, w: 0, ang: 0, comp: 0, prevComp: 0, contact: false, load: 0, slip: 0, slide: 0, mud: 0, snow: 0, gt: 0, steer: 0 });
@@ -84,6 +84,12 @@ function bikeMeshes() { const G = bikeGeo(), C = MESH.bikeG || (MESH.bikeG = {})
   /* the swingarm back to the rear axle, the rear fender over the tyre */
   mbBox(b, [G.rx + .05, G.R + G.R * 1.15, 0], [G.R * .9, .03, .1], P, 11);
   mbPrism(b, [piv[0] - .05, piv[1] - .05, .17], [G.rx - .1, G.R + .25, .2], .05, .05, MT, 11, 8);
+  // Finned cylinder, crank covers and heat shield.
+  for (const side of [-1,1]) {
+    mbPrism(b,[piv[0],piv[1],side*.13],[piv[0],piv[1],side*.166],.115,.105,MT,11,12);
+    for(let j=0;j<4;j++) mbBox(b,[piv[0]+.13,piv[1]+.04+j*.032,side*.137],[.1,.008,.012],MT,11);
+  }
+  mbPrism(b,[piv[0]-.22,piv[1]+.04,.21],[G.rx-.07,G.R+.25,.22],.065,.071,DK,11,10);
   const body = mbFinish(b);
   /* the front end (turns with the steering): forks from the head to the axle, the triple clamp, risers, bars, front fender, headlight, number plate */
   const f = MB(), fa = [G.fa[0] - H[0], G.fa[1] - H[1], 0], bars = [G.bars[0] - H[0], G.bars[1] - H[1], 0];
@@ -104,7 +110,7 @@ function bikeDraw(gl, U, draw) { gl_ = gl; const T = TRUCK, B = T.body, M = bike
   if (U.uFade) gl.uniform1f(U.uFade, 0); if (U.uSeeThrough) gl.uniform1f(U.uSeeThrough, 0);
   draw(M.body, U, M4.trs(mp, qd));
   /* the front end turns about the steering axis (along the forks) by the front wheel's steering angle */
-  const fw = T.wheels.find(w => w.front), st = fw ? Math.max(-.9, Math.min(.9, (fw.steer || 0) * (+(S.bikeBarAnim ?? 250) / 100))) : 0,   /* drawn only: the bars and front wheel show the steering this many times bigger (BIKE SETUP · HANDLEBAR TURN LOOK) */ ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
+  const fw = T.wheels.find(w => w.front), st = T===TRUCK && S.bikeFlat && S.bikeArcade!==false && Number.isFinite(T.flatBars) ? T.flatBars : fw ? Math.max(-.9, Math.min(.9, (fw.steer || 0) * (+(S.bikeBarAnim ?? 250) / 100))) : 0,   /* drawn only: the bars and front wheel show the steering this many times bigger (BIKE SETUP · HANDLEBAR TURN LOOK) */ ax = V.norm([G.H[0] - G.fa[0], G.H[1] - G.fa[1], 0]), qf = Q.mul(qd, Q.axis(ax, -st));
   draw(M.front, U, M4.trs(V.add(mp, Q.rot(qd, [G.H[0], G.H[1], 0])), qf)); T._barQ = qf;
   if (S.bikeRiderPose === false) { } else bikeRiderDraw(draw, U, T, mp, qd);
   const sc = G.R / .34; for (const w of T.wheels) { const h0 = w.hub || B.toW(V.sub([w.x, G.R, 0], B.com)), hy = clamp(Q.rot(qi, V.sub(h0, mp))[1], G.R - .25, G.R + .25);
@@ -153,7 +159,7 @@ let gl_ = null; function bikeRiderDraw(draw, U, T, mp, qd) { const W = p => V.ad
     const out = s === side ? legOut : 0, hp = V.add(hip, [0, -.05, s * .12]), foot = out > 0 ? V.add(V.mul([G.peg[0], G.peg[1], s * .2], 1 - out), V.mul([G.peg[0] + .55, .3, s * .62], out)) : [G.peg[0] + .04 * air, G.peg[1], s * .2], legL = Math.max(.44, V.len(V.sub(foot, hp)) * .55);
     const kn = ik2(hp, foot, legL, legL, [1, .2, s * .5]); bikeSeg(draw, U, W(hp), W(kn), .14, SUIT, 'thigh'); bikeSeg(draw, U, W(kn), W(foot), .12, SUIT, 'shin'); bikeSeg(draw, U, W(V.add(foot, [-.05, -.03, 0])), W(V.add(foot, [.12, -.03, 0])), .12, BOOT, 'boot'); } }
 
-{ const o = resetTruck; resetTruck = function () { const r = o.apply(this, arguments); if (TRUCK.bike) { TRUCK.bikeCrash = 0; TRUCK.bikeLean = 0; TRUCK._bv = null; TRUCK.bikeGrace = 1; } return r; }; }
+{ const o = resetTruck; resetTruck = function () { const r = o.apply(this, arguments); if (TRUCK.bike) { TRUCK.flatTurn = TRUCK.flatSlip = TRUCK.flatBars = 0; TRUCK.bikeCrash = 0; TRUCK.bikeLean = 0; TRUCK._bv = null; TRUCK.bikeGrace = 1; } return r; }; }
 /* the bike (and the imps' bikes) ignore the truck's setup sliders (lift, wheel size, ride height, springs, gearing/top speed, power, grip...):
    a light bike on a monster truck's gearing barely moves. It has its own BIKE SETUP instead. */
 const BIKE_NEUTRAL = ['steerLock', 'steerSpeed', 'steerReturn', 'steerSpeedSens', 'brake', 'engineBrake', 'handbrake', 'mudGrip', 'mudDrag', 'wet', 'throttleRamp', 'wheelSize', 'wheelWidth', 'lift', 'rideHeight', 'travel', 'springF', 'springR', 'dampF', 'dampR', 'antiRollF', 'antiRollR', 'mass', 'gripF', 'gripR', 'power', 'topSpeed', 'comX', 'comY', 'comZ', 'lowRatio', 'slideGrip'];
@@ -177,8 +183,37 @@ try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } 
    wrestle the bike. On the ground it goes where it points: the gas pulls it along the ground up to its top speed, sideways sliding is
    soaked up by the grip, and it turns as tight as the steering asks (up to what the grip can hold, then it drifts wide). It can't fall over,
    the lean is drawn, and in the air the stick (and the gas and brake) pitch it so you can set it down on the back wheel. */
+// Rear drive and cornering share a traction budget. No scripted turn or timer.
+function flatTrackLoad(T,G,vf,vs,rate,drive,mud,dt) {
+  const steer=clamp(T.steerIn||0,-1,1), throttle=clamp(T.throttle||0,0,1);
+  const load=clamp((vf-5)/6,0,1), corner=clamp(Math.abs(steer)*2,0,1);
+  const grip=16*Math.pow(G.grip/3,.4)*mud;
+  const demand=Math.hypot(drive*throttle/Math.sqrt(G.dg/4),vf*rate)/Math.max(1,grip);
+  const tc=({off:1,low:.92,medium:.8,high:.42})[G.tc]??.8;
+  const power=clamp((demand-1)*3,0,1)*throttle*tc;
+  const target=load*corner*Math.max(power,clamp((T.hand||0)*(S.bikeWhip??100)/100,0,1));
+  const old=T.flatSlip||0;
+  T.flatSlip=old+(target-old)*(1-Math.exp(-dt*(target>old?8:5)));
+  // Ground velocity at the front axle in the chassis frame. Positive steer
+  // points right, while positive lateral speed and yaw point left.
+  const frontAngle=Math.atan2(-vs-rate*(G.fa[0]-T.body.com[0]),Math.max(3,vf));
+  // Hold the original turn only while rear slip still supports it. Reversing
+  // the stick now catches the slide instead of requesting an opposite lean.
+  const rearAngle=Math.atan2(vs+rate*(G.rx-T.body.com[0]),Math.max(3,vf));
+  if (!T.flatTurn && T.flatSlip>.18 && Math.abs(rearAngle)>.055 && rearAngle*rate<0)
+    T.flatTurn=Math.sign(rearAngle);
+  if (T.flatSlip<.09 || T.flatTurn*rearAngle<.028 || vf<5) T.flatTurn=0;
+  const counter=Math.max(0,-(T.flatTurn||0)*steer);
+  const normal=clamp((T.steer||0)*(S.bikeBarAnim??250)/100,-.9,.9);
+  const blend=clamp(T.flatSlip*2,0,1)*load;
+  const bars=normal+(clamp(frontAngle-(T.flatTurn||0)*counter*.18,-.36,.36)-normal)*blend;
+  T.flatBars=(T.flatBars??normal)+(bars-(T.flatBars??normal))*(1-Math.exp(-dt*18));
+  return T.flatSlip;
+}
 function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   const G = (T === TRUCK || T.special === 'testbike') ? (T.bkG || (T.bkG = bikeGeo())) : BIKE_STOCK_G, rw = T.wheels.find(w => !w.front), fw = T.wheels.find(w => w.front), wR = T.base.wheelR || BIKE_BASE.wheelR || .34;
+  const flat=T===TRUCK && S.bikeFlat && !T.park && !T.reverse && fw?.contact && rw?.contact && grounded;
+  if (T===TRUCK && !flat) { T.flatTurn=0; T.flatSlip=0; T.flatBars=undefined; }
   const stick = (T === TRUCK) ? bikeStickY() : 0;
   if (grounded) T.bikePush = Math.max(0, (T.bikePush || 0) - dt * 3.5);   /* still standing as the wheel touches, then sits back down */
   if (!grounded) { /* air: pitch with the stick, the gas (nose up) and the brake (nose down); a little yaw from the bars; damped */
@@ -202,7 +237,10 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
      A tap gives a short slide that grips back up by itself; holding it keeps the back loose (BIKE SETUP · REAR SLIDE sets how much) */
   const whipK = +(S.bikeWhip ?? 100) / 100; T.bikeDrift = (T.hand || 0) > .1 && whipK > 0 ? 1 : Math.max(0, (T.bikeDrift || 0) - dt * 2.2); const dr = T.bikeDrift * Math.min(1, whipK);
   if ((T.hand || 0) > .1) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * dt);   /* a little scrub off the locked rear */
-  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); { const vs0 = vs; vs *= Math.exp(-latK * (1 - .85 * dr) * dt); if (dr > 0 || (T.bikeDrift || 0) > 0) { /* never more than the speed it had going in (a slide can't make it faster), and never past top speed */
+  const slide=flat ? flatTrackLoad(T,G,vf,vs,V.dot(B.w,n),aMax*Math.max(0,1-(vf/vmax)**2),mud,dt) : 0;
+  const release=flat ? slide : Math.max(dr,T.bikeDrift||0);
+  const latK = 9 * G.grip * (Math.abs(vs) > 3 ? .45 + .55 * G.slide : 1); { const vs0 = vs; const gripRate=flat ? 1/(1/latK+slide*.18) : latK*(1-.85*dr);
+      vs *= Math.exp(-gripRate*dt); if (release > 0) { /* never more than the speed it had going in (a slide can't make it faster), and never past top speed */
       const sp0 = Math.hypot(vf, vs0), room = Math.sqrt(Math.max(0, sp0 * sp0 * .995 - vs * vs)), want = Math.abs(vf) + Math.abs(vs0 - vs) * .6;
       vf = Math.sign(vf || 1) * Math.min(want, Math.max(Math.abs(vf), Math.min(room, vmax))); } }   /* coming out of a slide carries most of the speed on forward
   /* turning: as tight as the bars ask, but never more sideways pull than the grip holds (it runs wide instead of tipping) */
@@ -211,7 +249,16 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
   const latMax = 9.81 * 2.4 * G.grip, sIn = clamp(T.steerIn || 0, -1, 1), yawGeo = -vf * Math.tan(st) / L, yawLean = -Math.sign(vf) * sIn * 9.81 * 2.0 * (+(S.bikeTurn ?? 100) / 100) / Math.max(4, Math.abs(vf));
   let yaw = Math.abs(yawLean) > Math.abs(yawGeo) && Math.abs(vf) > 4 ? yawLean : yawGeo; if (Math.abs(vf * yaw) > latMax) yaw = Math.sign(yaw) * latMax / Math.max(1, Math.abs(vf));
   if (!(fw && fw.contact)) yaw *= .5;   /* front up (a wheelie, or bouncing): less steering */
-  if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
+  if (flat) {
+    // Outward steering stabilizes yaw; no bonus rotation from the arcade handbrake.
+    if (T.flatTurn && T.flatTurn*sIn<=0) {
+      const catchInput=Math.abs(sIn);
+      yaw=-T.flatTurn*Math.max(0,-T.flatTurn*V.dot(B.w,n))*(1-.55*catchInput);
+    }
+    const correction=clamp((T.flatBars||0)*Math.sign(yaw),0,.32);
+    yaw*=1+slide*(.14-1.4*correction);
+    spin=Math.max(spin,slide*.32);
+  } else if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
   /* landing already leaned into a turn: it bites straight away (the lean you set in the air carries into the corner) */
   if (Math.abs(T.bikeLean || 0) > .2 && Math.sign(T.bikeLean) === Math.sign(st || T.bikeLean) && Math.abs(yaw) < Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6) yaw = -Math.sign(vf) * Math.sign(T.bikeLean) * Math.min(latMax / Math.max(4, Math.abs(vf)), Math.abs(Math.tan(T.bikeLean)) * 9.81 / Math.max(4, Math.abs(vf)) * .6);
   T.bikeLatA = vf * yaw;   /* the drawn lean follows the turn it is actually making */
