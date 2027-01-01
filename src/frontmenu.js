@@ -110,3 +110,19 @@ function fmRide(d) {
   chooseRaceRide(L[(L.indexOf(fmRideNow()) + (d < 0 ? 2 : 1)) % L.length]);
   gmDraw();
 }
+
+// Frame the actual motorcycle in the uncovered part of the setup screen.
+function bikeSetupCamera(B) {
+  if (!GM.show || GM.page !== 'bike' || !TRUCK.bike) return false;
+  if (MENU.map2) MENU.map2.style.display = 'none';
+  const g = bikeGeo(), narrow = innerWidth < 760;
+  const width = innerWidth - (narrow ? 0 : 420), height = innerHeight * (narrow ? .43 : 1);
+  const extent = Math.max(2.4, g.fa[0]-g.rx+2*g.R);
+  const fit = Math.max(2.35, g.H[1]+.9, extent*height/width*1.25);
+  const d = fit*innerHeight/height / (2*Math.tan(Math.PI/9)) + .45;
+  const angle = .32 + .58*Math.sin(performance.now()*.00044);
+  const center = V.add(truckModelPos(),B.dirW([(g.fa[0]+g.rx)/2, .94, 0]));
+  const pos = V.add(center,B.dirW([Math.sin(angle)*d,.19*d,Math.cos(angle)*d]));
+  CAM.force = {menu:true,pos,at:center,fov:40,bikeSetup:true};
+  return true;
+}

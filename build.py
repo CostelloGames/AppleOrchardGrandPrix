@@ -39,6 +39,7 @@ html='''<!DOCTYPE html>
 </script>
 <script>
 const driverView = new URLSearchParams(location.search).get('view') === 'cab';
+const bikePreview = new URLSearchParams(location.search).get('view') === 'bike-setup';
 const carPreview = new URLSearchParams(location.search).get('ride') === 'car';
 const ovalPreview = new URLSearchParams(location.search).get('tour') === 'oval';
 const hellPreview = new URLSearchParams(location.search).get('tour') === 'hell';
@@ -58,8 +59,9 @@ if (sunsetPreview) {
 }
 if (ovalPreview) { INTRO.done = true; setS('rallyCourse','Big oval'); setS('raceBreakables',true,true); setS('crowdBoom',false); }
 if (carPreview) { chooseRaceRide('hatch'); setS('raceHigh',true); }
+if (bikePreview) { INTRO.done = true; chooseRaceRide('bike'); const url = new URL(location.href); url.searchParams.delete('view'); history.replaceState(null,'',url); }
 if (driverView) setS('camMode','cab');
-boot().then(raceMenuInit).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});
+boot().then(raceMenuInit).then(()=>{ if (bikePreview) { gmSync(); gmPage('bike'); } }).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});
 </script></body></html>'''
 import subprocess, sys
 open('/tmp/_check.js','w').write(js)

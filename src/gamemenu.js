@@ -7,6 +7,8 @@ const GM = { show: false, dev: false, page: 'main', sel: 0, el: null, pad: {} };
 { const st = document.createElement('style'); st.textContent = `
 #gamemenu{position:fixed;inset:0;z-index:30;display:none;pointer-events:none;font-family:ui-monospace,Menlo,monospace}
 #gamemenu .gp{pointer-events:auto;position:absolute;left:0;top:0;bottom:0;width:min(420px,92vw);background:linear-gradient(90deg,rgba(8,10,24,.92),rgba(8,10,24,.78) 80%,rgba(8,10,24,0));padding:min(18px,2vh) 22px;box-sizing:border-box;display:flex;flex-direction:column;gap:min(10px,1.2vh);overflow:auto}
+body.gmon:has(#gamemenu .gp[data-page="bike"]) #mobDev{display:none!important}
+@media(max-width:759px){#gamemenu .gp[data-page="bike"]{top:43%;width:100%;background:rgba(8,10,24,.9)}}
 #gamemenu img.ti{width:100%;max-height:24vh;object-fit:contain;object-position:left;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.6);image-rendering:auto}
 #gamemenu .bk{color:#7ef07a;font-weight:bold;font-size:15px;margin:2px 0 4px}
 #gamemenu button{display:block;width:100%;flex:none;text-align:left;font:bold clamp(13px,2.7vh,22px) ui-monospace,monospace;letter-spacing:.06em;padding:clamp(5px,1.3vh,11px) 16px;border:2px solid rgba(255,210,58,.35);border-radius:10px;background:rgba(20,22,40,.85);color:#ffe9a8;cursor:pointer}

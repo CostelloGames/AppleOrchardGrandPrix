@@ -345,7 +345,9 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   const H = Math.round(S.pixH || 216), W = Math.round(H * cw / ch); R.resize(W, H);
   if (CS) { if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cw = W; ch = H; }
   if (CAM.force) { CAM.pos = CAM.force.pos.slice(); CAM.at = CAM.force.at.slice(); CAM.up = CAM.force.up ? CAM.force.up.slice() : [0, 1, 0]; if (CAM.force.fov) CAM.fov = CAM.force.fov; }   /* a fixed camera for tests */
-  const near = .15, far = RACE.far || 900, P = M4.persp(CAM.fov * Math.PI / 180, W / H, near, far), Vw = M4.look(CAM.pos, CAM.at, CAM.up), VP = M4.mul(P, Vw); CAM.vp = VP; CAM.view = Vw;
+  const near = .15, far = RACE.far || 900, P = M4.persp(CAM.fov * Math.PI / 180, W / H, near, far), Vw = M4.look(CAM.pos, CAM.at, CAM.up);
+  if (CAM.force?.bikeSetup) { if (innerWidth < 760) P[9] = -.57; else P[8] = -420 / innerWidth; }
+  const VP = M4.mul(P, Vw); CAM.vp = VP; CAM.view = Vw;
   if (typeof aoBuild === 'function' && S.raceAO !== false && typeof RALLY !== 'undefined' && RALLY.course) try { aoBuild(); } catch (e) { console.warn('sky cover', e); }
   renderShadows();
   /* letterbox: only the strip between the bars is drawn at all (every pass: the scene, the lighting, the particles, the blur) */
