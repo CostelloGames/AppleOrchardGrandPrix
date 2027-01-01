@@ -61,3 +61,5 @@ function boomFire() { let cv = BOOM.el; if (!cv) { cv = BOOM.el = document.creat
   requestAnimationFrame(step); }
 /* no driving tips popping up over the cut */
 if (typeof teachTip === 'function') { const _tt = teachTip; teachTip = function (k) { if (BOOM.hold) return; return _tt.apply(this, arguments); }; }
+/* no crowd blast in the first seconds of a race: a wide start off the grid past the start-line grandstand isn't driving into the crowd */
+frameStep('pre', 'crowd boom start grace', () => { const R = RALLY.race, st = R && R.st; if (st === 'run' && BOOM.lastSt !== 'run') BOOM.cool = Math.max(BOOM.cool || 0, TIME + 6); BOOM.lastSt = st; });
