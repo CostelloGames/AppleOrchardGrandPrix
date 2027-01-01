@@ -55,7 +55,9 @@ function gmDraw() { const el = GM.el; if (!el) return; const it = gmItems(); GM.
   let grid = null; it.forEach((x, i) => { const b = document.createElement('button'); const tr = GM.page === 'tracks' && !x.sm && !x.look; b.textContent = x.t; if (x.sm) b.classList.add('sm'); if (i === GM.sel || x.on && GM.page === 'tracks' && i === GM.sel) b.classList.add('on'); b.onmouseenter = () => { if (GM.sel !== i) { GM.sel = i; if (GM.page === 'tracks' && x.f && !x.look && !x.sm) x.f(); else { GM.el.querySelectorAll('button.on').forEach(e => e.classList.remove('on')); b.classList.add('on'); } } };   /* the highlight moves in place: rebuilding the buttons under the pointer could swallow the click */
     b.onclick = () => { GM.sel = i; (x.go || x.f)(); }; if (tr) { if (!grid) { grid = document.createElement('div'); grid.className = 'grid'; p.append(grid); } grid.append(b); } else p.append(b); });
   const h = document.createElement('div'); h.className = 'hint'; h.textContent = '↑↓ choose · Enter pick · Esc back'; p.append(h); }
-function gmMove(d) { const it = gmItems(); GM.sel = (GM.sel + d + it.length) % it.length; const x = it[GM.sel]; if (GM.page === 'tracks' && !x.look && !x.sm) x.f(); else gmDraw(); }
+function gmMove(d) { const it = gmItems(); GM.sel = (GM.sel + d + it.length) % it.length; const x = it[GM.sel]; if (GM.page === 'tracks' && !x.look && !x.sm) x.f(); else gmDraw();
+  GM.el?.querySelector('.gp button.on')?.scrollIntoView({ block: 'nearest' });
+}
 function gmPick() { const x = gmItems()[GM.sel]; if (x) (x.go || x.f)(); }
 function gmBack() { if (GM.page !== 'main') gmPage('main'); }
 addEventListener('keydown', e => { if ((typeof LU !== 'undefined' && LU.on) || (typeof SCENE !== 'undefined' && SCENE.on) || !GM.show) return; const k = e.code; if (k === 'ArrowDown') gmMove(1); else if (k === 'ArrowUp') gmMove(-1); else if (k === 'Enter' || k === 'Space') gmPick(); else if (k === 'Escape' || k === 'Backspace') gmBack(); else return; e.preventDefault(); e.stopPropagation(); }, true);
