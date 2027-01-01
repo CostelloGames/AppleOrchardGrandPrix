@@ -3,7 +3,7 @@
    time of day, graphics, the Devil and the Reaper, the imps. Left/right arrows (or the d-pad, or clicking the ◀ / ▶ ends of a line)
    step either way; clicking the middle of a line steps forward. Below them: Grand Prix, garage, service bay, my driver, more options, dev.
    Switch: Settings > "Everything on the front menu" (frontMenu, on). */
-const FM_WORLDS = ['farm', 'island', 'moon', 'baja', 'hell'], FM_WNAME = { farm: 'THE FARM', island: 'THE ISLAND', moon: 'THE MOON', baja: 'THE BAJA', hell: 'HELL' }, FM_WLOOK = { island: 'Paradise island', moon: 'The Moon', baja: 'Arizona', farm: 'Beach', hell: 'Hell' };
+const FM_WORLDS = ['farm', 'island', 'moon', 'baja', 'hell'], FM_WNAME = { farm: 'THE FARM', island: 'THE ISLAND', moon: 'THE MOON', baja: 'THE BAJA', hell: 'HELL' }, FM_WLOOK = { island: 'Paradise island', moon: 'The Moon', baja: 'Desert', farm: 'Beach', hell: 'Hell' };
 function fmWorld(d) { const i = FM_WORLDS.indexOf(worldNow()), nx = FM_WORLDS[(i + d + FM_WORLDS.length) % FM_WORLDS.length]; try { localStorage.setItem('aogpWorld', nx); } catch (e) { } const k = RT_MAPS.findIndex(K => K.name === FM_WLOOK[nx]); if (k >= 0) setS('raceMap', k); location.reload(); }
 function fmCourse(d) { const n = COURSES.length; raceMenuPick(((MENU.i + d) % n + n) % n); gmDraw(); }
 function fmCycle(list, cur, d) { const i = Math.max(0, list.findIndex(v => String(v) === String(cur))); return list[(i + d + list.length) % list.length]; }
@@ -95,7 +95,18 @@ const BIKE_TESTED = { bikePower: 350, bikeTop: 185, bikeGrip: 300, bikeDriveGrip
 
 /* what you drive: the truck, the wedge hatchback rally car, or the motorcycle (the car is only a body: same wheels, same handling) */
 function fmRideNow() { return (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'bike' : S.raceBody === 'hatch' ? 'hatch' : 'truck'; }
-function fmRide(d) { const L = ['truck', 'hatch', 'bike'], cur = fmRideNow(), nx = L[(L.indexOf(cur) + (d < 0 ? 2 : 1)) % 3];
+function chooseRaceRide(nx) {
   if (S.raceBody !== 'hatch') store.set('truckBody', S.raceBody || 'block');
-  if (nx === 'bike') setS('raceBike', true); else { setS('raceBike', false); setS('raceBody', nx === 'hatch' ? 'hatch' : store.get('truckBody', 'block') === 'hatch' ? 'block' : store.get('truckBody', 'block')); }
-  try { raceQuality(); } catch (e) { } gmDraw(); }
+  setS('raceBike', nx === 'bike');
+  if (nx !== 'bike') {
+    if (rideIsBike()) { car().truck.ride = 'truck'; carSave(); }
+    const previous = store.get('truckBody','block');
+    setS('raceBody', nx === 'hatch' ? 'hatch' : previous === 'rally' ? 'rally' : 'block');
+  }
+  if (MESH.truck) raceQuality();
+}
+function fmRide(d) {
+  const L = ['truck', 'hatch', 'bike'];
+  chooseRaceRide(L[(L.indexOf(fmRideNow()) + (d < 0 ? 2 : 1)) % L.length]);
+  gmDraw();
+}

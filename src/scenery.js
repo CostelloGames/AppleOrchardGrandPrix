@@ -72,11 +72,6 @@ const SC_KINDS = {
   cactus(b, X, Y, Z, s, R, C) { const a0 = R() * 3.14, h0 = 2.8 + R() * 1.4;
     for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, h = h0 * (k ? .92 : 1);
       scPoly(b, X, Y, Z, a, s, [[-.27, 0], [.27, 0], [.27, h - .3], [0, h], [-.27, h - .3]], C.a);
-      if(C.r && rtMap().name==='Arizona') for(const off of [-.04,.04]){
-        scPoly(b,X,Y,Z,a,s,XR(-.24,.05,-.09,h-.32),[30,94,68],off);
-        scPoly(b,X,Y,Z,a,s,XR(.12,.12,.19,h-.34),[174,197,84],off);
-        if(a0>1.85) scPoly(b,X,Y,Z,a,s,XC(6,0,h,.15,.12),[252,81,67],off);
-      }
       for (const sd of [-1, 1]) { const y0 = h * (sd < 0 ? .36 : .5), rc = .8, up = h * (sd < 0 ? .36 : .26), xo = sd * (.27 + rc);
         scPoly(b, X, Y, Z, a, s, [[sd * .27, y0], [xo, y0], [xo, y0 + .32], [sd * .27, y0 + .32]], C.b);
         scPoly(b, X, Y, Z, a, s, [[xo - sd * .3, y0], [xo, y0], [xo, y0 + up], [xo - sd * .15, y0 + up + .28], [xo - sd * .3, y0 + up]], C.a); } } },

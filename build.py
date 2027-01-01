@@ -3,7 +3,7 @@ import os
 HERE=os.path.dirname(os.path.abspath(__file__))
 D=os.path.join(HERE,'src')+'/'
 # race-only build: just the truck, the world, the courses and the AI racers
-order=['racestubs.js','world.js','math.js','gl.js','meshes.js','looks.js','racetruck.js','rallytruck.js','hatchcar.js','patch.js','physics.js','ui.js','audio.js','game.js','rally.js','island.js','moon.js','baja.js', 'hell.js','codriver.js','ai.js','mud.js','ghost.js','scenery.js','extras.js','island2.js','island3.js','island4.js','bridges.js','loop.js','bike.js','spray.js','racemenu.js','replay.js','studio.js','lens.js','deluxe_data.js','deluxe2_data.js','drivers.js','eject.js','wheelbase.js','tumble.js','voice.js','bubbles.js','crashsound.js','truckfade.js','skystorm.js','splash.js','radio.js','recap.js','quips.js','trophy.js','cer_data.js','ceremony.js','hiscore.js','kit_data.js','creator.js','drvmine.js','act_data.js','skins_data.js','drvact.js','career.js','garage.js','wear.js','cine.js','intro.js','teach.js','gamemenu.js','sound3d.js','base.js','maxgfx.js','ao.js','gp.js','repair.js','racers.js','imps.js','dusthaze.js', 'trackwear.js','unlocks.js','frontmenu.js', 'arcade.js','breakables.js', 'comm.js', 'castsheets.js', 'scene.js', 'crowd.js','crowdjokes.js', 'lineup.js', 'talk.js']
+order=['racestubs.js','world.js','math.js','gl.js','meshes.js','looks.js','racetruck.js','rallytruck.js','hatchcar.js','suspension.js','patch.js','physics.js','ui.js','audio.js','game.js','rally.js','island.js','moon.js','baja.js', 'hell.js','codriver.js','ai.js','mud.js','ghost.js','scenery.js','extras.js','island2.js','island3.js','island4.js','bridges.js','loop.js','bike.js','spray.js','racemenu.js','replay.js','studio.js','lens.js','deluxe_data.js','deluxe2_data.js','drivers.js','eject.js','wheelbase.js','tumble.js','voice.js','bubbles.js','crashsound.js','truckfade.js','skystorm.js','splash.js','radio.js','recap.js','quips.js','trophy.js','cer_data.js','ceremony.js','hiscore.js','kit_data.js','creator.js','drvmine.js','act_data.js','skins_data.js','drvact.js','career.js','garage.js','wear.js','cine.js','intro.js','teach.js','gamemenu.js','sound3d.js','base.js','maxgfx.js','ao.js','gp.js','repair.js','racers.js','imps.js','dusthaze.js', 'trackwear.js','unlocks.js','frontmenu.js', 'arcade.js','breakables.js', 'comm.js', 'castsheets.js', 'scene.js', 'crowd.js','crowdjokes.js', 'lineup.js', 'talk.js']
 js='\n'.join(open(D+f).read() for f in order)
 html='''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -38,20 +38,25 @@ html='''<!DOCTYPE html>
 })();
 </script>
 <script>
-const sunsetPreview = new URLSearchParams(location.search).get('tour') === 'arizona';
+const driverView = new URLSearchParams(location.search).get('view') === 'cab';
+const carPreview = new URLSearchParams(location.search).get('ride') === 'car';
+const hellPreview = new URLSearchParams(location.search).get('tour') === 'hell';
+const sunsetPreview = hellPreview || new URLSearchParams(location.search).get('tour') === 'arizona';
 if (sunsetPreview) {
-  try { localStorage.setItem('aogpWorld','baja'); } catch {}
+  try { localStorage.setItem('aogpWorld',hellPreview?'hell':'baja'); } catch {}
   const url = new URL(location.href);
-  url.searchParams.delete('tour');
+  url.searchParams.delete('tour'); url.searchParams.delete('ride'); url.searchParams.delete('view');
   history.replaceState(null,'',url);
 }
 const ERRS=new Set();window.onerror=(m,s,l,c,e)=>{const k=m+' '+l+':'+c;if(ERRS.has(k)||ERRS.size>5)return;ERRS.add(k);document.getElementById('err').textContent+=k+'\\n';};
 ''' + js + '''
 if (sunsetPreview) {
   INTRO.done = true; // Skip the opening reel only for this direct preview.
-  setS('raceMap',RT_MAPS.findIndex(m=>m.name==='Arizona'));
-  setS('raceTime',17.5);
+  setS('raceMap',RT_MAPS.findIndex(m=>m.name===(hellPreview?'Hell':'Arizona')));
+  if (!hellPreview) setS('raceTime',17.65);
 }
+if (carPreview) { chooseRaceRide('hatch'); setS('raceHigh',true); }
+if (driverView) setS('camMode','cab');
 boot().then(raceMenuInit).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});
 </script></body></html>'''
 import subprocess, sys

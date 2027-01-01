@@ -14,6 +14,7 @@ function raceMenuInit() {
   if (forceMax || ['max', 'allon'].includes(S.gfxPreset)) {
     setS('gfxPreset', forceMax ? 'max' : S.gfxPreset);
   }
+  if (sunsetPreview) { setS('weatherAuto',false); setS('rainOn',false); }
   for (const k of sprayOff) setS(k, false);
   /* the Graphics switches in Settings */
   const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false;
@@ -66,7 +67,7 @@ function raceMenuDraw() { const m = MENU.el, op = m.querySelector('.panel'), kee
   add(P, 'h2', 'Level');
   const cs = add(P, 'div', '', 'courses');
   COURSES.forEach((C, i) => { const b = add(cs, 'button', '', i === MENU.i ? 'on' : ''); add(b, 'span', C.name); add(b, 'small', MENU_NOTES[C.name] || ''); b.onclick = () => raceMenuPick(i); });
-  const row = (label, opts, key) => { const r = add(P, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'qual') setS('raceHigh', o === 'High'); if (key === 'body') setS('raceBody', o === 'Rally' ? 'rally' : o === 'Car' ? 'hatch' : 'block'); raceMenuDraw(); }; } };
+  const row = (label, opts, key) => { const r = add(P, 'div', '', 'row'); add(r, 'span', label); for (const o of opts) { const b = add(r, 'button', o, MENU[key] === o ? 'on' : ''); b.onclick = () => { MENU[key] = o; if (key === 'qual') setS('raceHigh', o === 'High'); if (key === 'body') { chooseRaceRide(o === 'Car' ? 'hatch' : 'truck'); if (o !== 'Car') setS('raceBody', o === 'Rally' ? 'rally' : 'block'); raceQuality(); } raceMenuDraw(); }; } };
   row('Laps', ['1', '3', '5'], 'laps'); row('AI trucks', ['0', '1', '3', '5', '7'], 'ai');
   /* the map looks: a strip of its ground, road, water and sky colours on each */
   add(P, 'h2', 'Map look'); { const g = add(P, 'div', '', 'grid');
@@ -170,14 +171,7 @@ ghostTick = function () {}; ghostDraw = function () {};
 /* tyre tracks can be switched off (Settings, Graphics): then none are laid down and the ones on the ground are cleared */
 { const a = addTrack; addTrack = function () { if (S.raceTracks === false) return; return a.apply(this, arguments); }; }
 /* the map skin's sky, haze and cartoon look, applied after the game has worked out the day's own sky */
-{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); raceQuality(); if (MENU.open) menuCam(); else if (CAM.force && CAM.force.menu) CAM.force = null; sceneryCheck(); if (typeof bridgeCheck === 'function') bridgeCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow;
-    if (K.name === 'Arizona') {
-      // Cool skylight preserves the blue and green paints as the sun drops.
-      const low = SKY.day * clamp(1 - SKY.sun[1] * 2, 0, 1);
-      SKY.amb = mixv(SKY.amb, [.43,.415,.55], low);
-      SKY.fogC = mixv(K.fog, [.89,.66,.57], low);
-    }
-  } }; }
+{ const u = updateSky; updateSky = function () { u(); const K = rtMap(); raceQuality(); if (MENU.open) menuCam(); else if (CAM.force && CAM.force.menu) CAM.force = null; sceneryCheck(); if (typeof bridgeCheck === 'function') bridgeCheck(); waterCheck(); try { if (SCEN.wat && TRUCK.body && TRUCK.body.x[1] < SCEN.wat[0] - 2.4 && RALLY.race && RALLY.race.st === 'run') resetTruck(); } catch (e) { } RACE.cel = K.mode > 0; RACE.outlineK = K.mode > 0 ? 1.5 : 1; RACE.skyNight = !!K.night; if (K.mode > 0) { SKY.zen = K.zen; SKY.hor = K.hor; SKY.fogC = K.fog; SKY.glow = K.night ? [0, 0, 0] : SKY.glow; } }; }
 
 /* the truck's body mesh: the baseline one, or the high-quality one with a cab and a flat-cut driver in it */
 function raceQuality() { const T = MESH.truck; if (!T || !T.sq) return; const K = S.raceBody === 'rally' && T.rl ? T.rl : S.raceBody === 'hatch' && T.hc ? T.hc : T.sq, want = S.raceHigh ? K.hi : K.lo; if (T.body !== want) T.body = want; if (T.wheel !== K.wheel) T.wheel = K.wheel; const f = K.far || null; if ((T.far && T.far.body) !== f) T.far = f ? { body: f } : null; }

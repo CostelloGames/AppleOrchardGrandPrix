@@ -58,8 +58,8 @@ function carRecord(R) { if (!careerOn() || R.spectate || !R.laps_t || R.laps_t.l
 /* ---------- your truck, painted and dressed: rtPaint asks here first for your truck ---------- */
 function myTruckSpec() { const T = car().truck, job = T.job, fresh = T.cond === 'fresh'; let pat = 38, a = carCol(T.a), b = [118, 74, 44], c = [150, 146, 136];
   if (fresh) { b = carCol(T.b); c = carCol(T.c); pat = job === 'plain' ? 0 : job[0] === 'p' ? +job.slice(1) : +job.slice(1); } return { pat, a, b, c, fresh }; }
-function myTruckPaint(gl, U) { if (!careerOn() || RACE.truckStyle !== 'square') return false; const T = car().truck, P = myTruckSpec(), hi = S.raceHigh && P.pat >= 20 ? 100 : 0;
-  { const want = T.body === 'rally' ? 'rally' : 'block'; if ((S.raceBody === 'rally' ? 'rally' : 'block') !== want && !CAR.bodySet) { CAR.bodySet = true; setTimeout(() => { setS('raceBody', want); CAR.bodySet = false; }, 0); } }
+function myTruckPaint(gl, U) { if (S.raceBody === 'hatch' || !careerOn() || RACE.truckStyle !== 'square') return false; const T = car().truck, P = myTruckSpec(), hi = S.raceHigh && P.pat >= 20 ? 100 : 0;
+  { const want = T.body === 'rally' ? 'rally' : 'block'; if ((S.raceBody === 'rally' ? 'rally' : 'block') !== want && !CAR.bodySet) { CAR.bodySet = true; setTimeout(() => { if (S.raceBody !== 'hatch') setS('raceBody', want); CAR.bodySet = false; }, 0); } }
   gl.uniform4f(U.uPaint, P.a[0] / 255, P.a[1] / 255, P.a[2] / 255, T.body === 'rally' ? 2 : 1); gl.uniform4f(U.uPaintB, P.b[0] / 255, P.b[1] / 255, P.b[2] / 255, P.pat + hi); gl.uniform4f(U.uPaintC, P.c[0] / 255, P.c[1] / 255, P.c[2] / 255, P.fresh ? 2 : 1);
   if (U.uNum) gl.uniform1f(U.uNum, P.pat >= 20 ? P.pat - 19 : rtSkinOf(true, 0) + 1);
   const it = (cat, id) => carItem(cat, id) || [], bump = it('bump', T.bump)[3], rim = it('rim', T.rim)[3];
@@ -73,7 +73,7 @@ function myTruckCab(gl, U, part) { if (!careerOn() || !U.uMyInt) return; myTruck
 function myTruckOff(gl, U, keepRim) { if (U.uMyBump) gl.uniform4f(U.uMyBump, 0, 0, 0, 0); if (U.uMyInt) gl.uniform4f(U.uMyInt, 0, 0, 0, 0); if (U.uMyDecal) gl.uniform4f(U.uMyDecal, 0, 0, 0, 0); if (!keepRim && U.uMyRim) gl.uniform4f(U.uMyRim, 0, 0, 0, 0); }
 
 /* ---------- accessories: a little mesh of their own, drawn with your truck ---------- */
-function myTruckAcc() { if (!careerOn()) return null; const A = car().truck.acc, key = A.join(','); if (CAR.accKey === key) return CAR.acc; CAR.accKey = key; CAR.acc = null; if (!A.length) return null;
+function myTruckAcc() { if (S.raceBody === 'hatch' || !careerOn()) return null; const A = car().truck.acc, key = A.join(','); if (CAR.accKey === key) return CAR.acc; CAR.accKey = key; CAR.acc = null; if (!A.length) return null;
   const b = MB(), L = .12, CH = [205, 208, 212], DK = [28, 28, 30], AMB = [255, 170, 40], has = x => A.includes(x);
   if (has('lightbar')) { mbBox(b, [.2, 1.98 + L, 0], [.08, .05, .78], DK, 10); for (const z of [-.6, -.2, .2, .6]) mbBox(b, [.29, 1.98 + L, z], [.012, .04, .12], [255, 250, 230], 4); }
   if (has('bullbar')) { for (const z of [-.7, .7]) mbBox(b, [2.72, .95 + L, z], [.035, .32, .035], CH, 2); mbBox(b, [2.72, 1.24 + L, 0], [.035, .035, .74], CH, 2); mbBox(b, [2.72, .78 + L, 0], [.035, .035, .74], CH, 2); }

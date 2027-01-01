@@ -263,7 +263,7 @@ function rallyChevron(b, c) { const { x, z, y, yaw, n, t, sd } = c, box = (cc, h
   const dirIn = [n[0] * -sd, 0, n[1] * -sd];   /* the arrow points across the board towards the inside of the bend */
   for (const f of [-1, 1]) for (const off of [-.2, .2]) { const P0 = (hh, vv) => [x + dirIn[0] * hh + t[0] * f * .05, y + 1.45 + vv, z + dirIn[2] * hh + t[1] * f * .05];
     mbPrism(b, P0(off - .13, .22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); mbPrism(b, P0(off - .13, -.22), P0(off + .1, 0), .045, .045, [244, 240, 226], 10, 4); } }
-function rallyBale(b, c) { const q = Q.axis([0, 1, 0], c.yaw); mbBox(b, [c.x, c.y + .45, c.z], [.6, .45, .6], [255, 255, 255], 39, { px: 'hay', nx: 'hay', py: 'hay', ny: 'hay', pz: 'hay', nz: 'hay' }, p => Q.rot(q, p)); }
+function rallyBale(b, c) { const q = Q.axis([0, 1, 0], c.yaw); mbBox(b, [c.x, c.y + .45, c.z], [.6, .45, .6], [255, 255, 255], 10, { px: 'hay', nx: 'hay', py: 'hay', ny: 'hay', pz: 'hay', nz: 'hay' }, p => Q.rot(q, p)); }
 /* one model per course; only the course you are racing is drawn */
 function rallyMesh() { const by = {}; for (const k in RALLY_BOARDS) delete RALLY_BOARDS[k]; MB_FLAT = typeof RACE !== 'undefined'; try { for (const C of COURSES) { const b = MB(); rallyUse(C); rallyMeshOne(b); by[C.name] = mbFinishChunked(b); } } finally { MB_FLAT = false; } rallyPick(); MESH.rallyBy = by; return by[RALLY.course.name]; }
 function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R = rng(5150), D = RALLY.bridge ? RALLY.decks[0] : null;
