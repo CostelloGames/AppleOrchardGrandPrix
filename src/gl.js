@@ -216,8 +216,14 @@ const LIGHT_GLSL = `
   uniform vec3 uMoon; uniform float uMoonGlow; uniform float uAmb;
   float cone(vec3 p, int i){ vec3 d = p - uHLp[i]; float L = length(d); float c = dot(d, uHLd[i]) / max(L,1e-3);
     return smoothstep(uHLs[i].z, uHLs[i].y, c) / (1. + pow(L / uHLs[i].x, 2.) * 2.) * uHLc[i].a * step(.0, dot(d, uHLd[i])); }
-  vec3 lampsC(vec3 p){ vec3 s = vec3(0.); for (int i = 0; i < 40; i++){ if (i >= uNL) break; float L = length(p - uLp[i].xyz); float k = lcut(i, p, clamp(1. - L / lrr(i), 0., 1.)); s += uLc[i].rgb * uLc[i].a * k * k; } float lm = dot(s, vec3(.299, .587, .114)); return max(vec3(0.), mix(vec3(lm), s, uLSat)); }
-  float lamps(vec3 p){ float s = 0.; for (int i = 0; i < 40; i++){ if (i >= uNL) break; float L = length(p - uLp[i].xyz); float k = lcut(i, p, clamp(1. - L / lrr(i), 0., 1.)); s += uLc[i].a * k * k; } return s; }
+  vec3 lampsC(vec3 p){ vec3 s = vec3(0.); for (int i = 0; i < 40; i++){ if (i >= uNL) break; vec3 delta = p - uLp[i].xyz;
+      float r = lrr(i), d2 = dot(delta, delta);
+      if (d2 >= r*r) continue; // Outside the lamp, skip floor and warehouse tests.
+      float k = lcut(i, p, 1. - sqrt(d2) / r); s += uLc[i].rgb * uLc[i].a * k * k; } float lm = dot(s, vec3(.299, .587, .114)); return max(vec3(0.), mix(vec3(lm), s, uLSat)); }
+  float lamps(vec3 p){ float s = 0.; for (int i = 0; i < 40; i++){ if (i >= uNL) break; vec3 delta = p - uLp[i].xyz;
+      float r = lrr(i), d2 = dot(delta, delta);
+      if (d2 >= r*r) continue; // Outside the lamp, skip floor and warehouse tests.
+      float k = lcut(i, p, 1. - sqrt(d2) / r); s += uLc[i].a * k * k; } return s; }
   float lightAt(vec3 p){ float s = 0.; for (int i = 0; i < 4; i++){ if (i >= uNHL) break; s += cone(p, i); }
     vec3 v = normalize(p - uCam); float m = max(0., dot(v, uMoon)); s += (pow(m, 12.) * uMoonGlow + pow(m, 80.) * uMoonGlow * 1.5) * whK(p);   /* no moon-glint on dust under the warehouse roof */
     return s + lamps(p); }`;
@@ -492,8 +498,16 @@ const POST_FS = `
       for (int k = -1; k <= 1; k++){ float uu = clamp(u + float(k) * bl, 0., 1.), vv = clamp(v + float(k) * bl * .5, 0., 1.); a += step(.5, texture(uSprTex, vec2(mix(R.x, R.z, uu), mix(R.w, R.y, vv))).a); }
       sh = max(sh, a / 3. * (1. - .55 * smoothstep(0., 5., dist))); }
     return sh; }
-  vec3 lampsCS(vec3 p, vec3 cR){ vec3 s = vec3(0.); for (int i = 0; i < 40; i++){ if (i >= uNL) break; float L = length(p - uLp[i].xyz); float k = lcut(i, p, clamp(1. - L / lrr(i), 0., 1.)); if (k <= 0.) continue;
+  vec3 lampsCS(vec3 p, vec3 cR){ vec3 s = vec3(0.); for (int i = 0; i < 40; i++){ if (i >= uNL) break; vec3 delta = p - uLp[i].xyz;
+      float r = lrr(i), d2 = dot(delta, delta);
+      if (d2 >= r*r) continue; // Outside the lamp, skip floor and warehouse tests.
+      float k = lcut(i, p, 1. - sqrt(d2) / r); if (k <= 0.) continue;
       float vis = uNS > 0 ? 1. - sprShadow(p, uLp[i].xyz, cR) : 1.; s += uLc[i].rgb * uLc[i].a * k * k * vis; } float lm = dot(s, vec3(.299, .587, .114)); return max(vec3(0.), mix(vec3(lm), s, uLSat)); }
+  bool outlineEdge(float depth, float opposite, float center) {
+    if (depth >= 1.) return center < 400.;
+    float slope = opposite >= 1. ? 0. : max(0., center - lin(opposite));
+    return lin(depth) - center > slope * 2.5 + .4 + center * .04;
+  }
   void main(){
     vec2 px = 1./uRes; vec4 A = texture(uA, vUV); float d = texture(uD, vUV).r; float mat = floor(A.a*255.+.5);
     bool sel = mat > 99.; if (sel) mat -= 100.;
@@ -516,6 +530,9 @@ const POST_FS = `
       /* flat light: the sky's fill, the sun or moon unless something blocks it, the headlights and lamps; no shading by surface angle */
       float vis = lightVis(P);
       float wk = whK(P), ind = max(indoor(P), 1. - wk); vec3 base = (uAmbC * (1. + uFlash * 4.) * (1. - .75 * indoor(P)) + uKeyC * mix(1. - uShadowDark, 1., vis) * (1. - .6 * indoor(P))) * wk;
+      // Warm direct sun and blue sky fill. Leave local lights and interiors alone.
+      float clearDay = uDay * (1. - ind) * (1. - uStorm);
+      base *= 1. + clearDay * mix(vec3(-.08, -.015, .065), vec3(.035, .005, -.045), vis);
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
@@ -610,25 +627,37 @@ const POST_FS = `
       if (mat == 38.) col = mix(col, vec3(1.,.9,.7) * 1.5, uNightL);
       if (mat == 5.) col = mix(col, vec3(1.,.6,.15), uLampsOn*.5);
       /* outlines: a dark line where this thing stands in front of something farther away */
-      if (uOutline > 0.) { float far = 0.; for (int k = 0; k < 4; k++){ vec2 o2 = k==0?vec2(1,0):k==1?vec2(-1,0):k==2?vec2(0,1):vec2(0,-1); float dq = texture(uD, lbc(vUV + o2*px)).r; float dop = texture(uD, lbc(vUV - o2*px)).r;
-          float sl = dop >= 1. ? 0. : max(0., myL - lin(dop));
-          if (dq >= 1. ? myL < 400. : lin(dq) - myL > sl * 2.5 + .4 + myL * .04) far = 1.; }
-        if (far > 0. && rim == 0. && mat != 37. && mat != 38. && mat != 50.) col *= 1. - .55 * uOutline; }
+      // Each axis shares its two depth samples between opposite edge tests.
+      if (uOutline > 0. && rim == 0. && mat != 37. && mat != 38. && mat != 50.) {
+        for (int axis = 0; axis < 2; axis++) {
+          vec2 stepUV = axis == 0 ? vec2(px.x, 0.) : vec2(0., px.y);
+          float a = texture(uD, lbc(vUV + stepUV)).r;
+          float b = texture(uD, lbc(vUV - stepUV)).r;
+          if (outlineEdge(a, b, myL) || outlineEdge(b, a, myL)) {
+            col *= 1. - .55 * uOutline;
+            break;
+          }
+        }
+      }
       if (sel) { float e = 0.; for (int k = 0; k < 4; k++){ vec2 o2 = k==0?vec2(1,0):k==1?vec2(-1,0):k==2?vec2(0,1):vec2(0,-1); float mq = floor(texture(uA, vUV + o2*px).a*255.+.5); if (mq < 100.) e = 1.; }
         col = mix(col, vec3(1.,.85,.3), e * (.6 + .4*uSelPulse)) + alb*.1; }
       /* bitmap light on the buildings: the light on brick, stone and pavement falls in a few hard steps, dithered where the steps meet, like pixel art */
       if (uBands > .5 && (mat == 62. || mat == 63. || mat == 64. || mat == 65. || mat == 67.)) {
         vec3 lt = col / max(alb, vec3(.03)); float l = dot(lt, vec3(.3, .59, .11)), q = (floor(l * uBands) + .5) / uBands; col *= mix(1., clamp(q / max(l, 1e-3), 0., 3.), smoothstep(.0, .06, l)); }
       /* fog */
-      float f = 1. - exp(-dist * uFog * .012); col = mix(col, uFogC * (1. + uFlash*3.) * (d >= 1. ? 1. : whK(P)), f);
+      float f = 1. - exp(-dist * uFog * .012); col = mix(col, uFogC * (1. + uFlash*3.) * (d >= 1. ? 1. : wk), f);
     }
     /* the air: beams of light hanging in the rain and fog, brighter where they come toward you */
-    if (uBeamGlow > 0.) { float tmax = min(dist, 70.); float g = 0.; float j = h2(gl_FragCoord.xy + fract(uTime)*7.);
-      for (int s = 0; s < 14; s++){ float t = (float(s) + j) / 14.; t = t*t*tmax; vec3 q = uCam + V*t; float a = 0.;
+    if (uBeamGlow > 0. && (uNHL > 0 || uNL > 0)) {
+      // Scale only airborne scattering. Surface lighting stays full quality.
+      int samples = uRes.y <= 144. ? 6 : (uRes.y < 360. ? 12 : 20);
+      float spacing = 1. / float(samples);
+       float tmax = min(dist, 70.); float g = 0.; float j = h2(gl_FragCoord.xy + fract(uTime)*7.);
+      for (int s = 0; s < 20; s++){ if (s >= samples) break; float ray = (float(s) + j) * spacing; float t = ray*ray*tmax; vec3 q = uCam + V*t; float a = 0.;
         for (int i = 0; i < 4; i++){ if (i >= uNHL) break; vec3 dd = q - uHLp[i]; float LL = length(dd); float c = dot(dd, uHLd[i])/max(LL,1e-3);
           float facing = .35 + .65 * pow(max(0., -dot(V, uHLd[i])), 3.);
           a += smoothstep(uHLs[i].z, uHLs[i].y, c) / (1. + pow(LL/uHLs[i].x, 2.)*3.) * uHLc[i].a * facing * step(0., dot(dd,uHLd[i])); }
-        a += lamps(q) * .5; g += a * (tmax / 14.) * (2.*sqrt(t/tmax+.01)); }
+        a += lamps(q) * .5; g += a * (tmax * spacing) * (2.*sqrt(ray*ray+.01)); }
       col += vec3(.75,.78,.82) * g * .012 * uBeamGlow; }
     /* blooms: lamps that face you, bright discs and soft halos */
     for (int i = 0; i < 8; i++){ if (i >= uNB) break; vec2 sp = uBloom[i].xy; float r = length((vUV - sp) * uRes); float s = uBloom[i].z, a = uBloom[i].w;
