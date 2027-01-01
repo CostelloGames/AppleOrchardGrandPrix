@@ -1,35 +1,63 @@
-/* ===== drive into the crowd and you go up in a giant cartoon explosion =====
-   The grandstands round the Big oval and the fans on the bends are off limits: touch them and KABOOM, a big cartoon blast (no gore,
-   the fans dive clear), the truck is thrown into the air, the camera cuts to the nearest driver laughing at you, someone in the field
-   gives you a line ("If you wanted to be in the audience so bad, you should have bought a ticket"), and you're put back on the track.
-   Switch: S.crowdBoom (on). */
+/* ===== drive into the crowd and the crowd goes up in a fireball =====
+   The grandstands round the Big oval and the fans on the bends are off limits. Touch them and the camera cuts at once (no flight,
+   no cartoon text) to another driver, picked so the crash is behind him: out on his bonnet looking in, you see him give you a line
+   ("If you wanted to be in the audience so bad, you should have bought a ticket") while a giant fireball goes up in the stands over
+   his shoulder, if your spot is in view. Then you're put back on the track. Switch: S.crowdBoom (on). */
 const BOOM = { t: -9, at: null, cool: 0, el: null };
 const BOOM_LINES = ['IF YOU WANTED TO BE IN THE AUDIENCE SO BAD, YOU SHOULD HAVE BOUGHT A TICKET.', 'SEATS ARE FOR FANS, PAL.', 'THAT IS NOT THE PIT LANE.', 'THE TRACK IS THE GREY BIT.',
   'THEY PAID FOR THOSE SEATS. YOU DIDN\'T.', 'GREAT, NOW I HAVE TO SIGN AUTOGRAPHS FOR WITNESSES.', 'SOMEBODY GIVE THAT MAN A SEASON PASS.', 'THAT\'S ONE WAY TO MEET YOUR FANS.',
   'THE HOT DOG GUY DIDN\'T DESERVE THAT.', 'YOU MISSED THE TRACK BY THE WHOLE TRACK.', 'FRONT ROW SEATS! FOR YOUR TRUCK!', 'MY NAN DRIVES BETTER. AND SHE\'S IN THE STANDS. WAS.'];
-const BOOM_COMM = [['IN TO THE CROWD! KABOOM!', 'Everybody\'s fine, folks. Mostly.'], ['He\'s gone into the stands!', 'And the stands have gone into the sky!'], ['Oh, that\'s a big one!', 'They\'ll be finding bits of truck in the car park for weeks.'], ['THE CROWD! HE HIT THE CROWD!', 'They dove clear, Chuck. Fans here are trained for this.']];
+const BOOM_COMM = [['INTO THE CROWD!', 'Everybody\'s fine, folks. Mostly.'], ['He\'s gone into the stands!', 'And the stands have gone into the sky!'], ['Oh, that\'s a big one!', 'They\'ll be finding bits of truck in the car park for weeks.'], ['THE CROWD! HE HIT THE CROWD!', 'They dove clear, Chuck. Fans here are trained for this.']];
 frameStep('post', 'crowd boom', dt => { const R = RALLY.race; if (S.crowdBoom === false || !R || R.st !== 'run' || (typeof REPLAY !== 'undefined' && REPLAY.on)) return;
   const B = TRUCK.body; if (!B || TIME < BOOM.cool) return; const L = RALLY.crowd; if (!L) return; const sp = Math.hypot(B.v[0], B.v[2]); if (sp < 4) return; const cid = RALLY.course && RALLY.course.id;
   for (const c of L) { if (c[3] !== cid) continue; const dx = B.x[0] - c[0], dz = B.x[2] - c[1]; if (dx * dx + dz * dz < (c[2] + 1.3) ** 2) { boomGo(B, sp); break; } } });
-function boomGo(B, sp) { BOOM.t = TIME; BOOM.at = B.x.slice(); BOOM.cool = TIME + 7;
-  /* up it goes, spinning */
-  B.v = [B.v[0] * .3, 13 + sp * .15, B.v[2] * .3]; B.w = [(Math.random() - .5) * 6, (Math.random() - .5) * 4, (Math.random() - .5) * 6];
-  try { auNoiseHit(70, .5, 1.6, .9 * sv('vol'), 'lowpass'); auNoiseHit(400, .8, .9, .5 * sv('vol'), 'bandpass'); setTimeout(() => auNoiseHit(1800, 1.5, 1.4, .25 * sv('vol'), 'bandpass'), 250); } catch (e) { }
-  boomShow();
-  if (typeof commSay === 'function') { const p = BOOM_COMM[Math.floor(Math.random() * BOOM_COMM.length)]; commSay([[0, p[0]], [1, p[1]]], true); }
-  /* the cut to someone laughing, with their line; then back on the track */
-  setTimeout(() => { if (typeof ejCutStart === 'function') ejCutStart(TRUCK.body.x); if (typeof quipShow === 'function') { quipShow({}); const el = document.getElementById('quip'); if (el) el.textContent = BOOM_LINES[Math.floor(Math.random() * BOOM_LINES.length)]; } }, 1300);
-  setTimeout(() => { if (RALLY.race && RALLY.race.st === 'run') resetTruck(); }, 3900); }
-/* the blast: a cartoon burst over the screen, big round puffs in yellow, orange and red with thick black outlines, stars flying out, KABOOM! */
-function boomShow() { let cv = BOOM.el; if (!cv) { cv = BOOM.el = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:39;pointer-events:none'; document.body.append(cv); }
-  cv.style.display = 'block'; const t0 = performance.now(), puffs = [], stars = [];
-  for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = Math.random(); puffs.push({ a, d, r: .5 + Math.random() * .6, c: ['#ffe14a', '#ffa32a', '#ff5a1f', '#ffd23a'][i % 4], dl: Math.random() * .15 }); }
-  for (let i = 0; i < 12; i++) stars.push({ a: Math.random() * 6.28, s: .6 + Math.random() * .8 });
-  const step = now => { const t = (now - t0) / 1000; if (t > 1.5) { cv.style.display = 'none'; return; } requestAnimationFrame(step);
-    const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d'), cx = W / 2, cy = H * .58, R0 = Math.min(W, H) * .32;
-    if (t < .08) { g.fillStyle = 'rgba(255,255,230,.85)'; g.fillRect(0, 0, W, H); }
-    const grow = Math.min(1, t / .25), fade = t > 1 ? 1 - (t - 1) / .5 : 1; g.globalAlpha = Math.max(0, fade); g.lineWidth = Math.max(4, R0 * .03); g.strokeStyle = '#111';
-    for (const p of puffs) { const k = Math.max(0, Math.min(1, (t - p.dl) / .25)); if (!k) continue; const r = R0 * p.r * (.4 + .6 * k) * (1 + t * .25), x = cx + Math.cos(p.a) * p.d * R0 * k, y = cy + Math.sin(p.a) * p.d * R0 * .7 * k - t * R0 * .2; g.beginPath(); g.arc(x, y, r, 0, 6.28); g.fillStyle = t > .7 ? '#555' : p.c; g.fill(); g.stroke(); }
-    for (const s of stars) { const d = R0 * (.6 + t * 2.2 * s.s), x = cx + Math.cos(s.a) * d, y = cy + Math.sin(s.a) * d * .8; g.save(); g.translate(x, y); g.rotate(t * 6 * s.s); g.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? R0 * .03 : R0 * .075; g.lineTo(Math.cos(i * Math.PI / 5) * rr, Math.sin(i * Math.PI / 5) * rr); } g.closePath(); g.fillStyle = '#fff36a'; g.fill(); g.stroke(); g.restore(); }
-    g.save(); g.translate(cx, cy - R0 * .1); g.rotate(-.12); const sc = .6 + .5 * grow + (t < .3 ? Math.sin(t * 40) * .05 : 0); g.scale(sc, sc); g.font = `900 ${Math.round(R0 * .42)}px Impact, ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = R0 * .05; g.strokeStyle = '#111'; g.strokeText('KABOOM!', 0, 0); g.fillStyle = '#ff2d2d'; g.fillText('KABOOM!', 0, 0); g.restore(); g.globalAlpha = 1; };
+function boomGo(B, sp) { BOOM.t = TIME; BOOM.at = B.x.slice(); BOOM.cool = TIME + 7; BOOM.hold = B.x.slice();
+  B.v = [0, 0, 0]; B.w = [0, 0, 0];
+  try { auNoiseHit(55, .6, 2.2, .9 * sv('vol'), 'lowpass'); auNoiseHit(300, 1, 1.4, .45 * sv('vol'), 'bandpass'); setTimeout(() => auNoiseHit(900, 1.8, 2, .2 * sv('vol'), 'bandpass'), 200); } catch (e) { }
+  /* the commentators come in once the cut is over, so their caption doesn't sit on top of the driver's line */
+  setTimeout(() => { if (typeof commSay === 'function' && RALLY.race && RALLY.race.st === 'run') { const p = BOOM_COMM[Math.floor(Math.random() * BOOM_COMM.length)]; commSay([[0, p[0]], [1, p[1]]], true); } }, 3500);
+  /* the cut, straight away: a driver with the crash behind him (his bonnet camera looks back over him), not too close, not too far */
+  let best = -1, bs = -1e9;
+  if (typeof AIS !== 'undefined') AIS.forEach((A, i) => { if (!A.body || A.ejected) return; const b = A.body, f = b.dirW([1, 0, 0]), dx = BOOM.at[0] - b.x[0], dz = BOOM.at[2] - b.x[2], d = Math.hypot(dx, dz) || 1;
+    const behind = -(f[0] * dx + f[2] * dz) / d; A._bb = behind; const sc = behind * 2 - Math.abs(d - 40) / 30 - (b.ghostT > 0 ? 3 : 0) - (d < 12 ? 3 : 0); if (sc > bs) { bs = sc; best = i; } });
+  /* if nobody has the crash behind him, it's the usual bonnet shot of the nearest driver and the fireball stays off screen (you hear it) */
+  const good = best >= 0 && AIS[best]._bb > .45; if (!good) { best = -1; let bd = 1e9; AIS.forEach((A, i) => { if (!A.body || A.ejected) return; const dd = V.len(V.sub(A.body.x, BOOM.at)); if (dd < bd) { bd = dd; best = i; } }); }
+  if (best >= 0 && S.raceCutaway !== false) { EJ.cut = { k: best + 1, t0: TIME, until: TIME + 3.4, boom: good ? 1 : 0 }; if (AIS[best].body) AIS[best].body.ghostT = 0; }
+  if (typeof quipShow === 'function') { quipShow({}); const el = document.getElementById('quip'); if (el) el.textContent = BOOM_LINES[Math.floor(Math.random() * BOOM_LINES.length)]; }
+  if (good) boomFire();
+  setTimeout(() => { BOOM.hold = null; if (RALLY.race && RALLY.race.st === 'run') resetTruck(); }, 3500); }
+/* the boom cut camera: instead of the usual bonnet shot, it stands out beside his cab on the far side from the crash and looks in at
+   him with the stands behind, so the fireball goes up over his shoulder */
+frameStep('post', 'crowd boom cam', () => { const C = typeof EJ !== 'undefined' && EJ.cut; if (!C || !C.boom || !BOOM.at || (typeof REPLAY !== 'undefined' && REPLAY.on)) return; const A = AIS[C.k - 1]; if (!A || !A.body) return;
+  const B = A.body, lag = PHYS.aiLag || 0, head = V.add(B.toW(V.sub([-.12, 1.7, -.36], B.com)), V.mul(B.v, lag)), f = BOOM.at;
+  /* the usual reaction shot from out on his bonnet, but moved out to the side the blast is on: looking back in through his
+     windscreen at him, with the fireball going up behind, off past the side of his cab */
+  const W = lp => V.add(B.toW(V.sub(lp, B.com)), V.mul(B.v, lag)), lw = B.dirW([0, 0, -1]), tf = V.sub(f, head), sd = (tf[0] * lw[0] + tf[2] * lw[2]) > 0 ? -1 : 1;
+  const tp = W([3.4, 2.25, -.3 + 1.8 * sd]), fh = [f[0], f[1] + 7, f[2]];
+  const u1 = V.norm(V.sub(head, tp)), u2 = V.norm(V.sub(fh, tp)), ta = V.add(tp, V.mul(V.norm(V.add(V.mul(u1, .64), V.mul(u2, .36))), 10));
+  if (!C.bp) { C.bp = tp; C.ba = ta; } else { C.bp = V.add(V.mul(C.bp, .6), V.mul(tp, .4)); C.ba = V.add(V.mul(C.ba, .6), V.mul(ta, .4)); }
+  CAM.pos = C.bp; CAM.at = C.ba; CAM.up = [0, 1, 0]; CAM.fov = 52; });
+/* your truck stays where it hit until the cut is over */
+frameStep('post', 'crowd boom hold', () => { if (!BOOM.hold) return; const B = TRUCK.body; if (!B) return; B.v = [0, Math.min(0, B.v[1]), 0]; B.w = [0, 0, 0]; });
+/* the fireball, drawn where the crash was as seen from the cut camera: a white-hot core, rolling orange and red balls of flame rising
+   and spreading, turning to black smoke as they climb. Sized by distance, so far away it's small; behind the camera it isn't drawn. */
+function boomFire() { let cv = BOOM.el; if (!cv) { cv = BOOM.el = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:27;pointer-events:none'; document.body.append(cv); }
+  cv.style.display = 'block'; const t0 = TIME, at = BOOM.at.slice(), balls = [], my = BOOM.run = (BOOM.run || 0) + 1;
+  for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * 6; balls.push({ ox: Math.cos(a) * rr, oz: Math.sin(a) * rr, up: 2 + Math.random() * 14 * (1 - rr / 10), r: 2.2 + Math.random() * 3.3, dl: Math.random() * .35, sp: .7 + Math.random() * .6 }); }
+  const step = () => { if (BOOM.run !== my) return; const t = TIME - t0; if (t > 3.6 || !CAM.vp) { cv.style.display = 'none'; return; } requestAnimationFrame(step);
+    const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d'), fov = (CAM.fov || 50) * Math.PI / 180, px = H / (2 * Math.tan(fov / 2));
+    g.globalCompositeOperation = 'source-over';
+    const sorted = balls.map(b => { const k = Math.max(0, t - b.dl), rise = b.up * (1 - Math.exp(-k * 1.4 * b.sp)) + k * 1.5, spread = 1 + k * .9;
+      const p = [at[0] + b.ox * spread, at[1] + 1 + rise, at[2] + b.oz * spread], q = M4.xform(CAM.vp, p); return { b, k, q, p, r: b.r * (.3 + Math.min(1, k * 3)) * (1 + k * .35) }; }).filter(o => o.k > 0 && o.q[3] > .5);
+    sorted.sort((u, v) => v.q[3] - u.q[3]);
+    for (const o of sorted) { const x = (o.q[0] * .5 + .5) * W, y = (.5 - o.q[1] * .5) * H, r = o.r * px / o.q[3]; if (r < .5 || x < -r || x > W + r || y < -r || y > H + r) continue;
+      const heat = Math.max(0, 1 - o.k / 1.4), smoke = Math.min(1, Math.max(0, (o.k - .9) / 1.2)), fade = Math.max(0, 1 - Math.max(0, t - 2.4) / 1.2);
+      const gr = g.createRadialGradient(x - r * .2, y - r * .25, r * .05, x, y, r);
+      if (smoke < 1) { const hc = heat > .6 ? '255,250,215' : '255,214,120'; gr.addColorStop(0, `rgba(${hc},${(1 - smoke) * fade})`); gr.addColorStop(.45, `rgba(255,${Math.round(120 + 60 * heat)},30,${(1 - smoke) * .95 * fade})`); gr.addColorStop(.85, `rgba(${Math.round(150 - 90 * smoke)},${Math.round(40 - 20 * smoke)},20,${.85 * fade})`); gr.addColorStop(1, 'rgba(40,20,10,0)'); }
+      else { gr.addColorStop(0, `rgba(55,50,48,${.85 * fade})`); gr.addColorStop(.8, `rgba(30,28,28,${.7 * fade})`); gr.addColorStop(1, 'rgba(20,20,20,0)'); }
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.28); g.fill(); }
+    /* the flash lighting the scene for a moment */
+    const q0 = M4.xform(CAM.vp, [at[0], at[1] + 3, at[2]]); if (q0[3] > .5 && t < .6) { const x = (q0[0] * .5 + .5) * W, y = (.5 - q0[1] * .5) * H, r = 40 * px / q0[3]; g.globalCompositeOperation = 'lighter'; const gl2 = g.createRadialGradient(x, y, 0, x, y, r); gl2.addColorStop(0, `rgba(255,200,120,${.5 * (1 - t / .6)})`); gl2.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gl2; g.fillRect(0, 0, W, H); } };
   requestAnimationFrame(step); }
+/* no driving tips popping up over the cut */
+if (typeof teachTip === 'function') { const _tt = teachTip; teachTip = function (k) { if (BOOM.hold) return; return _tt.apply(this, arguments); }; }

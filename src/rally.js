@@ -310,17 +310,31 @@ function rallyMeshOne(b) { const P = RALLY.path, M = P.length, hw = RALLY.hw, R 
     for (let n = -1; n <= 1; n++) { const o = hw + 1.4, x = p.x + p.n[0] * sd * o + p.t[0] * n * 1.3, z = p.z + p.n[1] * sd * o + p.t[1] * n * 1.3, y = groundH(x, z); const bale = { kind: 'bale', x, z, y, yaw: yawOf(p.t) }; if (typeof brkTake === 'function' && brkTake(bale)) continue; rallyBale(b, bale); addObst({ x, z, y, r: .7, h: .9 }); } }
   /* the crowd: little blocky people facing the road, some cheering */
   RALLY.props = (RALLY.props || []);   /* where the spectators and boards stand, so a camera can be put where none of them is in its way */
-  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]) + (RALLY.crowd = RALLY.crowd || []).push([x, z, 1.4, RALLY.course && RALLY.course.id]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
+  for (const F of fans) { const p = F.p, x = p.x + p.n[0] * F.sd * F.o + p.t[0] * F.a, z = p.z + p.n[1] * F.sd * F.o + p.t[1] * F.a, y = groundH(x, z), _pp = RALLY.props.push([x, z]) + (RALLY.crowd = RALLY.crowd || []).push([x, z, .5, RALLY.course && RALLY.course.id]), face = Math.atan2(p.n[1] * F.sd, -p.n[0] * F.sd) + (R() - .5) * .8;
     const shirt = pal[Math.floor(R() * pal.length)], pants = R() < .5 ? [52, 58, 80] : [70, 62, 52], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], sc = .9 + R() * .2, pose = R();
     const q = Q.axis([0, 1, 0], face), L = (lp, hh, col) => mbBox(b, V.add([x, y, z], Q.rot(q, lp.map(v => v * sc))), hh.map(v => v * sc), col, 10, null, pp => Q.rot(q, pp));
     L([0, .42, -.11], [.07, .42, .07], pants); L([0, .42, .11], [.07, .42, .07], pants); L([0, 1.12, 0], [.1, .3, .19], shirt); L([0, 1.58, 0], [.11, .13, .1], skin);
     if (R() < .3) L([0, 1.73, 0], [.13, .04, .12], pal[Math.floor(R() * pal.length)]);   // a cap
     for (const s2 of [-1, 1]) { const up = pose < .35 || (pose < .55 && s2 > 0); if (up) L([0, 1.62, s2 * .27], [.05, .26, .05], shirt); else L([0, 1.12, s2 * .26], [.05, .28, .05], shirt); } }
+  /* every other course gets a grandstand by the start line: the same concrete steps and fans, 60 m of them on one side */
+  if (!RALLY.course.stands && S.startStands !== false) { const SG = [[176, 172, 164], [156, 152, 146]], s0 = P[RALLY.startIdx].s;
+    /* clear of every other bit of road: which side of the start has room */
+    const clear = (x, z) => { for (let j = 0; j < M; j += 3) { const d = Math.hypot(P[j].x - x, P[j].z - z); if (d < hw + 3.5) return false; } return true; };
+    const p0 = P[RALLY.startIdx], room = sd => [12, 16, 20].every(o => clear(p0.x + p0.n[0] * sd * o + p0.t[0] * 20, p0.z + p0.n[1] * sd * o + p0.t[1] * 20) && clear(p0.x + p0.n[0] * sd * o - p0.t[0] * 20, p0.z + p0.n[1] * sd * o - p0.t[1] * 20)), sd = room(1) ? 1 : -1;
+    for (let i = 0; i < M; i += 2) { const p = P[i], q = P[(i + 2) % M], ds = rallyDs(p.s, s0); if (ds > 34 || ds < 6 || Math.abs(p.k) > 1 / 120 || (RALLY.bridge && (rallyDs(p.s, 0) < 40 || rallyDs(p.s, RALLY.sLow) < 40))) continue; const yaw = yawOf(p.t);
+      if (!clear((p.x + q.x) / 2 + p.n[0] * sd * (hw + 12), (p.z + q.z) / 2 + p.n[1] * sd * (hw + 12))) continue;
+      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28;
+        if (t < 2) for (const f of [-1.1, 1.1]) (RALLY.crowd = RALLY.crowd || []).push([x + p.t[0] * f, z + p.t[1] * f, .7, RALLY.course && RALLY.course.id]);
+        RALLY.props.push([x, z]); box([x, g + hh, z], [2.15, hh, .56], SG[t % 2], 10, yaw);
+        for (let f = -1; f <= 1; f += 2) if (R() < .72) { const fx = x + p.t[0] * f * .9, fz = z + p.t[1] * f * .9, fy = g + hh * 2, shirt = pal[Math.floor(R() * pal.length)], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], stand = R() < .35;
+          const qy = Q.axis([0, 1, 0], Math.atan2(p.n[1] * sd, -p.n[0] * sd)), L = (lp, h2, col) => mbBox(b, V.add([fx, fy, fz], Q.rot(qy, lp)), h2, col, 10, null, pp => Q.rot(qy, pp));
+          L([0, stand ? .4 : .2, 0], [.09, stand ? .4 : .2, .17], [52, 58, 80]); const by = stand ? 1.05 : .75; L([0, by, 0], [.1, .27, .19], shirt); L([0, by + .42, 0], [.11, .13, .1], skin);
+          if (stand) for (const s2 of [-1, 1]) L([0, by + .5, s2 * .26], [.05, .24, .05], shirt); } } } }
   /* grandstands all round the outside (the oval): five concrete steps rising away from the track, packed with fans, some on their feet */
   if (RALLY.course.stands) { let cx = 0, cz = 0; for (const p of P) { cx += p.x; cz += p.z; } cx /= M; cz /= M; const SG = [[176, 172, 164], [156, 152, 146]];
     for (let i = 0; i < M; i += 2) { const p = P[i], q = P[(i + 2) % M], sd = Math.hypot(p.x + p.n[0] - cx, p.z + p.n[1] - cz) > Math.hypot(p.x - p.n[0] - cx, p.z - p.n[1] - cz) ? 1 : -1, yaw = yawOf(p.t);
       if (rallyDs(p.s, P[RALLY.startIdx].s) < 8) continue;   /* a gap at the start line */
-      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28; (RALLY.crowd = RALLY.crowd || []).push([x, z, 2.4, RALLY.course && RALLY.course.id]);
+      for (let t = 0; t < 5; t++) { const o = hw + 7.5 + t * 1.1, x = (p.x + q.x) / 2 + p.n[0] * sd * o, z = (p.z + q.z) / 2 + p.n[1] * sd * o, g = groundH(x, z), hh = .3 + t * .28; if (t < 2) for (const f of [-1.1, 1.1]) (RALLY.crowd = RALLY.crowd || []).push([x + p.t[0] * f, z + p.t[1] * f, .7, RALLY.course && RALLY.course.id]);
         box([x, g + hh, z], [2.15, hh, .56], SG[t % 2], 10, yaw);
         for (let f = -1; f <= 1; f += 2) if (R() < .72) { const fx = x + p.t[0] * f * .9, fz = z + p.t[1] * f * .9, fy = g + hh * 2, shirt = pal[Math.floor(R() * pal.length)], skin = R() < .5 ? [214, 170, 130] : R() < .5 ? [150, 105, 75] : [96, 68, 50], stand = R() < .35;
           const qy = Q.axis([0, 1, 0], Math.atan2(p.n[1] * sd, -p.n[0] * sd)), L = (lp, h2, col) => mbBox(b, V.add([fx, fy, fz], Q.rot(qy, lp)), h2, col, 10, null, pp => Q.rot(qy, pp));
