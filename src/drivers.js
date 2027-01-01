@@ -108,4 +108,4 @@ function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== fal
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
-if (typeof UI !== 'undefined' && UI.onChange) UI.onChange.push(k => { if (k !== 'raceDrivers' || !MESH.truck || !MESH.truck.sq) return; const T = MESH.truck; T.sq.hi = buildSquareTruck(true); if (T.rl) T.rl.hi = buildRallyTruck(true); T.body = null; raceQuality(); });
+if (typeof UI !== 'undefined' && UI.onChange) UI.onChange.push(k => { if (k !== 'raceDrivers' || !MESH.truck || !MESH.truck.sq) return; const T = MESH.truck; T.sq.hi = buildSquareTruck(true); if (T.rl) T.rl.hi = buildRallyTruck(true); if (T.hc) T.hc.hi = buildHatchCar(true); T.body = null; raceQuality(); });

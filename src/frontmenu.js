@@ -14,7 +14,7 @@ function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up 
     st('WORLD', FM_WNAME[worldNow()], fmWorld),
     st('COURSE', up((COURSES[MENU.i] || {}).name || ''), fmCourse),
     st('LOOK', up((rtMap() || {}).name || ''), d => gmLook(d)),
-    st('RIDE', (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'MOTORCYCLE' : 'TRUCK', d => { setS('raceBike', !(S.raceBike === true)); gmDraw(); }),
+    st('RIDE', fmRideNow() === 'bike' ? 'MOTORCYCLE' : fmRideNow() === 'hatch' ? 'RALLY CAR' : 'TRUCK', fmRide),
     ...((S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? [{ t: '🏍 BIKE SETUP ▶', sm: 1, f: () => gmPage('bike') }] : []),
     st('LAPS', MENU.laps, d => { MENU.laps = String(fmCycle([1, 2, 3, 5, 10], MENU.laps, d)); gmDraw(); }),
     st('OPPONENTS', MENU.ai, d => { MENU.ai = String(fmCycle([0, 1, 2, 3, 4, 5, 6, 7], MENU.ai, d)); setS('aiCount', +MENU.ai); gmDraw(); }),
@@ -86,3 +86,10 @@ try { if (!store.get('bikeStockV2', 0)) { store.set('bikeStockV2', 1); if (typeo
 /* the race-tested bike setup: raced against four computer trucks on the Figure eight (1 lap) until the bike wins about half the time
    (power 400 / top 190 won 2 of 3; this is a notch below). Kept separate from stock so it can be compared and picked apart. */
 const BIKE_TESTED = { bikePower: 350, bikeTop: 185, bikeGrip: 300, bikeDriveGrip: 400, bikeStab: 200, bikeTC: 'medium', bikeTyre: 'knobby' };
+
+/* what you drive: the truck, the wedge hatchback rally car, or the motorcycle (the car is only a body: same wheels, same handling) */
+function fmRideNow() { return (S.raceBike === true || (typeof rideIsBike === 'function' && rideIsBike())) ? 'bike' : S.raceBody === 'hatch' ? 'hatch' : 'truck'; }
+function fmRide(d) { const L = ['truck', 'hatch', 'bike'], cur = fmRideNow(), nx = L[(L.indexOf(cur) + (d < 0 ? 2 : 1)) % 3];
+  if (S.raceBody !== 'hatch') store.set('truckBody', S.raceBody || 'block');
+  if (nx === 'bike') setS('raceBike', true); else { setS('raceBike', false); setS('raceBody', nx === 'hatch' ? 'hatch' : store.get('truckBody', 'block') === 'hatch' ? 'block' : store.get('truckBody', 'block')); }
+  try { raceQuality(); } catch (e) { } gmDraw(); }
