@@ -7,11 +7,14 @@ const RACE_FIXED = { timeRun: false, weatherAuto: false, rainOn: false, stormClo
   shadowDark: 62, dust: 0, dustFine: 0, dustMotesOn: false, lensBlur: 0, carPix: 0, letterbox: 0, tyreSpray: false, ghostOn: false, beads: 0, mudSpray: 0, windshieldMud: false, glassDrops: 0, rim: 0, beamGlow: 0, autoLights: false, lights: false };
 const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
+  // Remember explicit off switches before the startup preset restores its defaults.
+  const sprayOff = ['raceSpray','tyreSpray','windshieldMud'].filter(k => S[k] === false);
   for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]);
   const forceMax = new URLSearchParams(location.search).get('graphics') === 'max';
   if (forceMax || ['max', 'allon'].includes(S.gfxPreset)) {
     setS('gfxPreset', forceMax ? 'max' : S.gfxPreset);
   }
+  for (const k of sprayOff) setS(k, false);
   /* the Graphics switches in Settings */
   const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false;
     if (S.raceTracks === false && (TRACKS.seg.length || MESH.tracks)) { TRACKS.seg.length = 0; TRACKS.head = 0; TRACKS.dirty = false; if (MESH.tracks) { R.gl.deleteVertexArray(MESH.tracks.vao); MESH.tracks = null; } } }; gfx(); UI.onChange.push(k => { if (k.startsWith('race')) gfx(); });

@@ -22,7 +22,7 @@ function mudTick(dt) { if (!MUD.data) mudInit(); if (S.windshieldMud === false) 
   const B = TRUCK.body, f = B.dirW([1, 0, 0]); let rate = 0;
   const thrower = (V2, I) => { const dx = V2.x[0] - B.x[0], dz = V2.x[2] - B.x[2], d = Math.hypot(dx, dz); if (d > 30 || d < 3) return 0; const ahead = (dx * f[0] + dz * f[2]) / d; if (ahead < .85) return 0;
     return (I || 0) * .9 * (1 - d / 32) * ahead; };
-  if (typeof AIS !== 'undefined') for (const A of AIS) rate += thrower(A.body, A.sprayI);
+  if (S.opponentMud === true && S.tyreSpray !== false && typeof AIS !== 'undefined') for (const A of AIS) rate += thrower(A.body, A.sprayI);
   TRUCK.mudBody = Math.min(1, TRUCK.mudBody + rate * dt * .004);   /* the hood and grille get it too */
   rate *= (S.mudSplat ?? 100) / 100;
   { const wet = TRUCK.wheels.filter(w => w.front && w.contact && w.gt === 3).length; if (wet && Math.abs(TRUCK.speed) > 7) rate += wet * (Math.abs(TRUCK.speed) - 7) * .05; }

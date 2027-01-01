@@ -4,7 +4,7 @@
    Drawn as soft round sprites blended over the scene, behind anything nearer. Cheap: at most 700 at once.
    Switch: Settings > Graphics > "Dust behind the trucks" (dustStyle): haze (default) / cartoon puffs / both. Basic graphics uses the puffs. */
 const HZ = { max: 700, n: 0, d: new Float32Array(700 * 12), prog: null, vao: null, buf: null, out: new Float32Array(700 * 8), t: 0 };
-function hazeOn() { const m = S.dustStyle || 'haze'; return m === 'haze' || m === 'both'; }
+function hazeOn() { if (S.raceSpray === false) return false; const m = S.dustStyle || 'haze'; return m === 'haze' || m === 'both'; }
 { const o = sprayEmit; sprayEmit = function (B, w, spd, dt, near) { if ((S.dustStyle || 'haze') === 'haze' && w && w.contact && w.hub) { const k = sprayKindOf(w); if (k === 2 || k === 4) return; } return o.apply(this, arguments); }; }
 function hazeEmit(T, dt) { const B = T.body; if (!B) return; const spd = Math.hypot(B.v[0], B.v[2]); if (spd < 3.5) return; const up = B.dirW([0, 1, 0]), fwd = B.dirW([1, 0, 0]);
   for (const w of T.wheels) { if (!w.contact || !w.hub || w.front) continue; const k = sprayKindOf(w); if (k !== 2 && k !== 4) continue;
@@ -18,7 +18,7 @@ function hazeSim(dt) { const wx = (typeof WX !== 'undefined' ? WX.wind : 0) || 0
     HZ.d[o] += HZ.d[o + 3] * dt; HZ.d[o + 1] += HZ.d[o + 4] * dt; HZ.d[o + 2] += HZ.d[o + 5] * dt; } }
 function hazeDraw(gl, VP) { if (!hazeOn()) { HZ.n = 0; return; }
   const now = performance.now() / 1000, dt = S.pause || (typeof REPLAY !== 'undefined' && REPLAY.on) ? 0 : Math.min(.05, HZ.t ? now - HZ.t : .016); HZ.t = now;
-  if (dt > 0) { hazeEmit(TRUCK, dt); if (typeof AIS !== 'undefined') for (const A of AIS) hazeEmit(A, dt); hazeSim(dt); }
+  if (dt > 0) { hazeEmit(TRUCK, dt); if (S.opponentMud === true && typeof AIS !== 'undefined') for (const A of AIS) hazeEmit(A, dt); hazeSim(dt); }
   if (!HZ.n) return;
   if (!HZ.prog) { HZ.prog = R.prog(`layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; uniform mat4 uVP; uniform float uPx; out vec4 vC;
       void main(){ vec4 c = uVP * vec4(aP.xyz, 1.); gl_Position = c; gl_PointSize = clamp(aP.w * uPx / max(c.w, .5), 1., 512.); vC = aC; }`,

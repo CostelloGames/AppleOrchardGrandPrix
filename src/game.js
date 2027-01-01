@@ -248,7 +248,9 @@ function tyreSpray(w, B, ww, R0, thr, spd, dt) { if (S.tyreSpray === false || !w
       emit([p[0] + (Math.random() - .5) * j, p[1] + (Math.random() - .5) * j, p[2] + (Math.random() - .5) * j], [vel[0] + (Math.random() - .5) * jv, vel[1] + (Math.random() - .5) * jv, vel[2] + (Math.random() - .5) * jv], col, life); } }
   return I; }
 function updateParticles(dt) { updateWet(dt);
-  if (typeof AIS !== 'undefined') { const wR = TRUCK_BASE.wheelR * sv('wheelSize'); for (const A of AIS) { let sum = 0; for (const w of A.wheels) sum += tyreSpray(w, A.body, w.w || 0, wR, A.throttle || 0, A.speed || 0, dt); A.sprayI = sum; } } const B = TRUCK.body, up = B.dirW([0, 1, 0]), fw = B.dirW([1, 0, 0]), wR = TRUCK_BASE.wheelR * sv('wheelSize');
+  if (typeof AIS !== 'undefined') { const wR = TRUCK_BASE.wheelR * sv('wheelSize'); for (const A of AIS) {
+    if (S.opponentMud !== true) { A.sprayI = 0; continue; }
+    let sum = 0; for (const w of A.wheels) sum += tyreSpray(w, A.body, w.w || 0, wR, A.throttle || 0, A.speed || 0, dt); A.sprayI = sum; } } const B = TRUCK.body, up = B.dirW([0, 1, 0]), fw = B.dirW([1, 0, 0]), wR = TRUCK_BASE.wheelR * sv('wheelSize');
   for (const w of [...TRUCK.wheels, ...TRAILER.wheels]) { if (!w.hub) continue; const isT = TRUCK.wheels.includes(w), ww = isT ? w.w : (w.vx || 0) / (TRAILER.cfg.wheelR); const R0 = isT ? wR : TRAILER.cfg.wheelR;
     /* mud packs in while rolling through mud, flings off with speed */
     if (S.mudTyres !== false) { if (w.contact && (w.gt === 2 || w.gt === 3)) w.mud = Math.min(1, w.mud + dt * (.25 + Math.abs(w.slip || 0) * .15)); else if (w.contact && w.gt === 4) w.mud = Math.min(1, w.mud + dt * .02); }
