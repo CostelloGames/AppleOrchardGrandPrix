@@ -8,7 +8,7 @@ const BOOM_LINES = ['IF YOU WANTED TO BE IN THE AUDIENCE SO BAD, YOU SHOULD HAVE
   'THEY PAID FOR THOSE SEATS. YOU DIDN\'T.', 'GREAT, NOW I HAVE TO SIGN AUTOGRAPHS FOR WITNESSES.', 'SOMEBODY GIVE THAT MAN A SEASON PASS.', 'THAT\'S ONE WAY TO MEET YOUR FANS.',
   'THE HOT DOG GUY DIDN\'T DESERVE THAT.', 'YOU MISSED THE TRACK BY THE WHOLE TRACK.', 'FRONT ROW SEATS! FOR YOUR TRUCK!', 'MY NAN DRIVES BETTER. AND SHE\'S IN THE STANDS. WAS.'];
 const BOOM_COMM = [['INTO THE CROWD!', 'Everybody\'s fine, folks. Mostly.'], ['He\'s gone into the stands!', 'And the stands have gone into the sky!'], ['Oh, that\'s a big one!', 'They\'ll be finding bits of truck in the car park for weeks.'], ['THE CROWD! HE HIT THE CROWD!', 'They dove clear, Chuck. Fans here are trained for this.']];
-frameStep('post', 'crowd boom', dt => { const R = RALLY.race; if (S.crowdBoom === false || !R || R.st !== 'run' || (typeof REPLAY !== 'undefined' && REPLAY.on)) return;
+frameStep('post', 'crowd boom', dt => { const R = RALLY.race; if (S.crowdBoom !== true || !R || R.st !== 'run' || (typeof REPLAY !== 'undefined' && REPLAY.on)) return;
   const B = TRUCK.body; if (!B || TIME < BOOM.cool) return; const L = RALLY.crowd; if (!L) return; const sp = Math.hypot(B.v[0], B.v[2]); if (sp < 4) return; const cid = RALLY.course && RALLY.course.id;
   for (const c of L) { if (c[3] !== cid) continue; const dx = B.x[0] - c[0], dz = B.x[2] - c[1]; if (dx * dx + dz * dz < (c[2] + 1.3) ** 2) { boomGo(B, sp); break; } } });
 function boomGo(B, sp) { BOOM.t = TIME; BOOM.at = B.x.slice(); BOOM.cool = TIME + 7; BOOM.hold = B.x.slice();
@@ -63,3 +63,5 @@ function boomFire() { let cv = BOOM.el; if (!cv) { cv = BOOM.el = document.creat
 if (typeof teachTip === 'function') { const _tt = teachTip; teachTip = function (k) { if (BOOM.hold) return; return _tt.apply(this, arguments); }; }
 /* no crowd blast in the first seconds of a race: a wide start off the grid past the start-line grandstand isn't driving into the crowd */
 frameStep('pre', 'crowd boom start grace', () => { const R = RALLY.race, st = R && R.st; if (st === 'run' && BOOM.lastSt !== 'run') BOOM.cool = Math.max(BOOM.cool || 0, TIME + 6); BOOM.lastSt = st; });
+/* taken out by the owner: off once for everyone, whatever was saved (it stays as a switch in Settings) */
+if (typeof store !== 'undefined' && !store.get('crowdBoomOffV1', 0)) { store.set('crowdBoomOffV1', 1); try { setS('crowdBoom', false); } catch (e) { } }
