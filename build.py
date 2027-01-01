@@ -13,6 +13,30 @@ html='''<!DOCTYPE html>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}</style></head>
 <body><canvas id="cv"></canvas><div id="ui"><div id="start" style="display:none"></div></div>
 <div id="err" style="position:fixed;left:0;bottom:0;color:#f88;font:12px monospace;white-space:pre-wrap;z-index:9"></div>
+<button id="gameScreen" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#151921ed;color:#ffe24a;border:1px solid #ffe24a88;border-radius:6px;padding:7px 12px;font:bold 13px system-ui;cursor:pointer">⛶ Full Screen</button>
+<script>
+(() => {
+  const root = document.documentElement, btn = document.getElementById('gameScreen');
+  const request = root.requestFullscreen || root.webkitRequestFullscreen;
+  const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
+  function separate() {
+    btn.textContent = '↗ Open Game in New Tab';
+    btn.onclick = () => window.open(location.href, '_blank', 'noopener');
+  }
+  function syncScreen() {
+    btn.hidden = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  document.addEventListener('fullscreenchange', syncScreen);
+  document.addEventListener('webkitfullscreenchange', syncScreen);
+  btn.onpointerdown = e => e.stopPropagation();
+  if (!request || enabled === false) separate();
+  else btn.onclick = async e => {
+    e.stopPropagation();
+    btn.blur();
+    try { await request.call(root); } catch { separate(); }
+  };
+})();
+</script>
 <script>
 const ERRS=new Set();window.onerror=(m,s,l,c,e)=>{const k=m+' '+l+':'+c;if(ERRS.has(k)||ERRS.size>5)return;ERRS.add(k);document.getElementById('err').textContent+=k+'\\n';};
 ''' + js + '''
