@@ -192,15 +192,23 @@ function extrasList(K, near) { const nm = RALLY.course.name + '|x|' + (near ? 'n
 function sceneryExtras(b, K) { if (S.raceExtras === false) return; const kind = K.scen ? K.scen.k : '', icons = XLOOK[K.name] || XKIND[kind]; if (!icons) return; const C = (K.scen && K.scen.c) || {}, near = !!XNEAR[kind];
   const wl = S.raceWater !== false ? +(S.raceWaterY ?? 1.3) + .4 : -99;
   XDESERT.towers.length = 0; for (const T of extrasList(K, near)) { if (T.y <= wl) continue; const R = rng(T.seed), ic = XI[xDesertPick(K, T, icons[Math.floor(R() * icons.length)])], a0 = R() * 3.14, s = T.s * (near ? 1 : 1.7);
-    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); ic((pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }, R2, C, 0); }
+    for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2, R2 = rng(T.seed + 1); const paint = (pts, col, off, mt) => { scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, off, mt); if (off) scPoly(b, T.x, T.y - .05, T.z, a, s, pts, col, -off, mt); }; ic(paint, R2, C, 0); if (kind === "arizona") azRoadside(ic,paint,T.seed); }
     if (T._ranch) { T._ranch = false; for (const [nm, dx, dz] of [['shed', 9, 4], ['rv', -6, 11]]) { const x = T.x + Math.cos(a0) * dx - Math.sin(a0) * dz, z = T.z + Math.sin(a0) * dx + Math.cos(a0) * dz; if (rallyDist(x, z) < 18) continue; const y = groundH(x, z), R3 = rng(T.seed + 7); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; XI[nm]((pts, col, off, mt) => { scPoly(b, x, y - .05, z, a, s * .9, pts, col, off, mt); if (off) scPoly(b, x, y - .05, z, a, s * .9, pts, col, -off, mt); }, rng(T.seed + 7), C, 0); } } } } }
 
 /* Arizona: saguaros, banded red-rock buttes and hoodoos, low desert scrub */
 SC_KINDS.arizona = function (b, X, Y, Z, s, R, C) { const q = R(), a0 = R() * 3.14;
   if (q < .45) { SC_KINDS.cactus(b, X, Y, Z, s * (.9 + R() * .5), R, C); return; }
-  if (q < .7) { const w = 2.6 + R() * 3, h = 3 + R() * 4, n = 4 + Math.floor(R() * 3), ph = Math.floor(R() * 4); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < n; t++) { const y0 = t * h / n, y1 = (t + 1) * h / n, ww = w * (1 - t * .04); scPoly(b, X, Y, Z, a, s, [[-ww - .3, y0], [ww + .3, y0], [ww, y1], [-ww, y1]], C.r[(t + ph) % C.r.length]); } scPoly(b, X, Y, Z, a, s, [[-w * .9, h], [w * .9, h], [w * .8, h + .25], [-w * .8, h + .25]], [120, 46, 30]); } return; }
+  if (q < .7) { const w = 2.6 + R() * 3, h = 3 + R() * 4, n = 4 + Math.floor(R() * 3), ph = Math.floor(R() * 4); for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < n; t++) { const y0 = t * h / n, y1 = (t + 1) * h / n, ww = w * (1 - t * .04); scPoly(b, X, Y, Z, a, s, [[-ww - .3, y0], [ww + .3, y0], [ww, y1], [-ww, y1]], C.r[(t + ph) % C.r.length]);
+      const facet=(pts,color,z)=>{ for(const side of [-z,z]) scPoly(b,X,Y,Z,a,s,pts,color,side); };
+      const cut=ww*(.34+.19*Math.sin(ph+t*.8));
+      facet([[-ww-.29,y0],[-cut,y0],[-cut+.23,y1],[-ww,y1]],[129,52+6*t,46],.035);
+      facet([[ww-.55,y0],[ww+.28,y0],[ww,y1],[ww-.43,y1]],[242,155,86],.04);
+      if(t%2===0) facet(XR(-ww,y1-.095,ww,y1),[255,186,112],.06);
+      if(t===n-1 && ph===2) facet([[-.8,y1],[-.46,y1+1.8],[.28,y1+1.8],[.6,y1]],C.r[0],.07);
+       } scPoly(b, X, Y, Z, a, s, [[-w * .9, h], [w * .9, h], [w * .8, h + .25], [-w * .8, h + .25]], [120, 46, 30]); } return; }
   if (q < .85) { const h = 3 + R() * 3; for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; for (let t = 0; t < 5; t++) { const y0 = t * h / 5, w = .5 + .25 * Math.sin(t * 1.7 + a0); scPoly(b, X, Y, Z, a, s, [[-w, y0], [w, y0], [w * .9, y0 + h / 5], [-w * .9, y0 + h / 5]], C.r[t % C.r.length]); } scPoly(b, X, Y, Z, a, s, XC(8, 0, h + .3, .75, .4), [130, 50, 32]); } return; }
-  for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, XC(8, 0, .4, .9 + R() * .3, .45), C.s); } };
+  for (let k = 0; k < 2; k++) { const a = a0 + k * Math.PI / 2; scPoly(b, X, Y, Z, a, s, XC(8, 0, .4, .9 + R() * .3, .45), C.s);
+    azPlant((pts,c,z)=>scPoly(b,X,Y,Z,a,s,pts,c,z),Math.floor(a0*71),.54); } };
 /* ---- the Desert, redone (owner's notes): no oil derricks; plateaus of many shapes and sizes, sunk 2 m into the ground so none float on a slope,
    kept back from the road as a backdrop; water towers bigger and few, each one a little ranch with a shed and an RV beside it ---- */
 XI.mesa = function (P, R) { const t = R(), RED = [[190, 90, 50], [176, 82, 52], [204, 112, 62], [168, 98, 66], [196, 124, 78]][Math.floor(R() * 5)], band = RED.map(v => Math.min(255, v + 34)), dk = RED.map(v => v * .8);
@@ -220,3 +228,65 @@ function xDesertPick(K, T, name) { if (K.name !== 'Desert' || S.desertTidy === f
   if (name === 'mesa' && rallyDist(T.x, T.z) < 40) return 'tumbleweed';
   if (name === 'watertower') { if (XDESERT.towers.some(p => Math.hypot(p[0] - T.x, p[1] - T.z) < 160) || rallyDist(T.x, T.z) < 22) return 'tumbleweed'; XDESERT.towers.push([T.x, T.z]); T._ranch = true; }
   return name; }
+
+// Sonoran roadside art. Draw on the existing scenery cards, without consuming
+// placement RNG or adding rigid bodies. Positive offsets separate ink layers.
+function azRoadside(icon, P, seed) {
+  const ink=[61,42,57], sun=[255,205,119], teal=[37,104,103], cream=[255,236,185], red=[217,60,46];
+  const bar=(x,y,w,h,c,z=.09)=>P(XR(x,y,x+w,y+h),c,z);
+  if (icon===XI.watertower) {
+    for(const dir of [-1,1]) for(let i=0;i<2;i++) {
+      const y=.18+2.68*i, a=dir*(1.82-.24*i), b=-dir*(1.56-.24*i);
+      P([[a,y],[a+.12,y],[b+.12,y+2.64],[b,y+2.64]],ink,.045);
+    }
+    for(let i=0;i<11;i++) bar(-2.07+i*.375,5.75,.38,2.98,
+      i<2?[102,58,42]:i<5?[155,83,49]:i<9?[190,111,62]:[229,152,80],.055);
+    for(const y of [5.68,6.02,8.28,8.63]) bar(-2.21,y,4.42,.12,ink);
+    bar(-2.35,5.52,4.7,.16,teal); bar(-2.29,8.77,4.58,.09,sun);
+    P([[0,10.06],[2.24,8.85],[.68,8.85]],red,.065);
+    P(XC(12,0,7.16,.93),cream,.11); P(XC(12,0,7.16,.78),teal,.13);
+    P([[0,7.79],[.47,7.1],[.29,6.77],[-.25,6.77],[-.47,7.1]],[133,224,224],.15);
+    for(const x of [1.44,1.87]) bar(x,.2,.065,8.9,ink,.14);
+    for(let j=0;j<20;j++) bar(1.44,.32+j*.44,.48,.05,cream,.16);
+  } else if(icon===XI.diner) {
+    bar(-2.64,1.77,5.28,.21,teal); bar(-2.65,.78,5.3,.09,ink);
+    for(let i=0;i<12;i++) {
+      const x=-2.64+.44*i;
+      bar(x,1.52,.445,.32,i%2?cream:red);
+      if(i%2) bar(x,.88,.055,.65,ink,.08);
+    }
+    bar(-.4,0,.8,1.52,teal,.12); bar(-.32,.68,.64,.73,cream,.14);
+    bar(-2.5,2.12,5,.075,red); bar(-2.5,2.28,5,.045,teal);
+    for(let j=0;j<7;j++) bar(-1.3+j*.4,3.38,.15,.29,red,.14);
+  } else if(icon===XI.motelsign) {
+    bar(-1.22,4.5,2.3,.41,ink);
+    for(let i=-1;i<2;i++){
+      let x=i*.62;
+      P([[x-.24,4.55],[x+.04,4.7],[x-.24,4.86],[x,4.86],[x+.29,4.7],[x,4.55]],sun,.13,XG);
+    }
+    for(let i=0;i<6;i++) bar(-.76+i*.27,3.39,.14,.2,red);
+  } else if(icon===XI.gaspump) {
+    bar(-1.55,2.67,3.1,.21,red); bar(-1.55,2.88,3.1,.08,sun);
+    for(const x of [-.7,.7]) { bar(x-.18,1.02,.36,.18,ink);bar(x-.23,.19,.46,.1,cream); }
+  } else if(icon===XI.tumbleweed || icon===XI.skullpost) {
+    azPlant(P,seed,1.1);
+  } else if(icon===XI.windmill) {
+    bar(-.55,.1,1.1,.17,ink);
+    for(let i=0;i<3;i++) bar(-.42+i*.32,.12,.1,.7,red);
+  }
+}
+function azPlant(P,seed,x) {
+  if(seed%2){
+    for(let i=-3;i<=3;i++){
+      const dx=i*.21, y=.38+.5*(1.-Math.abs(i)/4);
+      P([[x-.09,0],[x+.08,0],[x+dx,y]],i%2?[87,124,70]:[171,176,74],.015*i);
+    }
+    P(XR(x-.025,.4,x+.025,1.22),[126,98,56],.08);
+    for(let j=0;j<3;j++)P(XC(5,x+.05*(j%2),1+j*.12,.094,.115),[255,191,76],.1);
+  } else {
+    for(const [dx,y] of [[0,.25],[-.23,.48],[.24,.54],[-.38,.75],[.35,.85],[.01,.69]]){
+      P(XC(7,x+dx,y,.18,.24),dx<0?[55,109,73]:[104,152,75],.03+y*.06);
+      if(y>.65) P(XC(5,x+dx,y+.22,.092,.081),[253,72,82],.14);
+    }
+  }
+}

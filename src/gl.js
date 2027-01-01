@@ -239,6 +239,7 @@ const LIGHT_GLSL = `
 
 /* objects: a flat colour (vertex colour × texture art), the material id in alpha; rain beads on the paint and glass */
 const OBJ_FS = `
+  uniform vec3 uPaneSun; uniform vec3 uEye;
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
   uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform float uDmg; uniform sampler2D uMyGlowTex;
@@ -481,9 +482,31 @@ const OBJ_FS = `
     if (m == 93.) { if (ch != 18) discard; vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), 30, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 94.) { if (ch != 18) discard; vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.46) / .04)), 30, 1) : rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.48) / .04)), 30, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 92.) { vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1) : rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
-    if (m == 3. && hi) { if ((int(gl_FragCoord.x) & 1) != 0 || (int(gl_FragCoord.y) & 1) != 0) discard;   /* one pixel in four is glass: the cab and its people show clearly */ float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
-    if (m == 3.) return rtGlass(P, ch);
+    if (m == 3.) {
+      // Sweep a paired gold slash across the pane as the reflected sun passes.
+      vec3 g = cross(dFdx(vW), dFdy(vW)), N = g / max(length(g), 1e-6);
+      vec3 Rw = reflect(normalize(vW-uEye),N);
+      float facing = smoothstep(.48,.97,dot(Rw,uPaneSun))*smoothstep(-.01,.1,uPaneSun.y);
+      float drift = dot(cross(Rw,uPaneSun),vec3(0.,1.,0.));
+      vec2 q = vec2(P.x*.82+P.z*.66+(P.y-1.65)*.55+drift*2.,P.y-1.76);
+      float cut = abs(q.x);
+      bool shine = facing>.16 && (cut<.065 || abs(cut-.125)<.014);
+      if (hi && !shine && ((int(gl_FragCoord.x)&1)!=0 || (int(gl_FragCoord.y)&1)!=0)) discard;
+      vec3 pane = hi ? mix(vec3(.055,.12,.18),vec3(.27,.53,.65),smoothstep(1.4,2.,P.y)) : rtGlass(P,ch);
+      if (shine) pane = mix(pane,vec3(1.,.84,.49),facing*.8);
+      if (facing>.6 && rtStar(q,.15)>.5) pane = vec3(1.,1.,.93);
+      return pane;
+    }
     if (uPaint.w > 1.5) { if (m == 10. && P.x > 2.6 && abs(P.z) < .46 && P.y > .88 && P.y < 1.16) c = mix(c, vec3(.5,.52,.56), step(.55, fract(P.y * 24.)) * step(.2, fract(P.z * 9.))); return c; }
+    // The four rally lamps have fluted amber lenses and a small reflected crescent.
+    if (m == 4. && P.x>2.76 && abs(P.z)<.61) {
+      vec2 lens=vec2(abs(P.z)-(abs(P.z)>.315?.47:.16),P.y-.93)/.108;
+      float r=length(lens);
+      vec3 amber=mix(vec3(.86,.48,.16),vec3(1.,.87,.51),step(-.2,lens.y));
+      amber*=.87+.13*step(.45,fract(lens.x*3.));
+      if(r>.69 && lens.y>.0 || length(lens-vec2(.29,.33))<.22) amber=vec3(1.,1.,.94);
+      return amber;
+    }
     if (m == 4. && P.x > 2.4) { vec2 q = vec2((abs(P.z) - .72) / .1, (P.y - (P.y > 1.16 ? 1.23 : 1.09)) / .055); float e = max(abs(q.x), abs(q.y)); c = vec3(1.,.96,.8);
       if (e > .78) c = vec3(.5,.52,.56); else if (e > .6) c = vec3(.95,.8,.48); else if (q.x > -.45 && q.x < -.05 && q.y > .05 && q.y < .55) c = vec3(1.); else if (q.x > .1 && q.x < .3 && q.y > -.5 && q.y < -.3) c = vec3(1.,1.,.92); }
     else if (m == 5. && P.x < -2.5) { vec2 q = vec2((abs(P.z) - .83) / .07, (P.y - 1.14) / .16); float e = max(abs(q.x), abs(q.y)); c = q.y < -.35 ? vec3(.93,.93,.88) : q.y < .3 ? vec3(.98,.55,.1) : vec3(.88,.1,.08);
@@ -613,6 +636,14 @@ const OBJ_FS = `
       else if (pat == 5.) { if (side && P.y > .8 && P.y < .87) pc = uPaintB.rgb; else if (side && P.y >= .87 && P.y < .94) pc = uPaintC.rgb; else if (side && P.y >= .94 && P.y < 1.01) pc = mix(uPaintB.rgb, uPaint.rgb, .45); }
       else if (pat == 6.) { if ((side && P.x > -.2 && P.x < 1.05 && P.y < 1.23) || (P.y > 1.26 && P.x > 1.25 && az < .62)) pc = uPaintB.rgb; else if (side && P.y < .74) pc = uPaintC.rgb; }
       else if (pat == 7.) { if (P.y > 1.85 || (P.y > 1.26 && P.x > 1.22)) pc = uPaintB.rgb; else if (side && P.y < .72) pc = uPaintC.rgb; }
+      // A thin cream coachline follows the flanks, with three small rear racing ticks.
+      if(side && P.y>.68 && P.y<.79){
+        float lineY=P.y+.036*max(0.,-P.x-.6);
+        if(lineY<.72) pc*=vec3(.57,.56,.64);
+        else if(lineY<.744) pc=mix(pc,vec3(1.,.91,.69),.73);
+        float tick=(P.x+1.38-P.y*.42)*12.;
+        if(tick>0. && tick<3. && fract(tick)<.48) pc=vec3(1.,.83,.54);
+      }
       c = pc * sh; m = 1.;
       /* your own truck's wrap (rally body): the painted template wraps on by direction: side panels take the side view, upward ones the top
          view, the back and front their own views (the same layout as rally_truck_skin_template.png) */
@@ -665,7 +696,7 @@ const OBJ_FS = `
 
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
 const GROUND_FS = `
-  in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uSkin; uniform vec3 uSk[8];
+  in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; uniform sampler2D uGF; uniform sampler2D uGS; uniform sampler2D uGR; uniform float uHalf; uniform float uSize; uniform float uSnow; uniform float uWet; uniform float uWetL; uniform vec3 uCam; uniform float uArizona; uniform float uSkin; uniform vec3 uSk[8];
   uniform float uRuts; uniform sampler2D uWear; uniform float uWearOn; uniform float uRoadTop; uniform mediump sampler2DArray uGTA; uniform vec3 uGTm[10]; uniform vec4 uGTon; uniform vec4 uGTk;
   layout(location=0) out vec4 o;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -721,6 +752,26 @@ const GROUND_FS = `
       if (m == 21.) { if (uSkin > 1.5) { float t = clamp(d / max(edge, .01), 0., .999), k = floor(t * 4.); sc = hue3(k / 4. * .8 + (vW.x + vW.z) * .004) * (k == 3. ? 1.15 : .95) + .08; }
         else { sc = uSk[3]; if (uRuts > .5 && abs(d - .86) < .26) sc = uSk[4]; if (isWood > .5) sc = mix(uSk[3] * woodF, uSk[4] * (.9 + .2 * n), woodDust); } }
       if (m == 22. || m == 40.) sc = uSk[5]; if (m == 23.) sc = min(uSk[5] * 1.18, vec3(1.)); if (m == 25.) sc = uSk[6] * (two > .5 ? 1. : .9);
+      // Ochre shelves, sage islands and straw blades fixed to the world grid.
+      if (uArizona>.5 && uSnow<.5) {
+        if (m==20. || m==24.) {
+          float patchK = n5*.46+n2*.34+n3*.2;
+          sc *= mix(vec3(.91,.81,.8),vec3(1.06,1.09,1.05),step(.42,patchK));
+          if (patchK>.61) sc=mix(sc,vec3(.53,.53,.27),.68);
+          if (near>0.) {
+            vec2 tile=floor(vW.xz*12.)/12.*1.7;
+            float seed=h2(floor(tile));
+            vec2 f=fract(tile)-.5;
+            float tuft=abs(f.x)-.62*f.y;
+            if(seed>.68 && abs(f.y)<.34 && (abs(tuft)<.08 || abs(f.x)<.064))
+              sc=mix(sc,f.y>.14 ? vec3(1.,.82,.4) : vec3(.36,.39,.17),near*.85);
+            else if(fine>.966) sc=mix(sc,vec3(1.,.77,.52),near*.6);
+          }
+        } else if(m==21. && isWood<.5) {
+          sc*=1.-.12*step(.73,d/max(edge,.01))-.065*step(.64,n3);
+          if(fine2>.967) sc*=1.+.14*near;
+        }
+      }
       /* wet ground (a wet look, or rain): ragged damp patches and a wet margin round every patch of water/mud, where dirt goes darker and
          richer, sand goes damp, and the wheel ruts hold puddles. The tyres throw water exactly where this paints it wet (splash.js wetAt) */
       if (uWetL > .01 && m != 22. && m != 40. && m != 23. && m != 25. && m != 24.) {
@@ -753,7 +804,7 @@ const POST_FS = `
   uniform float uDark; uniform float uFlash; uniform float uPud; uniform float uLampsOn; uniform float uBrake; uniform float uStars; uniform float uSelPulse; uniform float uMoonSize;
   uniform vec4 uBloom[8]; uniform vec4 uBloomC[8]; uniform int uNB; uniform float uNear; uniform float uFar; uniform float uSkyB;
   uniform float uStorm; uniform float uFlashL; uniform vec4 uBolt; uniform vec3 uAmbC; uniform vec3 uKeyC; uniform vec3 uRimC; uniform float uDay; uniform float uNightL; uniform vec3 uSun; uniform float uSunSize; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunGlowC; uniform float uCloud;
-  uniform float uPaintGl; uniform float uMaxL; uniform float uAOon; uniform sampler2D uAOtex; uniform mat4 uAOvp; uniform vec2 uAOrange; uniform float uAOtx; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
+  uniform float uArizona; uniform float uPaintGl; uniform float uMaxL; uniform float uAOon; uniform sampler2D uAOtex; uniform mat4 uAOvp; uniform vec2 uAOrange; uniform float uAOtx; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform float uSatG; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
   float lin(float d){ float z = d*2.-1.; return 2.*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -773,6 +824,41 @@ const POST_FS = `
     c += (vec3(.22,.24,.3) * pow(m, 6.) * uMoonGlow*.35 + vec3(.35,.37,.42) * pow(m, 40.) * uMoonGlow*.5) * nm;
     if (m > 1. - .0006*uMoonSize && uMoon.y > -.02) c = mix(c, vec3(.92,.92,.86) * (h2(floor(v.xy*900.))*.08 + .92), .35 + .65*nm);
     vec2 sp = floor(v.xz / max(v.y,.05) * 120.); float st = h2(sp); if (v.y > .05 && st > 1. - .004*uStars) c += vec3(.5) * (st - 1. + .004*uStars) / (.004*uStars+1e-5) * smoothstep(.05,.3,v.y) * max(1. - uDay, uSkyNight);
+    // Painted Sonoran sky. Quantized angular coordinates hold the skyline still on turns.
+    if (uArizona>.5 && uDay>.05 && uStorm<.01) {
+      float dusk=1.-smoothstep(.025,.55,uSun.y);
+      float heat=dusk*(.46+.54*s*s);
+      vec3 horizon=mix(uSkyHor,vec3(1.,.49,.255),heat);
+      vec3 high=mix(uSkyZen,vec3(.20,.22,.52),dusk*.72);
+      float y=floor(up*250.)/250.;
+      vec3 az=mix(horizon,high,smoothstep(-.025,.56,y));
+      az+=vec3(.06,.045,.075)*step(.11,y)*(1.-smoothstep(.12,.36,y));
+      az+=vec3(.21,.15,.055)*pow(s,12.)+vec3(.32,.21,.09)*pow(s,110.);
+      vec2 a=floor(v.xz*360.)/360.;
+      vec2 q=a/(max(y,.0)+.19)*1.4+vec2(uTime*.012,0.);
+      float bank=vn2(q)*.68+vn2(q*2.8)*.32;
+      if(bank>.68-uCloud*.26 && y>.04){
+        vec3 cloud=mix(vec3(1.,.95,.83),vec3(.86,.58,.57),dusk);
+        if(bank<.715-uCloud*.26) cloud=vec3(1.,.88,.61);
+        az=mix(az,cloud,.8);
+      }
+      if(s>1.-.00145*uSunSize && uSun.y>-.02) az=vec3(1.35,1.13,.71);
+      if(y<.21){
+        for(int i=0;i<2;i++){
+          float layer=float(i);
+          float h=vn2(a*7.+layer*17.)*.11+vn2(a*25.)*.027;
+          float rim=floor((-.018+h-.037*layer+.054*step(.084,h))*105.)/105.;
+          if(y<rim){
+            vec3 cliff=mix(vec3(.69,.43,.46),vec3(.55,.28,.26),layer);
+            cliff+=vec3(.14,.09,.045)*step(rim-.011,y)+.036*floor(3.*vn2(a*73.));
+            az=mix(cliff,horizon,.34+.20*(1.-layer)+.1*s);
+          }
+        }
+      }
+      az=mix(uFogC,az,smoothstep(-.095,.045,y));
+      c=mix(c,az,smoothstep(.05,.75,uDay));
+      return c*uSkyB;
+    }
     /* clouds: soft bands, and overcast greys it all */
     /* clouds: puffy banks with real shape and light. Two layers: soft fair-weather heaps (warped, so no two look alike) lit from the sun's
        side with a bright rim and grey bellies, and thin high wisps above them. A few on a clear day, more as it clouds over */
@@ -897,17 +983,33 @@ const POST_FS = `
       col = alb * (base + litC * 1.35 * mix(vec3(1.), vec3(1.,.95,.86), uDay)) * mix(mix(vec3(.75,.85,1.15), vec3(1.), ind), vec3(1.), clamp(lit + uDay * wk,0.,1.));
       /* a person on a dark street is as dark as the street: unless a light is actually on them, the night swallows them */
       if (mat == 50.) col *= mix(.58 * wk, 1., clamp(lit * 1.4 + uDay * wk, 0., 1.)); else col *= whAO(P);
-      /* MAX graphics: truck paint is glossy, and soaked when it's wet: darker, the sun a hard highlight on it (only where the sun reaches), the sky mirrored in it */
-      if (uPaintGl > 0. && mat == 1.) { vec3 Nn = normalize(cross(dFdx(P), dFdy(P))); if (dot(Nn, V) > 0.) Nn = -Nn; vec3 Rf = reflect(V, Nn); if (abs(Nn.y) < .6) Rf = normalize(Rf + vec3(0., (fract(P.y / 1.3 + .15) - .5) * .9, 0.));   /* the body's curve: the flat panels bend the reflection, so the horizon runs along the doors */ float w = clamp(uPaintGl - .15, 0., 1.);
-        float spk = pow(max(0., dot(Rf, uSun)), mix(14., 60., w));
-        /* reflections: follow the bounced line out from the paint; the first thing on screen it passes behind (another truck, a person, a tree) shows in the paint, else the sky */
-        vec3 refl = Rf.y > -.02 ? sky(Rf) : mix(uAmbC * .9 + uKeyC * .35, uAmbC * .5, clamp(-Rf.y * 3., 0., 1.));   /* nothing on screen in the way: the sky above the horizon, the dark ground below it, so a hard horizon line runs along the doors like on a real car */ float jr = .5;
-        for (int k = 1; k <= 18; k++) { float t = (float(k) + jr) * (float(k) + jr) * .05; vec4 c4 = uVP * vec4(P + Nn * .04 + Rf * t, 1.); if (c4.w <= .1) break; vec2 su = c4.xy / c4.w * .5 + .5;
-          if (su.x < 0. || su.y < 0. || su.x > 1. || su.y > 1.) break; float dq = texture(uD, su).r; if (dq >= 1.) continue; float Lq = lin(dq);
-          if (c4.w > Lq + .03 && c4.w < Lq + .6 + t * .15) { vec4 a2 = texture(uA, su); refl = a2.rgb * (uAmbC + uKeyC * .9); break; } }
-        float fres = .3 + .6 * pow(1. - abs(dot(V, Nn)), 3.);
-        float star = pow(max(0., dot(Rf, uSun)), 400.);   /* the hard pin-point glint, white hot */
-        col = col * (1. - .2 * w - fres * .35) + uKeyC * spk * vis * (1.4 + 3. * w) + vec3(1.,.97,.9) * star * vis * 6. * length(uKeyC) + refl * fres * (.9 + 1. * w); }
+      // Screen-printed enamel. Reflected scenery supplies broad tints under the livery.
+      if (mat == 1.) {
+        vec3 g = cross(dFdx(P),dFdy(P)), N = g/max(length(g),1e-6);
+        if (dot(N,V)>0.) N=-N;
+        vec3 ray = reflect(V,N);
+        float edge = 1.-clamp(-dot(N,V),0.,1.);
+        float light = dot(N,uSun);
+        col *= mix(vec3(1.),light<-.12 ? vec3(.84,.88,.98) : light<.55 ? vec3(1.) : vec3(1.08,1.055,1.),uDay);
+        if (uPaintGl>0.) {
+          vec3 tint = ray.y>0. ? mix(uSkyHor,uSkyZen,smoothstep(0.,.5,ray.y)) : uFogC*.55;
+          for(int k=1;k<=9;k++){
+            float t=.17*float(k*k);
+            vec4 clip=uVP*vec4(P+N*.055+ray*t,1.);
+            if(clip.w<=.1) break;
+            vec2 uv=clip.xy/clip.w*.5+.5;
+            if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) break;
+            float z=texture(uD,uv).r;
+            if(z>=1.) continue;
+            float gap=clip.w-lin(z);
+            if(gap>.035 && gap<.6+t*.15){ tint=texture(uA,uv).rgb; break; }
+          }
+          tint=floor(tint*5.+.5)*.2;
+          col=mix(col,tint*(uAmbC+uKeyC*.75),(.065+.13*edge*edge+.08*uPaintGl));
+        }
+        float glint=dot(ray,uSun);
+        col+=vis*uKeyC*(.12*step(.88,glint)+.24*step(.978,glint)+.13*step(.76,edge));
+      }
       /* moon rim: if the pixel toward the moon is farther away or sky, this pixel is an edge the moon catches */
       float rim = 0.; float myL = lin(d);
       float dBack = texture(uD, lbc(vUV - uMoonDir2 * px)).r; float slope = dBack >= 1. ? 0. : max(0., myL - lin(dBack));
@@ -1057,7 +1159,15 @@ const POST_FS = `
     /* looking out through the cab's windows */
     if (uCab > .5) for (int i = 0; i < 3; i++) { vec3 N = cross(uWU[i], uWV[i]); float den = dot(V, N); if (abs(den) < 1e-4) continue; float t = dot(uWO[i] - uCam, N) / den;
       if (t <= 0. || t > dist + .03) continue; vec3 hp = uCam + V * t - uWO[i]; float u = dot(hp, uWU[i]), v = dot(hp, uWV[i]);
-      if (u < 0. || v < 0. || u > uWS[i].x || v > uWS[i].y || u > uWS[i].x - v * uWS[i].z) continue; col = glassDrops(col, vec2(u, v), i); break; }
+      if (u < 0. || v < 0. || u > uWS[i].x || v > uWS[i].y || u > uWS[i].x - v * uWS[i].z) continue; col = glassDrops(col, vec2(u, v), i);
+      // A thin amber flare through glass only when nothing blocks the sun.
+      if (d>=1. && uSun.y>0.) {
+        vec3 delta=V-uSun;
+        float line=abs(delta.y+.12*delta.x);
+        col+=vec3(1.,.68,.26)*(.16*step(line,.005)+.07*step(line,.016))*
+             smoothstep(.97,.998,dot(V,uSun))*(1.-uCloud);
+      }
+      break; }
     /* MAX graphics: shafts of sunlight. Looking from each pixel toward the sun, how much of the way is open sky: where trees, people and trucks break it up, the light comes through in beams */
     if (uRays > 0. && uSunUV.z > 0.) { vec2 dv = uSunUV.xy - vUV; float gr = 0., jj = h2(gl_FragCoord.xy + fract(uTime) * 7.);
       for (int s = 0; s < 28; s++) { vec2 q = vUV + dv * ((float(s) + jj) / 28.); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue; gr += texture(uD, q).r >= 1. ? 1. : 0.; }

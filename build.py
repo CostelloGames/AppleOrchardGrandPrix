@@ -38,8 +38,20 @@ html='''<!DOCTYPE html>
 })();
 </script>
 <script>
+const sunsetPreview = new URLSearchParams(location.search).get('tour') === 'arizona';
+if (sunsetPreview) {
+  try { localStorage.setItem('aogpWorld','baja'); } catch {}
+  const url = new URL(location.href);
+  url.searchParams.delete('tour');
+  history.replaceState(null,'',url);
+}
 const ERRS=new Set();window.onerror=(m,s,l,c,e)=>{const k=m+' '+l+':'+c;if(ERRS.has(k)||ERRS.size>5)return;ERRS.add(k);document.getElementById('err').textContent+=k+'\\n';};
 ''' + js + '''
+if (sunsetPreview) {
+  INTRO.done = true; // Skip the opening reel only for this direct preview.
+  setS('raceMap',RT_MAPS.findIndex(m=>m.name==='Arizona'));
+  setS('raceTime',17.5);
+}
 boot().then(raceMenuInit).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});
 </script></body></html>'''
 import subprocess, sys
