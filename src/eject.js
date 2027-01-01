@@ -71,9 +71,9 @@ const BLOOD = [[196, 12, 22], [140, 6, 14], [230, 40, 40]];
 /* what he ends up covered in: snow on Snow; on Blood, blood if he came down hard enough to bleed, else the ground; otherwise the ground where he lands */
 function ejCoat(ev) { const m = S.raceSplat || 'Dirt'; if (ev.coat && ev.coatM === m) return ev.coat; ejAt(ev, ev.t0); const P = ejPath(ev); ev.coatM = m;
   return ev.coat = m === 'Blood' && P.sev > .15 ? BLOOD[1] : splatCols(P.imp[0].p)[1]; }
-function puff(p, v, c, spd, up, life, size) { const i = SPR.n < SPR.max ? SPR.n++ : Math.floor(Math.random() * SPR.max), o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * spd;   /* takes a tyre-dust slot when they are all used */
+function puff(p, v, c, spd, up, life, size, kind = 1) { const i = SPR.n < SPR.max ? SPR.n++ : Math.floor(Math.random() * SPR.max), o = i * 3, a = Math.random() * 6.283, s = (.6 + Math.random()) * spd;   /* takes a tyre-dust slot when they are all used */
   SPR.p[o] = p[0] + Math.cos(a) * .25; SPR.p[o + 1] = p[1]; SPR.p[o + 2] = p[2] + Math.sin(a) * .25; SPR.v[o] = Math.cos(a) * s + v[0] * .35; SPR.v[o + 1] = up * (.5 + Math.random()); SPR.v[o + 2] = Math.sin(a) * s + v[2] * .35;
-  SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = 1; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
+  SPR.age[i] = 0; SPR.life[i] = life * (.7 + Math.random() * .6); SPR.size[i] = size * (.6 + Math.random() * .8); SPR.kind[i] = kind; SPR.rgb[o] = c[0]; SPR.rgb[o + 1] = c[1]; SPR.rgb[o + 2] = c[2]; }
 /* one hit on the ground: a pop of dust the size of the hit; on Blood, little drops of blood as well, only from a hard hit, more the harder it was */
 function ejHit(m, ev) { if (typeof voxOof === 'function') try { voxOof(m.p, m.vi, !!ev.pas); } catch (e) { }
   /* the crowd's joke and the cutaway don't depend on the dust being switched on */

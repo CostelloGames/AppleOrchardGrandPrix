@@ -40,10 +40,11 @@ html='''<!DOCTYPE html>
 <script>
 const driverView = new URLSearchParams(location.search).get('view') === 'cab';
 const carPreview = new URLSearchParams(location.search).get('ride') === 'car';
+const ovalPreview = new URLSearchParams(location.search).get('tour') === 'oval';
 const hellPreview = new URLSearchParams(location.search).get('tour') === 'hell';
 const sunsetPreview = hellPreview || new URLSearchParams(location.search).get('tour') === 'arizona';
-if (sunsetPreview) {
-  try { localStorage.setItem('aogpWorld',hellPreview?'hell':'baja'); } catch {}
+if (sunsetPreview || ovalPreview) {
+  try { localStorage.setItem('aogpWorld',ovalPreview?'farm':hellPreview?'hell':'baja'); } catch {}
   const url = new URL(location.href);
   url.searchParams.delete('tour'); url.searchParams.delete('ride'); url.searchParams.delete('view');
   history.replaceState(null,'',url);
@@ -55,6 +56,7 @@ if (sunsetPreview) {
   setS('raceMap',RT_MAPS.findIndex(m=>m.name===(hellPreview?'Hell':'Arizona')));
   if (!hellPreview) setS('raceTime',17.65);
 }
+if (ovalPreview) { INTRO.done = true; setS('rallyCourse','Big oval'); }
 if (carPreview) { chooseRaceRide('hatch'); setS('raceHigh',true); }
 if (driverView) setS('camMode','cab');
 boot().then(raceMenuInit).catch(e=>{document.getElementById('err').textContent+=e.stack||e;});

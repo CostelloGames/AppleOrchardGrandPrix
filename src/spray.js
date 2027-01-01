@@ -24,15 +24,15 @@ function sprayEmit(B, w, spd, dt, near) {
     SPR.rgb[o] = Math.min(255, c[0] * tone); SPR.rgb[o + 1] = Math.min(255, c[1] * tone); SPR.rgb[o + 2] = Math.min(255, c[2] * tone); } if (w._sp > 3) w._sp = 0; }
 function spraySim(dt) { if (!(dt > 0)) return;
     const cam = CAM.pos, list = [TRUCK]; if (S.opponentMud === true && typeof AIS !== 'undefined' && AIS.length) for (const A of AIS) list.push(A);
-    for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = camSeenDist(Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2])); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
+    if (S.raceSpray !== false) for (const T of list) { const B = T.body; if (!B || !T.wheels) continue; const d = camSeenDist(Math.hypot(B.x[0] - cam[0], B.x[2] - cam[2])); if (d > 70) continue; const near = T === TRUCK ? 1 : d > 40 ? .3 : .65, fwd = B.dirW([1, 0, 0]), spd = B.v[0] * fwd[0] + B.v[2] * fwd[2];
       for (const w of T.wheels) sprayEmit(B, w, spd, dt, near); }
-    for (let i = 0; i < SPR.n; i++) { SPR.age[i] += dt; const o = i * 3; if (SPR.age[i] >= SPR.life[i]) { SPR.life[i] = 0; continue; }
-      const k = SPR.kind[i]; SPR.v[o + 1] -= 9.8 * (k === 0 ? .75 : 1) * dt; const dr = 1 - dt * (k === 0 ? 1.4 : 1.1); SPR.v[o] *= dr; SPR.v[o + 2] *= dr; SPR.p[o] += SPR.v[o] * dt; SPR.p[o + 1] += SPR.v[o + 1] * dt; SPR.p[o + 2] += SPR.v[o + 2] * dt;
+    for (let i = 0; i < SPR.n; i++) { if (S.raceSpray === false && SPR.kind[i] !== 2) SPR.life[i] = 0; SPR.age[i] += dt; const o = i * 3; if (SPR.age[i] >= SPR.life[i]) { SPR.life[i] = 0; continue; }
+      const k = SPR.kind[i]; SPR.v[o + 1] -= 9.8 * (k === 2 ? .28 : k === 0 ? .75 : 1) * dt; const dr = 1 - dt * (k === 0 ? 1.4 : 1.1); SPR.v[o] *= dr; SPR.v[o + 2] *= dr; SPR.p[o] += SPR.v[o] * dt; SPR.p[o + 1] += SPR.v[o + 1] * dt; SPR.p[o + 2] += SPR.v[o + 2] * dt;
       if (SPR.v[o + 1] < 0 && SPR.p[o + 1] < groundH(SPR.p[o], SPR.p[o + 2]) + .03) SPR.life[i] = 0; }
     let w = 0; for (let i = 0; i < SPR.n; i++) if (SPR.life[i] > 0) { if (w !== i) { SPR.p.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.v.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.rgb.copyWithin(w * 3, i * 3, i * 3 + 3); SPR.age[w] = SPR.age[i]; SPR.life[w] = SPR.life[i]; SPR.size[w] = SPR.size[i]; SPR.kind[w] = SPR.kind[i]; } w++; } SPR.n = w; }
 /* called once a frame while the objects are drawn: move the puffs, throw new ones, build the little mesh and draw it */
 function sprayDraw(gl, U, ID) {
-  if (S.raceSpray === false) { SPR.n = 0; return; }
+  if (S.raceSpray === false && !SPR.n) return;
   const now = performance.now() / 1000; let dt = S.pause ? 0 : Math.min(.05, SPR.t ? now - SPR.t : .016); SPR.t = now;
   /* in a replay the puffs run on the replay's own clock, so they slow down in slow motion and stop when it is paused; after a jump
      (scrubbing, a cut back in time) the last half second before the new moment is thrown again from the recording, so the dust is already there */

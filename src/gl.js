@@ -15,8 +15,8 @@ R.init = function (canvas) {
   R.mesh = (pos, col, uv, idx, inst) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const buf = (data, loc, size, type, norm, div) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc);
       if (type === gl.FLOAT || norm) gl.vertexAttribPointer(loc, size, type, norm, 0, 0); else gl.vertexAttribIPointer(loc, size, type, 0, 0); if (div) gl.vertexAttribDivisor(loc, 1); return b; };
-    buf(pos, 0, 3, gl.FLOAT); buf(col, 1, 4, gl.UNSIGNED_BYTE, true); buf(uv || new Float32Array(pos.length / 3 * 2).fill(.999), 2, 2, gl.FLOAT);
-    const m = { vao, n: idx.length, it: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, inst: 0 };
+    const positionBuffer = buf(pos, 0, 3, gl.FLOAT); buf(col, 1, 4, gl.UNSIGNED_BYTE, true); buf(uv || new Float32Array(pos.length / 3 * 2).fill(.999), 2, 2, gl.FLOAT);
+    const m = { vao, positionBuffer, n: idx.length, it: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, inst: 0 };
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     if (inst) { m.ib1 = buf(inst.a, 3, 4, gl.FLOAT, false, 1); m.ib2 = buf(inst.b, 4, 4, gl.FLOAT, false, 1); m.inst = inst.a.length / 4; }
     gl.bindVertexArray(null); return m; };
