@@ -8,6 +8,10 @@ const RACE_FIXED = { timeRun: false, weatherAuto: false, rainOn: false, stormClo
 const RACE_HIDE = ['Time and weather', 'Lights'];
 function raceMenuInit() {
   for (const k in RACE_FIXED) setS(k, RACE_FIXED[k]);
+  const forceMax = new URLSearchParams(location.search).get('graphics') === 'max';
+  if (forceMax || ['max', 'allon'].includes(S.gfxPreset)) {
+    setS('gfxPreset', forceMax ? 'max' : S.gfxPreset);
+  }
   /* the Graphics switches in Settings */
   const gfx = () => { S.shadows = S.raceShadows !== false; RACE.shadowSoft = S.raceSoft !== false ? 1.3 : 0; RACE.sunShade = S.raceShade !== false;
     if (S.raceTracks === false && (TRACKS.seg.length || MESH.tracks)) { TRACKS.seg.length = 0; TRACKS.head = 0; TRACKS.dirty = false; if (MESH.tracks) { R.gl.deleteVertexArray(MESH.tracks.vao); MESH.tracks = null; } } }; gfx(); UI.onChange.push(k => { if (k.startsWith('race')) gfx(); });

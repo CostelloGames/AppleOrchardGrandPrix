@@ -26,7 +26,7 @@ setInterval(gmSync, 120);
 function gmItems() { const C = typeof careerOn === 'function' && careerOn();
   if (GM.page === 'tracks') return [{ t: 'LOOK: ◀ ' + ((rtMap() || {}).name || '').toUpperCase() + ' ▶', sm: 1, look: 1, f: () => gmLook(1) }, ...COURSES.map((c, i) => ({ t: c.name.toUpperCase(), on: MENU.i === i, f: () => { raceMenuPick(i); gmDraw(); }, go: () => { raceMenuPick(i); raceMenuGo(); } })), { t: '◀ BACK', sm: 1, f: () => gmPage('main') }];
   if (GM.page === 'options') return [
-    { t: 'GRAPHICS: ◀ ' + (GFX_NAMES[S.gfxPreset] || 'CUSTOM') + ' ▶', sm: 1, look: 1, gfx: 1, f: () => gmGfx(1) },
+    { t: 'GRAPHICS: ◀ ' + ((GFX_NAMES[S.gfxPreset] || 'CUSTOM') + ' ' + S.pixH + 'p') + ' ▶', sm: 1, look: 1, gfx: 1, f: () => gmGfx(1) },
     { t: 'SUN: ◀ ' + gmSunName() + ' ▶', sm: 1, look: 1, sun: 1, f: () => gmSun(1) },
     { t: 'WEATHER: ◀ ' + gmWxName() + ' ▶', sm: 1, look: 1, wx: 1, f: () => gmWx(1) },
     { t: 'QUALITY: ' + (S.raceHigh ? 'HIGH' : 'BASELINE'), sm: 1, f: () => { setS('raceHigh', !S.raceHigh); MENU.qual = S.raceHigh ? 'High' : 'Baseline'; gmDraw(); } },

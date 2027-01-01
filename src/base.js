@@ -16,7 +16,7 @@ UI.onChange.push((k, v) => { if (k === 'baseMode') baseApply(v); });
 if (!store.get('baseMig1', 0)) { store.set('baseMig1', 1); S.baseMode = true; baseApply(true); store.set('orchardSettings', S); }
 /* ===== graphics presets, on the game menu and in Settings: BASIC (Base mode), MAX, ALL ON, ALL OFF ===== */
 const GFX_OFF_MORE = { raceScenery: false, raceShade: false, raceBridgeStyle: false, raceDrivers: false, raceDeluxe: false, raceHabits: false, raceTorso: false, raceFlyBodies: false, raceRagdoll: false, raceMap: 0, raceSky: 0, beamGlow: 0, rim: 0 };
-const GFX_ON = { rim: 100, lite: false, raceShadows: true, shadows: true, raceSoft: true, raceShade: true, raceWater: true, raceSplash: true, raceRipples: true, raceWaterCatch: true,
+const GFX_ON = { pixH: 480, raceHigh: true, rim: 100, lite: false, raceShadows: true, shadows: true, raceSoft: true, raceShade: true, raceWater: true, raceSplash: true, raceRipples: true, raceWaterCatch: true,
   raceSpray: true, tyreSpray: true, mudTyres: true, windshieldMud: true, raceTracks: true, dustMotesOn: true, rainOn: true, rain: 100, clouds: 35, weatherAuto: true, stormLightning: true, lightning: true,
   raceScenery: true, raceExtras: true, raceBridgeStyle: true, raceGroundTex: true, raceDrivers: true, raceDeluxe: true, raceHabits: true, raceTorso: true, raceFlyBodies: true, raceRagdoll: true,
   sound3d: true, citySound: true, cityWords: true, beamGlow: 100, raceGroundTexAmt: 80 };
@@ -30,6 +30,13 @@ function gfxMineGet() { const M = store.get('gfxMine', null); if (M) return M; c
   const R = {}; for (const k of [...Object.keys(GFX_MAX), ...Object.keys(GFX_OFF_MORE), ...Object.keys(GFX_DECENT)]) if (k in D) R[k] = D[k]; R.raceDrivers = true; R.raceDeluxe = true; R.raceHabits = true; R.raceTorso = true; R.raceFlyBodies = true; R.raceRagdoll = true; R.raceScenery = true; R.rim = 100;
   if (K) Object.assign(R, K); R.baseMode = false; return R; }
 function gfxPreset(p) {
+  // Restore the user's resolution and truck when leaving either high preset.
+  const high = k => k === 'max' || k === 'allon';
+  if (high(p) && !high(gfxPreset.last)) store.set('preHighDetail', [S.pixH || 216, !!S.raceHigh]);
+  if (!high(p) && high(gfxPreset.last)) {
+    const [rows, truck] = store.get('preHighDetail', [216, false]);
+    setS('pixH', rows); setS('raceHigh', truck);
+  }
   if (p === 'mine') { const M = gfxMineGet(); S.baseMode = false; if (M) for (const k in M) if (M[k] !== undefined && k !== 'baseMode') setS(k, M[k]); S.gfxMax = !!(M && M.gfxMax); S.gfxPreset = gfxPreset.last = 'mine'; store.set('orchardSettings', S); return; }
   if (gfxPreset.last === 'mine' || gfxPreset.last === 'custom') gfxMineSave();
   if (p === 'alloff') store.set('lookKeep', [S.raceMap, S.raceSky]); else if (gfxPreset.last === 'alloff') { const L = store.get('lookKeep', null); if (L) { setS('raceMap', L[0] ?? 0); setS('raceSky', L[1] ?? 0); } }

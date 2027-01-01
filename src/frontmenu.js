@@ -21,7 +21,7 @@ function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up 
     st('AI SKILL', Math.round(+(S.aiSkill ?? 550)), d => { const v = [250, 400, 550, 700, 850, 1000], c = +(S.aiSkill ?? 550), i = Math.max(0, v.findIndex(x => x >= c)); setS('aiSkill', v[(i + d + v.length) % v.length]); gmDraw(); }),
     st('WEATHER', gmWxName(), d => gmWx(d)),
     st('TIME OF DAY', gmSunName(), d => gmSun(d)),
-    st('GRAPHICS', GFX_NAMES[S.gfxPreset] || 'CUSTOM', d => gmGfx(d)),
+    st('GRAPHICS', (GFX_NAMES[S.gfxPreset] || 'CUSTOM') + ' ' + S.pixH + 'p', d => gmGfx(d)),
     st('DEVIL & REAPER', up(S.raceSpecials || 'spooky looks'), d => { setS('raceSpecials', fmCycle(['off', 'spooky looks', 'every race'], S.raceSpecials || 'spooky looks', d)); gmDraw(); }),
     st('IMPS', up(S.raceImps || 'spooky looks'), d => { setS('raceImps', fmCycle(['off', 'spooky looks', 'every race'], S.raceImps || 'spooky looks', d)); gmDraw(); }),
     ...(C ? [{ t: 'GARAGE', sm: 1, f: () => { if (typeof garageOpen === 'function') garageOpen(); } }] : []),
