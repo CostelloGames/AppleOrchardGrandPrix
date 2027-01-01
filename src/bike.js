@@ -184,6 +184,7 @@ try { if (!S.bikeFallsV2) { setS('bikeFalls', false); setS('bikeFallsV2', 1); } 
    soaked up by the grip, and it turns as tight as the steering asks (up to what the grip can hold, then it drifts wide). It can't fall over,
    the lean is drawn, and in the air the stick (and the gas and brake) pitch it so you can set it down on the back wheel. */
 // Rear drive and cornering share a traction budget. No scripted turn or timer.
+function counterGain() { return clamp(+(S.bikeCounter ?? 100),0,200)/100; }
 function flatTrackLoad(T,G,vf,vs,rate,drive,mud,dt) {
   const steer=clamp(T.steerIn||0,-1,1), throttle=clamp(T.throttle||0,0,1);
   const load=clamp((vf-5)/6,0,1), corner=clamp(Math.abs(steer)*2,0,1);
@@ -202,11 +203,11 @@ function flatTrackLoad(T,G,vf,vs,rate,drive,mud,dt) {
   const rearAngle=Math.atan2(vs+rate*(G.rx-T.body.com[0]),Math.max(3,vf));
   if (!T.flatTurn && T.flatSlip>.18 && Math.abs(rearAngle)>.055 && rearAngle*rate<0)
     T.flatTurn=Math.sign(rearAngle);
-  if (T.flatSlip<.09 || T.flatTurn*rearAngle<.028 || vf<5) T.flatTurn=0;
+  if (!counterGain() || T.flatSlip<.09 || T.flatTurn*rearAngle<.028 || vf<5) T.flatTurn=0;
   const counter=Math.max(0,-(T.flatTurn||0)*steer);
   const normal=clamp((T.steer||0)*(S.bikeBarAnim??250)/100,-.9,.9);
-  const blend=clamp(T.flatSlip*2,0,1)*load;
-  const bars=normal+(clamp(frontAngle-(T.flatTurn||0)*counter*.18,-.36,.36)-normal)*blend;
+  const blend=clamp(T.flatSlip*2,0,1)*load*Math.min(1,counterGain());
+  const bars=normal+(clamp(frontAngle*Math.max(1,counterGain())-(T.flatTurn||0)*counter*.18*counterGain(),-.42,.42)-normal)*blend;
   T.flatBars=(T.flatBars??normal)+(bars-(T.flatBars??normal))*(1-Math.exp(-dt*18));
   return T.flatSlip;
 }
@@ -253,10 +254,10 @@ function bikeArcade(T, B, dt, up, fwd, right, grounded) {
     // Outward steering stabilizes yaw; no bonus rotation from the arcade handbrake.
     if (T.flatTurn && T.flatTurn*sIn<=0) {
       const catchInput=Math.abs(sIn);
-      yaw=-T.flatTurn*Math.max(0,-T.flatTurn*V.dot(B.w,n))*(1-.55*catchInput);
+      yaw=-T.flatTurn*Math.max(0,-T.flatTurn*V.dot(B.w,n))*(1-Math.min(.95,.55*catchInput*counterGain()));
     }
     const correction=clamp((T.flatBars||0)*Math.sign(yaw),0,.32);
-    yaw*=1+slide*(.14-1.4*correction);
+    yaw*=1+slide*(.14-1.4*correction*Math.min(1,counterGain()));
     spin=Math.max(spin,slide*.32);
   } else if (dr > 0 && Math.abs(vf) > 3) yaw = yaw * (1 + 1.0 * dr * whipK) + (-Math.sign(vf) * Math.sign(st || 0) * .7 * dr * whipK);   /* the tail swings round: more turn than the bars alone */
   /* landing already leaned into a turn: it bites straight away (the lean you set in the air carries into the corner) */

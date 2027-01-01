@@ -43,6 +43,10 @@ function fmItems() { const C = typeof careerOn === 'function' && careerOn(), up 
     btns.forEach((b, i) => { const x = it[i]; if (!x || !x.step) return; const [lab, ...rest] = x.t.split(': '); b.innerHTML = `<span style="opacity:.7">${lab}</span> <span class="fa" style="padding:0 6px">◀</span><b>${rest.join(': ')}</b><span class="fa" style="padding:0 6px">▶</span>`;
       b.style.display = 'flex'; b.style.alignItems = 'center'; b.style.gap = '2px'; b.style.padding = 'clamp(3px,.8vh,7px) 12px'; b.style.fontSize = 'clamp(11px,1.9vh,15px)';
       b.onclick = e => { GM.sel = i; const r = b.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width; const arr = e.target.closest && e.target.closest('.fa'); const left = arr ? arr.textContent === '◀' : fx < .4 && fx > .0 && false; x.step(arr ? (left ? -1 : 1) : 1); }; });
+    if (GM.page==='bike') {
+      const idx=it.findIndex(x=>x.counter);
+      if(idx>=0) btns[idx].after(counterSlider(btns[idx].querySelector('b')));
+    }
     // Restore after the stepper rows have their final heights.
     if (pn) { pn.dataset.page = GM.page; pn.scrollTop = scroll; }
   } }
@@ -56,6 +60,16 @@ const BK_STEPS = [['WHEEL SIZE', 'bikeWheel', 100, 30, 300, 10, ''], ['TYRE WIDT
   ['RIDE HEIGHT', 'bikeRide', 0, -20, 100, 5, ' CM'], ['BAR REACH (− FORWARD, + BACK)', 'bikeReach', 0, -80, 80, 5, ' CM'], ['BAR WIDTH', 'bikeBarW', 100, 30, 300, 10, ''],
   ['POWER', 'bikePower', 100, 5, 10000, 'x', ''], ['TOP SPEED (GEARING)', 'bikeTop', 100, 20, 2000, 'x', ''], ['DRIVE GRIP (ACCELERATING)', 'bikeDriveGrip', 250, 10, 5000, 'x', ''], ['GRIP (CORNERING)', 'bikeGrip', 100, 10, 2000, 'x', ''],
   ['SLIDE GRIP (ONCE IT SLIDES)', 'bikeSlide', 100, 10, 500, 'x', ''], ['STABILITY (TURNS ONLY AS YOU STEER)', 'bikeStab', 100, 0, 1000, 25, ''], ['SUSPENSION (STIFFNESS)', 'bikeSusp', 100, 1, 1000, 'x', ''], ['WEIGHT', 'bikeWeight', 100, 20, 1000, 'x', ''], ['CRASH SENSITIVITY (THROWN OFF EASILY)', 'bikeCrashSens', 100, 10, 300, 10, ''], ['ANTI-WHEELIE (SWINGARM ANTI-SQUAT)', 'bikeWheelieK', 100, 0, 150, 10, ''], ['SUSPENSION DAMPING', 'bikeDamp', 100, 10, 1000, 'x', ''], ['TURN AT FULL LEAN (ARCADE)', 'bikeTurn', 100, 20, 400, 10, ''], ['REAR SLIDE (HANDBRAKE TAP, ARCADE)', 'bikeWhip', 100, 0, 500, 25, ''], ['HANDLEBAR TURN LOOK (DRAWN ONLY)', 'bikeBarAnim', 250, 0, 1000, 25, '']];
+function counterSlider(value) {
+  const range=document.createElement('input');
+  range.type='range'; range.min=0; range.max=200; range.step=5;
+  range.value=Math.round(counterGain()*100);
+  range.setAttribute('aria-label','Flat Track countersteer intensity');
+  range.style.cssText='display:block;flex:none;width:95%;height:24px;accent-color:#ffd23a;cursor:pointer;align-self:center';
+  range.oninput=()=>{setS('bikeCounter',+range.value);value.textContent=range.value+'%';};
+  range.onkeydown=e=>e.stopPropagation();
+  return range;
+}
 function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val, sm: 1, step, f: () => step(1) });
   const out = BK_STEPS.map(([lab, k, def, lo, hi, inc, u]) => { const v = Number.isFinite(+S[k]) && S[k] !== undefined && S[k] !== '' ? +S[k] : def; return st(lab, v + u, d => { const nv = inc === 'x' ? Math.round(d > 0 ? Math.max(v + 5, v * 1.25) : Math.min(v - 5, v / 1.25)) : v + d * inc; setS(k, clamp(nv, lo, hi)); gmDraw(); }); });
   out.push(st('TRACTION CONTROL', String(S.bikeTC || 'medium').toUpperCase(), d => { setS('bikeTC', fmCycle(['off', 'low', 'medium', 'high'], S.bikeTC || 'medium', d)); gmDraw(); }));
@@ -67,6 +81,9 @@ function bikeItems() { const st = (label, val, step) => ({ t: label + ': ' + val
     TRUCK.flatBars=undefined; TRUCK.flatTurn=TRUCK.flatSlip=0;
     setS('bikeFlat',mode==='FLAT TRACK'); setS('bikeArcade',mode!=='TYRE SIM'); gmDraw();
   }));
+  if(physics==='FLAT TRACK') out.push({...st('COUNTERSTEER',Math.round(counterGain()*100)+'%',d=>{
+    setS('bikeCounter',clamp(Math.round(counterGain()*100)+5*d,0,200)); gmDraw();
+  }),counter:true});
   out.push(st('CAN FALL OFF THE BIKE', S.bikeFalls === true ? 'YES' : 'NO', d => { setS('bikeFalls', S.bikeFalls !== true); gmDraw(); }));
   out.push(st('FLIES THROUGH THE AIR WHEN HE FALLS', S.bikeEject === false ? 'NO' : 'YES', d => { setS('bikeEject', S.bikeEject === false); gmDraw(); }));
   out.push(st('CAPE', String(S.bikeCape || 'none').toUpperCase(), d => { setS('bikeCape', fmCycle(['none', 'red', 'black', 'purple', 'gold'], S.bikeCape || 'none', d)); gmDraw(); }));
@@ -83,7 +100,7 @@ function bikeTuneDraw() { let el = BT.el; if (!el) { el = BT.el = document.creat
     const [lab, ...rest] = x.t.split(': '), mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:bold 13px ui-monospace,monospace;background:#26283c;color:#ffd23a;border:1px solid #555;border-radius:6px;padding:3px 9px;cursor:pointer'; b.onclick = e => { e.stopPropagation(); f(); bikeTuneDraw(); }; return b; };
     const l = document.createElement('span'); l.textContent = lab; l.style.cssText = 'flex:1;opacity:.8'; r.append(l);
     if (x.step) { r.append(mk('◀', () => x.step(-1))); const v = document.createElement('span'); v.textContent = rest.join(': '); v.style.cssText = 'min-width:90px;text-align:center'; r.append(v); r.append(mk('▶', () => x.step(1))); } else r.append(mk('DO IT', () => x.f()));
-    el.append(r); }
+    el.append(r); if(x.counter) el.append(counterSlider(r.querySelectorAll("span")[1])); }
   const c = document.createElement('div'); c.style.cssText = 'opacity:.5;font-size:11px;margin-top:6px'; c.textContent = 'U or 🏍 TUNE to close'; el.append(c); }
 function bikeTuneToggle(v) { BT.on = v === undefined ? !BT.on : v; bikeTuneDraw(); }
 addEventListener('keydown', e => { if (e.code === 'KeyU' && TRUCK.bike && !(typeof GM !== 'undefined' && GM.show)) bikeTuneToggle(); });
