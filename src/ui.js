@@ -445,7 +445,7 @@ function buildHelp() { const P = makePanel('How to play', Math.max(12, innerWidt
   <li>Mouse: drag to look around the truck, scroll to zoom, click a box to open its settings.</li></ul>
   <h5>Controller</h5><ul>
   <li>Right trigger throttle · left trigger brake and reverse · left stick steer · A handbrake</li>
-  <li>Right stick: swing the camera around and up or down. Click it (R3) to change the camera view. Click the left stick (L3) to park.</li>
+  <li>Right stick: swing the camera around and up or down. Hold R3 to look behind you. Click the left stick (L3) to park.</li>
   <li>X load or unload · B hitch · RB drive mode · LB restart the test lane · Back put the truck back on its wheels · Start settings panel · d-pad up lights, down map</li>
   <li>Change any button in the settings panel, under Controls.</li></ul>
   <h5>Test lot</h5><ul>

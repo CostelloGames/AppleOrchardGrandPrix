@@ -103,8 +103,9 @@ function drvDraw(gl, U, draw, T, k, mp, q, noDriver) { if (!U.uDrvA) return; con
   lkPaintOff(gl, U); }
 function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== false; }
 /* hooked in after the trucks are drawn */
-{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); if (!drvOn()) return; try {
-    { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 1.6; try { if (!TRUCK.bike) drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, DRV_NO34); } finally { DRV_NO34 = false; } }
+{ const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); const rearCab = CAM.lookBack && S.camMode === 'cab' && !REPLAY.on && !TRUCK.bike && RACE.newTruck && S.raceDrivers !== false && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 1.6; if (!drvOn() && !rearCab) return; try {
+    { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 1.6; try { if (!TRUCK.bike) drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, DRV_NO34 && !rearCab); } finally { DRV_NO34 = false; } }
+    if (!drvOn()) return;
     const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
   } catch (e) { console.warn('drivers', e); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
