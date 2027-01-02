@@ -18,7 +18,7 @@ function maxPost(gl, U, VP) { if (!U.uRays) return; const on = !!S.gfxMax;
   if (on && U.uRim && SKY.key) { const mv = CAM.view, kd = SKY.key, vy = mv[1] * kd[0] + mv[5] * kd[1] + mv[9] * kd[2], vz = mv[2] * kd[0] + mv[6] * kd[1] + mv[10] * kd[2], back = Math.max(0, -vz);
     /* bright enough to see at any sun height (the old setting was made for the moon), brightest with the sun behind; its colour is the sun's own */
     gl.uniform1f(U.uRim, 1.6 * Math.max(sv('rim'), 1) * (.7 + 1.6 * back + .25 * Math.max(0, vy))); gl.uniform1f(U.uRimW, 3); }
-  if (U.uMaxL) gl.uniform1f(U.uMaxL, on ? 1 : 0); gl.uniform1f(U.uPaintGl, on ? .15 + Math.max(WX.rain || 0, TRUCK.wet || 0) * .85 : 0);
+  if (U.uMaxL) gl.uniform1f(U.uMaxL, on ? 1 : 0); gl.uniform1f(U.uPaintGl, S.truckReflections === true ? .15 + Math.max(WX.rain || 0, TRUCK.wet || 0) * .85 : 0);
   if (!on || !SKY.sun || SKY.sun[1] < -.02) { gl.uniform1f(U.uRays, 0); return; }
   const far = V.add(CAM.pos, V.mul(SKY.sun, 900)), c = M4.xform4 ? M4.xform4(VP, far) : null; let x, y, w;
   if (c) { x = c[0]; y = c[1]; w = c[3]; } else { x = VP[0] * far[0] + VP[4] * far[1] + VP[8] * far[2] + VP[12]; y = VP[1] * far[0] + VP[5] * far[1] + VP[9] * far[2] + VP[13]; w = VP[3] * far[0] + VP[7] * far[1] + VP[11] * far[2] + VP[15]; }

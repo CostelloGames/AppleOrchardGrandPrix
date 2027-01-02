@@ -239,7 +239,7 @@ const LIGHT_GLSL = `
 
 /* objects: a flat colour (vertex colour × texture art), the material id in alpha; rain beads on the paint and glass */
 const OBJ_FS = `
-  uniform float uWheelTag; uniform float uHighCab;
+  uniform float uTruckRefl; uniform float uWheelTag; uniform float uHighCab;
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
   uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform float uDmg; uniform sampler2D uMyGlowTex;
@@ -461,7 +461,7 @@ const OBJ_FS = `
     if (abs(N.z) > .6 && abs(P.z) > .74 && P.x > -.4 && P.x < .4 && P.y > 1.4) d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), ch, 0);
     else if (abs(N.x) > .5 && P.x > .3) d = rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1);
     else if (abs(N.x) > .5 && P.x < -.3) d = rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2);
-    col = mix(col, d.rgb * .92, d.a); float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6);
+    col = mix(col, d.rgb * .92, d.a); if(uTruckRefl<.5) return col; float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6);
     if (f < .13) col = mix(col, vec3(1.), .32); else if (f > .22 && f < .27) col = mix(col, vec3(1.), .22);
     return col; }
   /* a four-point cartoon glint */
@@ -482,7 +482,7 @@ const OBJ_FS = `
     if (m == 93.) { if (ch != 18) discard; vec4 d = rtDrv(floor(vec2(P.x + .37, P.y - 1.43) / .04), 30, 0); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 94.) { if (ch != 18) discard; vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.46) / .04)), 30, 1) : rtDrv(floor(vec2((P.z - .36) / .04, (P.y - 1.48) / .04)), 30, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
     if (m == 92.) { vec4 d = gl_FrontFacing ? rtDrv(floor(vec2((-P.z + .8) / .04 - 30., (P.y - 1.46) / .04)), ch, 1) : rtDrv(floor(vec2((P.z + .63) / .04 - 6., (P.y - 1.48) / .04)), ch, 2); if (d.a < .5) discard; return min(d.rgb * 1.6, vec3(1.)); }
-    if (m == 3. && hi) { if ((int(gl_FragCoord.x) & 1) != 0 || (int(gl_FragCoord.y) & 1) != 0) discard;   /* one pixel in four is glass: the cab and its people show clearly */ float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
+    if (m == 3. && hi) { if ((int(gl_FragCoord.x) & 1) != 0 || (int(gl_FragCoord.y) & 1) != 0) discard;   /* one pixel in four is glass: the cab and its people show clearly */ if(uTruckRefl<.5) return vec3(.1,.17,.22); float f = fract((P.x * 1.4 + P.y * 2. + P.z * .8) * 1.6); return mix(vec3(.1, .17, .22), vec3(.8, .9, .95), (f < .13 ? .5 : 0.) + (f > .22 && f < .27 ? .35 : 0.)); }
     if (m == 3.) return rtGlass(P, ch);
     if (uPaint.w > 1.5) { if (m == 10. && P.x > 2.6 && abs(P.z) < .46 && P.y > .88 && P.y < 1.16) c = mix(c, vec3(.5,.52,.56), step(.55, fract(P.y * 24.)) * step(.2, fract(P.z * 9.))); return c; }
     if (m == 4. && P.x > 2.4) { vec2 q = vec2((abs(P.z) - .72) / .1, (P.y - (P.y > 1.16 ? 1.23 : 1.09)) / .055); float e = max(abs(q.x), abs(q.y)); c = vec3(1.,.96,.8);
@@ -970,7 +970,7 @@ const POST_FS = `
       bool person=mat>=91. && mat<=95.;
       // Sprite normals face the camera. Instead use the vehicle axes and
       // project the incoming ray to the sloping windshield or a side window.
-      if(person){
+      if(person || mat==89.){
         vec3 upCab=cross(uSide,uDrive), rel=P-uNose;
         vec3 local=vec3(dot(rel,uDrive)+2.45,dot(rel,upCab)+1.04,dot(rel,uSide));
         vec3 sunCab=vec3(dot(uSun,uDrive),dot(uSun,upCab),dot(uSun,uSide));
@@ -981,7 +981,7 @@ const POST_FS = `
         float sunHit=openPane*smoothstep(-.04,.12,uSun.y)*(1.-uStorm)*(1.-.7*uCloud)
           *smoothstep(-.12,.55,sunCab.x+.63*abs(sunCab.z));
         {
-          float face=smoothstep(1.34,1.56,local.y)*(1.-smoothstep(1.98,2.13,local.y));
+          float face=person ? smoothstep(1.34,1.56,local.y)*(1.-smoothstep(1.98,2.13,local.y)) : 0.;
           face*=1.-smoothstep(.38,.65,abs(local.x+.12));
           face*=1.-smoothstep(.72,.94,abs(local.z));
           float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
@@ -994,6 +994,18 @@ const POST_FS = `
           vec3 excess=max(raised-.58,vec3(0.));
           raised=min(raised,vec3(.58))+.42*excess/(.42+excess);
           col=mix(col,max(col,pow(raised,vec3(1./2.2))),exposure);
+          // A low head-on sun also strikes the gloves, bars and wheel.
+          // Use the unshadowed sprite colour so a black cab shadow cannot
+          // swallow this contribution. Keep dark pixel outlines readable.
+          float direct=smoothstep(.86,.985,sunCab.x)*smoothstep(-.045,.035,uSun.y)
+              *(1.-smoothstep(.18,.43,sunCab.y))*(1.-uStorm)*(1.-.68*uCloud);
+          float pane=smoothstep(1.08,1.4,hit.y)*(1.-smoothstep(1.85,2.05,hit.y))
+              *(1.-smoothstep(.73,.97,abs(hit.z)));
+          float seat=(1.-smoothstep(.44,.75,abs(local.x+.12)))*smoothstep(.94,1.23,local.y)
+              *(1.-smoothstep(1.99,2.14,local.y));
+          float light=direct*pane*(person ? seat : .72);
+          vec3 beam=vec3(1.,.74,.38)*(.15+1.55*sqrt(max(alb,vec3(0.))));
+          col+=max(vec3(0.),1.-col)*light*(1.-exp(-beam*1.55));
         }
       }
       bool body=mat==1. || mat==2. || mat==3. || mat==4. || mat==89.;
@@ -1018,7 +1030,7 @@ const POST_FS = `
         else {
           strength*=(.24+.76*facing)*(.32+.68*vis);
           if(mat==1.) col*=1.-.21*facing*evening();
-          if(mat==3. || mat==2. || mat==89.){
+          if(mat==89. || (uPaintGl>0. && (mat==3. || mat==2.))){
             vec3 g=cross(dFdx(P),dFdy(P)), n=g/max(length(g),1e-6);
             float spec=pow(max(0.,dot(reflect(V,n),uSun)),34.);
             col+=vec3(1.,.74,.28)*uDay*(.38*spec+.25*contour*facing)*(.24+.76*vis);
