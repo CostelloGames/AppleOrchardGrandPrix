@@ -239,7 +239,7 @@ const LIGHT_GLSL = `
 
 /* objects: a flat colour (vertex colour × texture art), the material id in alpha; rain beads on the paint and glass */
 const OBJ_FS = `
-  uniform float uTruckRefl; uniform float uWheelTag; uniform float uHighCab;
+  uniform float uCabTrim, uTruckRefl; uniform float uWheelTag; uniform float uHighCab;
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
   uniform vec4 uMyBump; uniform vec4 uMyRim; uniform vec4 uMyInt; uniform vec4 uMySeat; uniform vec4 uMySteer; uniform vec4 uMyDecal; uniform sampler2D uMyDecalTex; uniform vec4 uMySkin; uniform sampler2D uMySkinTex; uniform float uDmg; uniform sampler2D uMyGlowTex;
@@ -651,7 +651,7 @@ const OBJ_FS = `
     if (driverCard || (uPaint.w > .5 && m != 1. && (uPaintB.w >= 20. || m == 3.)))
       c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 19), uHighCab > .5);
     /* from the driver's seat the glass is see-through (the rain on it is painted later), and the inside of the shell is the cab's lining */
-    if (uSeeThrough > .5) { if (m == 3.) discard; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 10.; o = vec4(c, m / 255.); return; } }
+    if (uSeeThrough > .5) { if (m == 3.) discard; if (m == 10. && vO.x < 1.45 && vO.x > -.55 && vO.y > .8) m = 88.; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 88.; o = vec4(c, m / 255.); return; } }
     /* mud on the tyres: packs into the tread, more at the bottom of the tread */
     if (uIsWheel > .5 && (m == 8. || m == 9.)) { float r = length(vO.xy); float n = h3(floor(vec3(atan(vO.y,vO.x)*40., r*60., vO.z*40.)));
       float mm = uMud * (m == 8. ? 1.2 : .6) * (.7 + .5*n) - (m == 9. ? .4 : 0.);
@@ -665,6 +665,7 @@ const OBJ_FS = `
       if (hh > 1. - uBeads * (m == 3. ? .09 : .025)) { m = 40.; c = vec3(.55,.6,.66); } }
     if (m > 60.5 && m < 74.5) c = street(c, m);
     if (m > 75.5 && m < 77.5) c = merc(vO, normalize(vCol.rgb * 2. - 1.), m);
+    if(uCabTrim>.5) m=88.;
     if(uWheelTag>.5) m=89.;
     o = vec4(c, (m + uMatAdd) / 255.); }`;
 
@@ -970,43 +971,34 @@ const POST_FS = `
       bool person=mat>=91. && mat<=95.;
       // Sprite normals face the camera. Instead use the vehicle axes and
       // project the incoming ray to the sloping windshield or a side window.
-      if(person || mat==89.){
+      if(person || mat==89. || mat==88.){
         vec3 upCab=cross(uSide,uDrive), rel=P-uNose;
         vec3 local=vec3(dot(rel,uDrive)+2.45,dot(rel,upCab)+1.04,dot(rel,uSide));
         vec3 sunCab=vec3(dot(uSun,uDrive),dot(uSun,upCab),dot(uSun,uSide));
         float frontT=(1.188-local.x-.75*(local.y-1.346))/max(.001,sunCab.x+.75*sunCab.y);
         float sideT=(.99-sign(sunCab.z)*local.z)/max(.001,abs(sunCab.z));
         vec3 hit=local+sunCab*max(0.,min(frontT,sideT));
-        float openPane=smoothstep(1.26,1.42,hit.y)*(1.-smoothstep(1.75,1.94,hit.y));
-        float sunHit=openPane*smoothstep(-.04,.12,uSun.y)*(1.-uStorm)*(1.-.7*uCloud)
-          *smoothstep(-.12,.55,sunCab.x+.63*abs(sunCab.z));
-        {
-          float face=person ? smoothstep(1.34,1.56,local.y)*(1.-smoothstep(1.98,2.13,local.y)) : 0.;
-          face*=1.-smoothstep(.38,.65,abs(local.x+.12));
-          face*=1.-smoothstep(.72,.94,abs(local.z));
-          float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
-          float exposure=face*clamp(sunHit+fireHit+lit,0.,1.);
-          // Three stops in linear light, then roll bright skin tones into white.
-          vec3 linear=pow(max(col,vec3(0.)),vec3(2.2));
-          vec3 key=mix(vec3(1.,.56,.28),vec3(1.,.91,.76),smoothstep(.03,.55,uSun.y));
-          vec3 tint=mix(key,vec3(1.,.32,.07),uFire*fireHit);
-          vec3 raised=linear*(1.+7.*tint);
-          vec3 excess=max(raised-.58,vec3(0.));
-          raised=min(raised,vec3(.58))+.42*excess/(.42+excess);
-          col=mix(col,max(col,pow(raised,vec3(1./2.2))),exposure);
-          // A low head-on sun also strikes the gloves, bars and wheel.
-          // Use the unshadowed sprite colour so a black cab shadow cannot
-          // swallow this contribution. Keep dark pixel outlines readable.
-          float direct=smoothstep(.86,.985,sunCab.x)*smoothstep(-.045,.035,uSun.y)
-              *(1.-smoothstep(.18,.43,sunCab.y))*(1.-uStorm)*(1.-.68*uCloud);
-          float pane=smoothstep(1.08,1.4,hit.y)*(1.-smoothstep(1.85,2.05,hit.y))
-              *(1.-smoothstep(.73,.97,abs(hit.z)));
-          float seat=(1.-smoothstep(.44,.75,abs(local.x+.12)))*smoothstep(.94,1.23,local.y)
-              *(1.-smoothstep(1.99,2.14,local.y));
-          float light=direct*pane*(person ? seat : .72);
-          vec3 beam=vec3(1.,.74,.38)*(.15+1.55*sqrt(max(alb,vec3(0.))));
-          col+=max(vec3(0.),1.-col)*light*(1.-exp(-beam*1.55));
-        }
+        // Window sill, roof and A pillars shape one beam across the whole cab.
+        float front=step(frontT,sideT);
+        float frame=mix(smoothstep(-.13,.01,hit.x)*(1.-smoothstep(.85,1.01,hit.x)),
+                        1.-smoothstep(.75,.94,abs(hit.z)),front);
+        float pane=frame*smoothstep(1.17,1.36,hit.y)*(1.-smoothstep(1.76,1.93,hit.y));
+        float day=smoothstep(-.04,.055,uSun.y)*(1.-uStorm)*(1.-.72*uCloud);
+        float direct=day*pane*smoothstep(-.1,.48,sunCab.x+.65*abs(sunCab.z));
+        float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
+        float seat=person ? (1.-smoothstep(.43,.7,abs(local.x+.12)))*
+            (1.-smoothstep(.75,.96,abs(local.z)))*smoothstep(.94,1.22,local.y) : 1.;
+        // Modulate the original pigment. No constant white contribution to ink or rubber.
+        vec3 pigment=max(vec3(0.),mix(vec3(dot(alb,vec3(.299,.587,.114))),alb,person?1.18:1.04));
+        vec3 warmth=mix(vec3(1.,.58,.22),vec3(1.,.94,.85),smoothstep(.08,.55,uSun.y));
+        float bounce=day*(.13+.24*max(0.,sunCab.x))*(1.-smoothstep(1.66,2.12,local.y));
+        vec3 energy=warmth*(direct*(person?1.65:2.3)+bounce)+vec3(1.,.33,.07)*fireHit+min(litC,vec3(1.))*.38;
+        vec3 bright=col+pigment*energy*seat;
+        // Compress only the highlights, with the same scale on every colour channel.
+        float peak=max(bright.r,max(bright.g,bright.b));
+        float hi=max(0.,peak-.80);
+        vec3 mapped=bright*((min(.80,peak)+.20*hi/(.20+hi))/max(.0001,peak));
+        col=mix(col,mapped,seat*clamp(direct+bounce+fireHit+lit,0.,1.));
       }
       bool body=mat==1. || mat==2. || mat==3. || mat==4. || mat==89.;
       if((body || person) && uGoldenRim>0.){
