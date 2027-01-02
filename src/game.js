@@ -391,6 +391,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   aiDraw(gl, U, draw); ghostDraw(gl, U, draw); if (typeof mercDraw === 'function') mercDraw(gl, U, draw);
   /* the truck */
   if (TRUCK.bike && typeof bikeDraw === 'function') bikeDraw(gl, U, draw); else { const B = TRUCK.body, mp = truckModelPos(), lift = truckLift(); gl.uniform1f(U.uBeads, sv('beads') * TRUCK.wet); gl.uniform4f(U.uMudBox, 1.0, .6, 0, TRUCK.mudBody * sv('mudSpray'));
+    gl.uniform4f(U.uTruckSun,...SKY.sun,clamp((SKY.sun[1]+.06)*12,0,1)*(1-(WX.storm||0))*(1-.7*(WX.cloud||0)));
     const inCab = S.camMode === 'cab' && !DRIVE.plane && !DRIVE.hoe && V.len(V.sub(CAM.pos, B.x)) < 1.6;   /* only when the camera really is in the seat: the garage, replays and menus look from outside even with the cab view picked */ const LK = lkCfg(), fade = inCab ? 0 : Math.max(typeof ejCutBlock === 'function' ? ejCutBlock(B) : 0, typeof tfFade === 'function' ? tfFade(B, TF.p ? TF.p.t : null) : B.ghostT > 0 ? .5 : 0); gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uSeeThrough, inCab ? 1 : 0); const NT = RACE.newTruck; if (NT) rtPaint(gl, U, LK, true); else lkPaint(gl, U, LK);
     /* in the cab view the truck is always the plain body (hood, glass and the cab below with its RADU wheel), even on High quality: the High interior blocks the view from the seat */
     const TB = MESH.truck, TK = NT && inCab && TB.sq ? (S.raceBody === 'rally' && TB.rl ? TB.rl : S.raceBody === 'hatch' && TB.hc ? TB.hc : TB.sq).lo : null; draw(TK || TB.body, U, M4.trs(mp, B.q)); lkPaintOff(gl, U); if (NT && typeof myTruckAcc === 'function') { const am = myTruckAcc(); if (am && !inCab) draw(am, U, M4.trs(mp, B.q)); } gl.uniform1f(U.uSeeThrough, 0);
@@ -405,6 +406,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
     for (const w of TRUCK.wheels) { if (!w.hub) continue; gl.uniform1f(U.uMud, w.mud); const q = Q.mul(Q.mul(B.q, Q.axis([0, 1, 0], -w.steer)), Q.axis([0, 0, 1], -w.ang));
       draw(lkWheelMine(LK, w.side), U, M4.trs(w.hub, q, [ws, ws, ws * wwid * (w.side > 0 ? 1 : -1)])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uMud, 0); gl.uniform1f(U.uFade, 0); }
+  gl.uniform4f(U.uTruckSun,0,0,0,0);
   drawPlane(gl, U, draw); drawHoe(gl, U, draw);
   /* trees: near ones in full, far ones simpler; skip those behind */
   if (RACE.trees) { gl.useProgram(R.pInst.p); const UI2 = R.pInst.U; gl.uniformMatrix4fv(UI2.uVP, false, VP); gl.uniform3fv(UI2.uCam, CAM.pos); gl.uniform1f(UI2.uTime, TIME * Math.max(.2, WX.wind)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ATLAS.tex); gl.uniform1i(UI2.uAtlas, 0);

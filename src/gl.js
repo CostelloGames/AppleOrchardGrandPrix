@@ -239,6 +239,7 @@ const LIGHT_GLSL = `
 
 /* objects: a flat colour (vertex colour × texture art), the material id in alpha; rain beads on the paint and glass */
 const OBJ_FS = `
+  uniform vec4 uTruckSun;
   uniform float uCabTrim, uTruckRefl; uniform float uWheelTag; uniform float uHighCab;
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
@@ -667,6 +668,15 @@ const OBJ_FS = `
     if (m > 75.5 && m < 77.5) c = merc(vO, normalize(vCol.rgb * 2. - 1.), m);
     if(uCabTrim>.5) m=88.;
     if(uWheelTag>.5) m=89.;
+    // World-space geometric normals on the actual chassis, kit and wheels.
+    // Apply diffuse contrast before the shared shadow and local-light pass.
+    if(uTruckSun.w>0. && m<88. && m!=4. && m!=6. && m!=39.){
+      vec3 Ng=cross(dFdx(vW),dFdy(vW));
+      float nDotL=dot(Ng,uTruckSun.xyz)/max(length(Ng),1e-9);
+      float sun=max(0.,nDotL);
+      vec3 gain=mix(vec3(.80,.84,.94),vec3(1.68,1.39,1.08),sun);
+      c*=mix(vec3(1.),gain,uTruckSun.w);
+    }
     o = vec4(c, (m + uMatAdd) / 255.); }`;
 
 /* the ground: grass with flecks and dry patches, gravel lanes, two-track dirt roads with ruts and a grass strip, mud, puddles, leaf litter, rock */
@@ -908,6 +918,7 @@ const POST_FS = `
       if (mat == 50.) { float lm = dot(litC, vec3(.299, .587, .114)); litC = max(vec3(0.), mix(vec3(lm), litC, uLSat)); }
       /* flat light: the sky's fill, the sun or moon unless something blocks it, the headlights and lamps; no shading by surface angle */
       float vis = lightVis(P);
+      vec3 surfaceNormal=cross(dFdx(P),dFdy(P));
       float wk = whK(P), ind = max(indoor(P), 1. - wk); float nsh = 1.;   /* the racing game: trucks, signs and people are brighter on the faces turned to the sun and darker on the ones turned away (the ground keeps its flat light) */
       if (uSunShade > .5 && mat < 20.) { vec3 Ng = cross(dFdx(P), dFdy(P)); float nl = length(Ng); if (nl > 1e-9) { Ng /= nl; if (dot(Ng, P - uCam) > 0.) Ng = -Ng; nsh = .6 + .55 * clamp(dot(Ng, uSun) * .85 + .3, 0., 1.); if (uMaxL > .5) nsh = .38 + 1.05 * clamp(dot(Ng, uSun) * .9 + .25, 0., 1.); if (uCel > .5 && uMaxL < .5) nsh = nsh > .93 ? 1.14 : nsh > .74 ? .9 : .62; } }   /* cartoon shading: three flat steps of light */
       /* sky cover: how much is overhead here (a bridge deck, a canopy). Five readings round the spot for soft edges; the closer the cover, the darker */
@@ -983,7 +994,7 @@ const POST_FS = `
         float frame=mix(smoothstep(-.13,.01,hit.x)*(1.-smoothstep(.85,1.01,hit.x)),
                         1.-smoothstep(.75,.94,abs(hit.z)),front);
         float pane=frame*smoothstep(1.17,1.36,hit.y)*(1.-smoothstep(1.76,1.93,hit.y));
-        float day=smoothstep(-.04,.055,uSun.y)*(1.-uStorm)*(1.-.72*uCloud);
+        float day=smoothstep(-.055,.025,uSun.y)*(1.-uStorm)*(1.-.72*uCloud);
         float direct=day*pane*smoothstep(-.1,.48,sunCab.x+.65*abs(sunCab.z));
         float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
         float seat=person ? (1.-smoothstep(.43,.7,abs(local.x+.12)))*
@@ -993,12 +1004,30 @@ const POST_FS = `
         vec3 warmth=mix(vec3(1.,.58,.22),vec3(1.,.94,.85),smoothstep(.08,.55,uSun.y));
         float bounce=day*(.13+.24*max(0.,sunCab.x))*(1.-smoothstep(1.66,2.12,local.y));
         vec3 energy=warmth*(direct*(person?1.65:2.3)+bounce)+vec3(1.,.33,.07)*fireHit+min(litC,vec3(1.))*.38;
+        // A low sun fills the cab even below the sill. Preserve upholstery
+        // grain and seams by lighting the underlying pigment, never a grey veil.
+        if(mat==88.){
+          float lowSun=day*(1.-smoothstep(.18,.55,uSun.y));
+          float through=lowSun*smoothstep(.35,.94,sunCab.x);
+          float rear=1.-smoothstep(-.12,.32,local.x);
+          float lining=smoothstep(1.46,1.91,local.y);
+          float spill=through*mix(1.6,2.55,rear)*(1.-.48*lining);
+          float beam=direct*(1.1+1.5*rear);
+          energy+=vec3(1.,.68,.34)*(spill+beam);
+        }
+        if(!person){
+          vec3 n=surfaceNormal/max(length(surfaceNormal),1.e-9);
+          if(dot(n,V)>0.) n=-n;
+          energy*=.55+.82*max(dot(n,uSun),0.)+.16*max(dot(n,upCab),0.);
+        }
         vec3 bright=col+pigment*energy*seat;
         // Compress only the highlights, with the same scale on every colour channel.
         float peak=max(bright.r,max(bright.g,bright.b));
         float hi=max(0.,peak-.80);
         vec3 mapped=bright*((min(.80,peak)+.20*hi/(.20+hi))/max(.0001,peak));
-        col=mix(col,mapped,seat*clamp(direct+bounce+fireHit+lit,0.,1.));
+        // The window and weather have already attenuated the trim light.
+        float coverage=mat==88. ? 1. : seat*clamp(direct+bounce+fireHit+lit,0.,1.);
+        col=mix(col,mapped,coverage);
       }
       bool body=mat==1. || mat==2. || mat==3. || mat==4. || mat==89.;
       if((body || person) && uGoldenRim>0.){
