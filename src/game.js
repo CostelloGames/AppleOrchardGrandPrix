@@ -368,7 +368,7 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   { gl.useProgram(R.pGround.p); const U = R.pGround.U; gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uCam, CAM.pos); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, MESH.ground.gf); gl.uniform1i(U.uGF, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, MESH.ground.gs); gl.uniform1i(U.uGS, 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, MESH.ground.gr); gl.uniform1i(U.uGR, 3); if (typeof groundTexBind === 'function') groundTexBind(gl, U); if (U.uRuts) gl.uniform1f(U.uRuts, S.raceRuts === true ? 1 : 0); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(U.uHalf, MAP.half); gl.uniform1f(U.uSize, MAP.size); gl.uniform1f(U.uSnow, S.snow ? 1 : 0); if (U.uSkin) { const K = rtMap(); gl.uniform1f(U.uSkin, K.mode); if (K.mode && U.uSk) gl.uniform3fv(U.uSk, typeof isleRoadPal === 'function' ? isleRoadPal(K) : K.pal); if (U.uRoadTop) gl.uniform1f(U.uRoadTop, (typeof ISLAND !== 'undefined' && ISLAND && S.isleWideRoads !== false) || (typeof MOON !== 'undefined' && MOON) ? 1 : 0); } if (U.uWetL) gl.uniform1f(U.uWetL, typeof wetLook === 'function' ? wetLook() : 0); drawGround(gl, MESH.ground, VP, CAM.pos); }
   { const now = TIME, dt = Math.min(.2, Math.max(0, now - (STRW.t ?? now))); STRW.t = now; const raining = WX.rain > .05 && S.rainOn !== false; STRW.v = Math.max(0, Math.min(1, STRW.v + (raining ? dt / 15 * Math.min(1, WX.rain + .3) : -dt / 150))); }
-  let U = useObj(R.pObj); gl.uniform1f(U.uTruckRefl, S.truckReflections === true ? 1 : 0); gl.uniform1f(U.uHighCab, S.raceHigh ? 1 : 0); if (U.uStWet) { gl.uniform1f(U.uStWet, STRW.v); gl.uniform1f(U.uStY, typeof STR !== 'undefined' ? STR.y : 0); gl.uniform3fv(U.uStCam, CAM.pos); } draw(MESH.grass, U, ID); draw(MESH.places, U, ID); draw(MESH.lot, U, ID); draw(MESH.strips, U, ID); drawC(MESH.hill); drawC(MESH.rally); if (MESH.isle) draw(MESH.isle, U, ID); if (MESH.twist && !SCEN.twC) draw(MESH.twist, U, ID); if (MESH.twist && SCEN.twC) { const an = performance.now() / 1000 * .22, co = Math.cos(an), si = Math.sin(an), cx = SCEN.twC[0], cz = SCEN.twC[1]; draw(MESH.twist, U, new Float32Array([co, 0, -si, 0, 0, 1, 0, 0, si, 0, co, 0, cx - co * cx - si * cz, 0, cz + si * cx - co * cz, 1])); gl.uniformMatrix4fv(U.uM, false, ID); } if (typeof sprayDraw === 'function') sprayDraw(gl, U, ID); if (MESH.scen) { gl.uniformMatrix4fv(U.uM, false, ID); drawChunks(gl, MESH.scen, VP, CAM.pos, RACE.sceneFar || 240); } if (MESH.brg) draw(MESH.brg, U, ID); if (MESH.loop) draw(MESH.loop, U, ID); if (typeof brkDraw === 'function') brkDraw((m, M) => draw(m, U, M)); if (MESH.moonx && MESH.moonx.tris !== 0) draw(MESH.moonx, U, ID); if (MESH.hellx && MESH.hellx.tris !== 0) draw(MESH.hellx, U, ID); if (MESH.wh) draw(MESH.wh, U, ID); if (MESH.street) draw(MESH.street, U, ID); if (MESH.north) draw(MESH.north, U, ID); if (MESH.whL) draw(MESH.whL, U, ID); aiLineDraw(draw, U); if (DIG.mesh) draw(DIG.mesh, U, ID); draw(MESH.clutter, U, ID); draw(MESH.fences, U, ID);
+  let U = useObj(R.pObj); gl.uniform1f(U.uCabSlot,-1); gl.uniform1f(U.uTruckRefl, S.truckReflections === true ? 1 : 0); gl.uniform1f(U.uHighCab, S.raceHigh ? 1 : 0); if (U.uStWet) { gl.uniform1f(U.uStWet, STRW.v); gl.uniform1f(U.uStY, typeof STR !== 'undefined' ? STR.y : 0); gl.uniform3fv(U.uStCam, CAM.pos); } draw(MESH.grass, U, ID); draw(MESH.places, U, ID); draw(MESH.lot, U, ID); draw(MESH.strips, U, ID); drawC(MESH.hill); drawC(MESH.rally); if (MESH.isle) draw(MESH.isle, U, ID); if (MESH.twist && !SCEN.twC) draw(MESH.twist, U, ID); if (MESH.twist && SCEN.twC) { const an = performance.now() / 1000 * .22, co = Math.cos(an), si = Math.sin(an), cx = SCEN.twC[0], cz = SCEN.twC[1]; draw(MESH.twist, U, new Float32Array([co, 0, -si, 0, 0, 1, 0, 0, si, 0, co, 0, cx - co * cx - si * cz, 0, cz + si * cx - co * cz, 1])); gl.uniformMatrix4fv(U.uM, false, ID); } if (typeof sprayDraw === 'function') sprayDraw(gl, U, ID); if (MESH.scen) { gl.uniformMatrix4fv(U.uM, false, ID); drawChunks(gl, MESH.scen, VP, CAM.pos, RACE.sceneFar || 240); } if (MESH.brg) draw(MESH.brg, U, ID); if (MESH.loop) draw(MESH.loop, U, ID); if (typeof brkDraw === 'function') brkDraw((m, M) => draw(m, U, M)); if (MESH.moonx && MESH.moonx.tris !== 0) draw(MESH.moonx, U, ID); if (MESH.hellx && MESH.hellx.tris !== 0) draw(MESH.hellx, U, ID); if (MESH.wh) draw(MESH.wh, U, ID); if (MESH.street) draw(MESH.street, U, ID); if (MESH.north) draw(MESH.north, U, ID); if (MESH.whL) draw(MESH.whL, U, ID); aiLineDraw(draw, U); if (DIG.mesh) draw(DIG.mesh, U, ID); draw(MESH.clutter, U, ID); draw(MESH.fences, U, ID);
   /* the gates swing open as the truck comes near */
   for (const gt of ZOMB.gates || []) { const P = gt.P, tp = TRUCK.body.x, gx = P.at[0] + Math.cos(P.gate) * ZR, gz = P.at[1] + Math.sin(P.gate) * ZR, d = Math.hypot(tp[0] - gx, tp[2] - gz);
     P.gateOpen = clamp((P.gateOpen || 0) + (d < 22 ? 1 : -1) * 0.016 * 1.2, 0, 1); const o = gt.s > 0 ? gt : (ZOMB.gates.find(q => q.P === P && q.s > 0));
@@ -388,17 +388,22 @@ function render() { const gl = R.gl, cv = R.canvas, dpr = Math.min(2, devicePixe
   if (TRAILER.body) { const B = TRAILER.body, c = TRAILER.cfg, org = B.toW([0, -c.deckY, 0]); draw(MESH.trailer, U, M4.trs(org, B.q)); gl.uniform1f(U.uIsWheel, 1);
     const ws = c.wheelR / TRUCK_BASE.wheelR; for (const w of TRAILER.wheels) { if (!w.hub) continue; gl.uniform1f(U.uMud, w.mud); const q = Q.mul(B.q, Q.axis([0, 0, 1], -w.ang)); draw(MESH.truck.wheel, U, M4.trs(w.hub, q, [ws, ws, ws * (w.side > 0 ? 1 : -1) * .9])); }
     gl.uniform1f(U.uIsWheel, 0); gl.uniform1f(U.uMud, 0); }
-  aiDraw(gl, U, draw); ghostDraw(gl, U, draw); if (typeof mercDraw === 'function') mercDraw(gl, U, draw);
+  // Capture the render poses before special racers temporarily filter AIS.
+  fleetLighting();
+  gl.uniform4f(U.uTruckSun,...SKY.sun,clamp((SKY.sun[1]+.06)*12,0,1)*(1-(WX.storm||0))*(1-.7*(WX.cloud||0)));
+  aiDraw(gl, U, draw);
+  gl.uniform1f(U.uCabSlot,-1); gl.uniform4f(U.uTruckSun,0,0,0,0);
+  ghostDraw(gl, U, draw); if (typeof mercDraw === 'function') mercDraw(gl, U, draw);
   /* the truck */
   if (TRUCK.bike && typeof bikeDraw === 'function') bikeDraw(gl, U, draw); else { const B = TRUCK.body, mp = truckModelPos(), lift = truckLift(); gl.uniform1f(U.uBeads, sv('beads') * TRUCK.wet); gl.uniform4f(U.uMudBox, 1.0, .6, 0, TRUCK.mudBody * sv('mudSpray'));
     gl.uniform4f(U.uTruckSun,...SKY.sun,clamp((SKY.sun[1]+.06)*12,0,1)*(1-(WX.storm||0))*(1-.7*(WX.cloud||0)));
     const inCab = S.camMode === 'cab' && !DRIVE.plane && !DRIVE.hoe && V.len(V.sub(CAM.pos, B.x)) < 1.6;   /* only when the camera really is in the seat: the garage, replays and menus look from outside even with the cab view picked */ const LK = lkCfg(), fade = inCab ? 0 : Math.max(typeof ejCutBlock === 'function' ? ejCutBlock(B) : 0, typeof tfFade === 'function' ? tfFade(B, TF.p ? TF.p.t : null) : B.ghostT > 0 ? .5 : 0); gl.uniform1f(U.uFade, fade); gl.uniform1f(U.uSeeThrough, inCab ? 1 : 0); const NT = RACE.newTruck; if (NT) rtPaint(gl, U, LK, true); else lkPaint(gl, U, LK);
     /* in the cab view the truck is always the plain body (hood, glass and the cab below with its RADU wheel), even on High quality: the High interior blocks the view from the seat */
-    const TB = MESH.truck, TK = NT && inCab && TB.sq ? (S.raceBody === 'rally' && TB.rl ? TB.rl : S.raceBody === 'hatch' && TB.hc ? TB.hc : TB.sq).lo : null; draw(TK || TB.body, U, M4.trs(mp, B.q)); lkPaintOff(gl, U); if (NT && typeof myTruckAcc === 'function') { const am = myTruckAcc(); if (am && !inCab) draw(am, U, M4.trs(mp, B.q)); } gl.uniform1f(U.uSeeThrough, 0);
+    const TB = MESH.truck, TK = NT && inCab && TB.sq ? (S.raceBody === 'rally' && TB.rl ? TB.rl : S.raceBody === 'hatch' && TB.hc ? TB.hc : TB.sq).lo : null; gl.uniform1f(U.uCabSlot,0); draw(TK || TB.body, U, M4.trs(mp, B.q)); gl.uniform1f(U.uCabSlot,-1); lkPaintOff(gl, U); if (NT && typeof myTruckAcc === 'function') { const am = myTruckAcc(); if (am && !inCab) draw(am, U, M4.trs(mp, B.q)); } gl.uniform1f(U.uSeeThrough, 0);
     if (!NT) { lkDrawKit(gl, U, draw, LK, M4.trs(mp, B.q), inCab); if (S.stakeSides ?? true) draw(MESH.stakes || (MESH.stakes = buildStakeSides()), U, M4.trs(mp, B.q)); if (!lkSponsored(LK)) draw(MESH.tailBadge, U, M4.trs(mp, B.q)); draw(MESH.decals || (MESH.decals = buildBrandDecals()), U, M4.trs(mp, B.q)); } gl.uniform1f(U.uBeads, 0);
     /* the cab's inside */
     if (inCab || !RACE.newTruck) { const at = (lp, q, s) => M4.trs(B.toW(V.sub(lp, B.com)), q ? Q.mul(B.q, q) : B.q, s); if (typeof myTruckCab === 'function') myTruckCab(gl, U, 1); gl.uniform1f(U.uCabTrim,1); draw(MESH.cab.static, U, at([0, 0, 0])); gl.uniform1f(U.uCabTrim,0);
-      if (typeof myTruckCab === 'function') myTruckCab(gl, U, 2); gl.uniform1f(U.uWheelTag,1); draw(MESH.cab.wheel, U, at([.84, 1.33, -.4], Q.mul(Q.axis([0, 0, 1], -.62), Q.axis([1, 0, 0], TRUCK.steer * 5)))); gl.uniform1f(U.uWheelTag,0); if (typeof myTruckOff === 'function') myTruckOff(gl, U);
+      if (typeof myTruckCab === 'function') myTruckCab(gl, U, 2); gl.uniform1f(U.uWheelTag,1); draw(MESH.cab.wheel, U, at(MESH.cab.wheelCenter, Q.mul(Q.axis([0, 0, 1], -.62), Q.axis([1, 0, 0], TRUCK.steer * 5)))); gl.uniform1f(U.uWheelTag,0); if (typeof myTruckOff === 'function') myTruckOff(gl, U);
       GAUGE.sp += (clamp(Math.abs(TRUCK.speed) * 2.237 / 100, 0, 1) - GAUGE.sp) * .25; GAUGE.rp += (clamp(TRUCK.rpm / 7000, 0, 1) - GAUGE.rp) * .3; const sp = GAUGE.sp, rp = GAUGE.rp;
       draw(MESH.cab.needle, U, at([.984, 1.345, -.495], Q.axis([1, 0, 0], (-.75 + sp * 1.5) * Math.PI))); draw(MESH.cab.needle, U, at([.984, 1.345, -.305], Q.axis([1, 0, 0], (-.75 + rp * 1.5) * Math.PI))); if (lightsOn()) draw(MESH.cab.glow, U, at([0, 0, 0])); if (typeof codriverDraw === 'function') codriverDraw(draw, U, at); } gl.uniform4f(U.uMudBox, 0, 1, 0, 0);
     if (!inCab) drawRunningGear(TRUCK,mp,U,draw);
@@ -657,7 +662,22 @@ function hud(dt) { const T = TRUCK, kmh = Math.abs(T.speed) * 3.6;
 
 // Cache a top-down map of exposed lava. Each texel covers one ground cell.
 // The shader samples the gaps on four sides of a shelf to light its edges.
+const fleetPose=new Float32Array(16*9);
+function fleetLighting(){
+  const lag=PHYS.aiLag||0;
+  AIS.forEach((A,i)=>{
+    A.cabSlot=-1;
+    if(i>=16 || A.special || A.bike) return;
+    const B=A.body;
+    if(camSeenDist(V.len(V.sub(B.x,CAM.pos)))>55) return;
+    A.cabSlot=i+1;
+    fleetPose.set(V.add(B.toW(V.sub([2.45,1.04,0],B.com)),V.mul(B.v,lag)),9*i);
+    fleetPose.set(B.dirW([1,0,0]),9*i+3);
+    fleetPose.set(B.dirW([0,0,1]),9*i+6);
+  });
+}
 function lightScene(gl,U) {
+  if(AIS.length) gl.uniform3fv(U.uFleet,fleetPose);
   const hell = typeof HELL !== 'undefined' && HELL;
   const az = rtMap().name === 'Arizona';
   gl.uniform1f(U.uGolden,az ? 1 : 0);

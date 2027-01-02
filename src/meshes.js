@@ -313,7 +313,7 @@ function buildTrackMesh() { const b = MB(); for (const s of TRACKS.seg) { const 
   if (MESH.tracks) { const gl = R.gl; gl.deleteVertexArray(MESH.tracks.vao); } MESH.tracks = b.i.length ? mbFinish(b) : null; TRACKS.dirty = false; }
 
 /* the cab's inside, seen from the driver's seat: dashboard with two gauges, bench seat, floor, column; the wheel and needles move */
-function buildCabMeshes() { const C = {}, dk = [44, 40, 36], vin = [96, 74, 56];
+function buildCabMeshes() { const C = {wheelCenter:[.785, 1.33, -.4]}, dk = [44, 40, 36], vin = [96, 74, 56];
   const one = fn => { const b = MB(); fn(b); return mbFinish(b); };
   C.static = one(b => {
     mbBox(b, [1.12, 1.2, 0], [.14, .1, .9], dk, 10);                                                                      // dash
@@ -325,7 +325,7 @@ function buildCabMeshes() { const C = {}, dk = [44, 40, 36], vin = [96, 74, 56];
     mbBox(b, [.15, .98, 0], [.24, .08, .86], vin, 35); mbBox(b, [-.07, 1.2, 0], [.06, .2, .86], vin, 35);                 // the bench seat
     for (let z = -.8; z <= .8; z += .2) mbBox(b, [.15, 1.065, z], [.24, .006, .004], [70, 54, 40], 35);
     mbBox(b, [.55, .76, 0], [.6, .02, .9], [34, 32, 30], 10);                                                              // floor
-    mbPrism(b, [1.08, 1.15, -.4], [.86, 1.3, -.4], .035, .03, [36, 34, 32], 10, 6);                                         // steering column
+    mbPrism(b, [1.08, 1.15, -.4], C.wheelCenter, .035, .03, [36, 34, 32], 10, 6);                                         // steering column
     mbPrism(b, [.75, .8, .05], [.85, 1.08, .05], .02, .015, [50, 48, 46], 2, 4); mbBox(b, [.85, 1.1, .05], [.03, .03, .03], [30, 28, 26], 10);  // gear lever
     mbBox(b, [1.02, 1.45, 0], [.02, .015, .05], [40, 40, 40], 2); mbBox(b, [.99, 1.43, 0], [.01, .04, .09], [150, 160, 170], 2); });   // mirror
   C.wheel = one(b => { const r = .18; for (let k = 0; k < 14; k++) { const a0 = k / 14 * Math.PI * 2, a1 = (k + 1) / 14 * Math.PI * 2; mbPrism(b, [0, Math.cos(a0) * r, Math.sin(a0) * r], [0, Math.cos(a1) * r, Math.sin(a1) * r], .017, .017, [30, 28, 26], 10, 4); }

@@ -240,6 +240,7 @@ const LIGHT_GLSL = `
 /* objects: a flat colour (vertex colour × texture art), the material id in alpha; rain beads on the paint and glass */
 const OBJ_FS = `
   uniform vec4 uTruckSun;
+  uniform float uCabSlot;
   uniform float uCabTrim, uTruckRefl; uniform float uWheelTag; uniform float uHighCab;
   in vec4 vCol; in vec2 vUV; in vec3 vW; in vec3 vO; flat in float vMat; uniform sampler2D uAtlas; uniform float uMatAdd; uniform vec3 uTint; uniform float uBeads; uniform float uTime;
   uniform float uMud; uniform vec4 uMudBox; uniform float uWheelAng; uniform float uIsWheel; uniform float uSnow; uniform float uSeeThrough;
@@ -652,7 +653,7 @@ const OBJ_FS = `
     if (driverCard || (uPaint.w > .5 && m != 1. && (uPaintB.w >= 20. || m == 3.)))
       c = rtDetail(c, m, vO, clamp(int(uNum + .5) - 1, 0, 19), uHighCab > .5);
     /* from the driver's seat the glass is see-through (the rain on it is painted later), and the inside of the shell is the cab's lining */
-    if (uSeeThrough > .5) { if (m == 3.) discard; if (m == 10. && vO.x < 1.45 && vO.x > -.55 && vO.y > .8) m = 88.; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = 88.; o = vec4(c, m / 255.); return; } }
+    if (uSeeThrough > .5) { if (m == 3.) discard; if (m == 10. && vO.x < 1.45 && vO.x > -.55 && vO.y > .8) m = 88.; if (!gl_FrontFacing) { c = vec3(.16,.145,.13) * (.85 + .3 * fract(sin(dot(floor(vO*40.), vec3(12.9,78.2,37.7)))*43758.5)); m = uCabSlot>0. ? 215.+uCabSlot : 88.; o = vec4(c, m / 255.); return; } }
     /* mud on the tyres: packs into the tread, more at the bottom of the tread */
     if (uIsWheel > .5 && (m == 8. || m == 9.)) { float r = length(vO.xy); float n = h3(floor(vec3(atan(vO.y,vO.x)*40., r*60., vO.z*40.)));
       float mm = uMud * (m == 8. ? 1.2 : .6) * (.7 + .5*n) - (m == 9. ? .4 : 0.);
@@ -676,6 +677,11 @@ const OBJ_FS = `
       float sun=max(0.,nDotL);
       vec3 gain=mix(vec3(.80,.84,.94),vec3(1.68,1.39,1.08),sun);
       c*=mix(vec3(1.),gain,uTruckSun.w);
+    }
+    // Keep identity in the existing material byte for the deferred light pass.
+    if(uCabSlot>=0. && m==10. && vO.x>-.57 && vO.x<1. && abs(vO.z)<.88 && vO.y>.96 && vO.y<1.67) m=88.;
+    if(uCabSlot>0. && (driverCard || m==88.)){
+      o=vec4(c,((driverCard ? 199. : 215.)+uCabSlot)/255.); return;
     }
     o = vec4(c, (m + uMatAdd) / 255.); }`;
 
@@ -773,6 +779,7 @@ const POST_FS = `
   uniform sampler2D uLavaMask;
   uniform vec2 uFireMap;
   uniform vec3 uNose, uDrive, uSide;
+  uniform vec3 uFleet[48];
   uniform float uPaintGl; uniform float uMaxL; uniform float uAOon; uniform sampler2D uAOtex; uniform mat4 uAOvp; uniform vec2 uAOrange; uniform float uAOtx; uniform float uRays; uniform vec3 uSunUV; uniform vec3 uSprAt[8]; uniform int uNS; uniform vec4 uSprUV[8]; uniform float uSprSz; uniform sampler2D uSprTex; uniform sampler2D uShadow; uniform mat4 uLVP; uniform float uShadowOn; uniform float uSunShade; uniform float uShSoft; uniform float uCel; uniform float uSkyNight; uniform float uShadowDark; uniform float uSBias;
   uniform float uCab; uniform float uSatG; uniform vec3 uWO[3]; uniform vec3 uWU[3]; uniform vec3 uWV[3]; uniform vec3 uWS[3]; uniform float uGlassRain; uniform float uSpd; uniform vec4 uWipe; uniform float uRunT; uniform sampler2D uMud; uniform vec2 uMudSz; uniform float uMudOn; uniform float uMudWater;
   ` + LIGHT_GLSL + `
@@ -899,6 +906,11 @@ const POST_FS = `
   }
   void main(){
     vec2 px = 1./uRes; vec4 A = texture(uA, vUV); float d = texture(uD, vUV).r; float mat = floor(A.a*255.+.5);
+    int vehicle=-1;
+    if(mat>=200. && mat<232.){
+      vehicle=(int(mat)-200)%16;
+      mat=mat<216. ? 95. : 88.;
+    }
     bool sel = mat > 99.; if (sel) mat -= 100.;
     vec3 P = wpos(vUV, d); vec3 V = normalize(P - uCam); float dist = d >= 1. ? 1e4 : length(P - uCam);
     vec3 col;
@@ -983,9 +995,14 @@ const POST_FS = `
       // Sprite normals face the camera. Instead use the vehicle axes and
       // project the incoming ray to the sloping windshield or a side window.
       if(person || mat==89. || mat==88.){
-        vec3 upCab=cross(uSide,uDrive), rel=P-uNose;
-        vec3 local=vec3(dot(rel,uDrive)+2.45,dot(rel,upCab)+1.04,dot(rel,uSide));
-        vec3 sunCab=vec3(dot(uSun,uDrive),dot(uSun,upCab),dot(uSun,uSide));
+        vec3 drive=uDrive, side=uSide, nose=uNose;
+        if(vehicle>=0){
+          int idx=vehicle*3;
+          nose=uFleet[idx]; drive=uFleet[idx+1]; side=uFleet[idx+2];
+        }
+        vec3 upCab=cross(side,drive), rel=P-nose;
+        vec3 local=vec3(dot(rel,drive)+2.45,dot(rel,upCab)+1.04,dot(rel,side));
+        vec3 sunCab=vec3(dot(uSun,drive),dot(uSun,upCab),dot(uSun,side));
         float frontT=(1.188-local.x-.75*(local.y-1.346))/max(.001,sunCab.x+.75*sunCab.y);
         float sideT=(.99-sign(sunCab.z)*local.z)/max(.001,abs(sunCab.z));
         vec3 hit=local+sunCab*max(0.,min(frontT,sideT));
@@ -996,7 +1013,7 @@ const POST_FS = `
         float pane=frame*smoothstep(1.17,1.36,hit.y)*(1.-smoothstep(1.76,1.93,hit.y));
         float day=smoothstep(-.055,.025,uSun.y)*(1.-uStorm)*(1.-.72*uCloud);
         float direct=day*pane*smoothstep(-.1,.48,sunCab.x+.65*abs(sunCab.z));
-        float fireHit=heat*clamp(.33+dot(lavaDir,uDrive)+.5*abs(dot(lavaDir,uSide)),0.,1.);
+        float fireHit=heat*clamp(.33+dot(lavaDir,drive)+.5*abs(dot(lavaDir,side)),0.,1.);
         float seat=person ? (1.-smoothstep(.43,.7,abs(local.x+.12)))*
             (1.-smoothstep(.75,.96,abs(local.z)))*smoothstep(.94,1.22,local.y) : 1.;
         // Modulate the original pigment. No constant white contribution to ink or rubber.

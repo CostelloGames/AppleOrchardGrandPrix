@@ -106,7 +106,7 @@ function drvOn() { return !!S.raceHigh && RACE.newTruck && S.raceDrivers !== fal
 { const o = drawPlane; drawPlane = function (gl, U, draw) { o(gl, U, draw); const rearCab = CAM.lookBack && S.camMode === 'cab' && !REPLAY.on && !TRUCK.bike && RACE.newTruck && S.raceDrivers !== false && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 1.6; if (!drvOn() && !rearCab) return; try {
     { const B = TRUCK.body; DRV_NO34 = S.camMode === 'cab' && !REPLAY.on && V.len(V.sub(CAM.pos, TRUCK.body.x)) < 1.6; try { if (!TRUCK.bike) drvDraw(gl, U, draw, TRUCK, 0, truckModelPos(), B.q, DRV_NO34 && !rearCab); } finally { DRV_NO34 = false; } }
     if (!drvOn()) return;
-    const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
-  } catch (e) { console.warn('drivers', e); } }; }
+    const lag = PHYS.aiLag || 0; AIS.forEach((A, i) => { const B = A.body, ex = [B.v[0] * lag, B.v[1] * lag, B.v[2] * lag]; gl.uniform1f(U.uCabSlot,A.cabSlot??-1); drvDraw(gl, U, draw, A, i + 1, V.add(V.sub(B.x, Q.rot(B.q, B.com)), ex), B.q); });
+  } catch (e) { console.warn('drivers', e); } finally { gl.uniform1f(U.uCabSlot,-1); } }; }
 /* switching the animated drivers off brings back the flat painted cut-outs in the High trucks */
 if (typeof UI !== 'undefined' && UI.onChange) UI.onChange.push(k => { if (k !== 'raceDrivers' || !MESH.truck || !MESH.truck.sq) return; const T = MESH.truck; T.sq.hi = buildSquareTruck(true); if (T.rl) T.rl.hi = buildRallyTruck(true); if (T.hc) T.hc.hi = buildHatchCar(true); T.body = null; raceQuality(); });
